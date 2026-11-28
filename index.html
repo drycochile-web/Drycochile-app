@@ -1575,7 +1575,7 @@ function detailHTML(c,r){
   var h="",sb="";
   if(c==="obras"){var k=obraCalc(r);
     h='<div class="sh"><div><h2>'+esc(r.nombre)+'</h2><div class="mini">'+esc(nameOf("clientes",r.clienteId)||"Sin cliente")+'</div></div><button class="x" data-close="1" aria-label="Cerrar">'+ic("x")+'</button></div>';
-    sb='<div class="row-actions">'+pillFor(r.estado)+'<span class="mini">Avance '+(+r.avance||0)+' %</span><span class="bar" style="width:140px"><i style="width:'+Math.min(100,+r.avance||0)+'%"></i></span></div>';
+    sb='<div class="row-actions">'+pillFor(r.estado)+'<span class="mini">Avance '+(+r.avance||0)+' %</span><span class="bar" style="width:140px"><i style="width:'+Math.min(100,+r.avance||0)+'%"></i></span></div>+(OWN&&r.estado!=="Terminada"?'<div class="row-actions"><button class="btn pri" data-z="finobra" data-id="'+r.id+'">'+ic("check")+'Finalizar obra</button></div>':'');
     sb+='<div class="sum"><div><span>Neto</span><b>'+money(r.neto)+'</b></div><div><span>'+(r.conIva==="No"?"Total (sin IVA)":"Total con IVA")+'</span><b>'+money(k.total)+'</b></div><div><span>Cobrado</span><b>'+money(k.cobrado)+'</b></div><div><span>Por cobrar</span><b style="color:'+(k.porCobrar?"var(--warn)":"var(--ok)")+'">'+money(k.porCobrar)+'</b></div><div><span>Gastos</span><b>'+money(k.gastos)+'</b></div><div><span>Ganancia'+(privLocked()?'':' ('+Math.round(k.margen*100)+' %)')+'</span><b style="color:'+(k.ganancia<0?"var(--bad)":"var(--ok)")+'">'+pv(k.ganancia)+'</b></div></div>';
     sb+='<div class="x7val disp '+(k.disponible<0?'bad':'ok')+'"><span>Queda disponible <b class="big" style="color:'+(k.disponible<0?'var(--bad)':'var(--ok)')+'">'+pv(k.disponible)+'</b></span><span class="mini">Cobrado neto '+pv(k.cobradoNeto)+' − gastos '+pv(k.gastos)+'</span></div>';
     sb+='<dl class="kv">'+kv("Servicio",r.servicio)+kv("Superficie",r.m2?num(r.m2)+" m²":"")+kv("Dirección",[r.direccion,r.comuna].filter(Boolean).join(", "))+kv("Inicio",fdate(r.inicio))+kv("Término",fdate(r.termino))+kv("Garantía",r.garantia?r.garantia+" meses"+(r.termino?" · vence "+fdate(addMonths(r.termino,r.garantia)):""):"")+kv("Cotización",nameOf("cotizaciones",r.cotizacionId))+kv("Equipo",(r.equipo||[]).map(function(x){return nameOf("equipo",x)}).filter(Boolean).join(", "))+kv("Notas",r.notas)+'</dl>';
@@ -2119,6 +2119,10 @@ function cotValHTML(r){if(r.estado!=="Enviada"&&r.estado!=="Borrador")return "";
 /* --- 4. saldos --- */
 function saldoFalta(o){var k=obraCalc(o),pend=sum(S.cobros.filter(function(x){return x.obraId===o.id&&!pagado(x)}),function(x){return x.monto});return Math.max(0,k.porCobrar-pend)}
 function saldoBtn(o){if(!OWN)return "";var f=saldoFalta(o);if(!f||o.estado==="Programada")return "";return '<div class="x7val warn"><span><b>'+money(f)+' por cobrar sin registrar.</b> Crea el cobro pendiente para que aparezca en Cobros y en el Panel.</span><span class="row-actions"><button class="btn pri" data-z="mksaldo" data-id="'+o.id+'">Crear cobro pendiente</button></span></div>'}
+function finObra(o){if(!db||o.estado==="Terminada")return;var k=obraCalc(o),t=today(),f=saldoFalta(o);
+  if(!confirm("¿Finalizar «"+o.nombre+"»?\n\nQuedará como Terminada, con avance 100 % y término "+fdate(!o.termino||o.termino>t?t:o.termino)+"."+(k.porCobrar?"\nPor cobrar: "+money(k.porCobrar)+(f?" (se creará el cobro pendiente)":"")+".":"")))return;
+  var d={estado:"Terminada",avance:100,actualizado:Date.now()};if(!o.termino||o.termino>t)d.termino=t;
+  Promise.resolve(patch("obras",o.id,d)).then(function(){var o2=Object.assign({},o,d);if(f)mkSaldo(o2);toast("Obra finalizada. Envía el acta, la garantía y pide la reseña.")})}
 function mkSaldo(o){if(!db)return;var f=saldoFalta(o);if(!f)return;var ag=S.agenda.filter(function(a){return a.obraId===o.id&&!a.hecho&&/cobr/i.test((a.titulo||"")+(a.notas||""))}).sort(agSort)[0];
   save("cobros",null,{obraId:o.id,clienteId:o.clienteId||null,estado:"Pendiente",doc:o.conIva==="No"?"Sin documento":"Factura",monto:f,documento:null,fecha:null,vence:ag?ag.fecha:today(),tipo:"Saldo final",medio:"Transferencia",notas:"Saldo creado desde el aviso de la app."})}
 
@@ -2225,6 +2229,7 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-z]")
   if(z==="cotext"){var c=byId("cotizaciones",id);if(c){patch("cotizaciones",c.id,{validez:cotValidez(c)+10,actualizado:Date.now()});toast("Validez extendida 10 días")}return}
   if(z==="cotsr"){var c2=byId("cotizaciones",id);if(c2){patch("cotizaciones",c2.id,{estado:"Rechazada",motivoRechazo:"Sin respuesta",actualizado:Date.now()});toast("Marcada como sin respuesta")}return}
   if(z==="mksaldo"){var o=byId("obras",id);if(o)mkSaldo(o);return}
+  if(z==="finobra"){var fo=byId("obras",id);if(fo)finObra(fo);return}
   if(z==="facok"){var g=byId("gastos",id);if(g){openForm("gastos",g.id,{porRecibir:"No"});toast("Anota el N° de la factura y guarda")}return}
   if(z==="climaok"){var oc=byId("obras",id);if(oc)patch("obras",oc.id,{climaOk:oc.inicio});return}
   if(z==="backup"){backupJSON();return}
