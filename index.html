@@ -527,8 +527,9 @@ a.btn{text-decoration:none;color:var(--ink)}a.btn.pri{color:#fff}
 /* v79 · alineación de listas en móvil */
 .it .kx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums;margin-top:2px}
 .it .kx span{white-space:nowrap}.it .kx b{color:var(--ink);font-weight:600}.it .kx b.kw{color:var(--warn)}
-.it .r{min-width:0;max-width:58%}
-.it .r .sub{white-space:normal;overflow-wrap:anywhere}
+.it .r{min-width:0;justify-self:end}
+.it .r .sub{white-space:normal;overflow-wrap:anywhere;max-width:46vw}
+.it .kx{min-width:0}
 .ag .it{grid-template-columns:minmax(0,1fr)!important;gap:2px}
 @media (max-width:640px){
  .it{padding:12px 14px;gap:3px 10px}
@@ -544,6 +545,8 @@ a.btn{text-decoration:none;color:var(--ink)}a.btn.pri{color:#fff}
  .chips::-webkit-scrollbar{display:none}
  .chip{flex:0 0 auto}
 }
+.tscroll,.tw{background:linear-gradient(90deg,var(--surface) 30%,rgba(0,0,0,0)) left/40px 100% no-repeat local,linear-gradient(270deg,var(--surface) 30%,rgba(0,0,0,0)) right/40px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.16),rgba(0,0,0,0)) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.16),rgba(0,0,0,0)) right/12px 100% no-repeat scroll}
+@media (max-width:640px){.tscroll .mt td:first-child,.tscroll .mt th:first-child{position:sticky;left:0;background:var(--surface);z-index:1}}
 </style>
 
 <div class="app">
@@ -1104,7 +1107,7 @@ function short(v){if(v>=1e6)return "$"+(v/1e6).toLocaleString("es-CL",{maximumFr
 /* ---------- agenda ---------- */
 function agSort(a,b){return (a.fecha+(a.hora||"99")).localeCompare(b.fecha+(b.hora||"99"))}
 function agRow(a,compact){var sub=[a.tipo,nameOf("clientes",a.clienteId),nameOf("obras",a.obraId),a.direccion].filter(Boolean).join(" · ");
-  return '<div class="ag'+(a.hecho?" done":"")+'"><div class="h">'+(compact?esc(fdate(a.fecha)).replace(/\.$/,""):esc(a.hora||"—"))+'</div><button class="it" style="padding:0;border:0" data-open="agenda" data-id="'+a.id+'"><span class="t">'+(compact&&a.hora?esc(a.hora)+" · ":"")+esc(a.titulo)+'</span><span class="m">'+esc(sub)+'</span></button>'+climaLink(a)+'<button class="chk'+(a.hecho?" on":"")+'" data-done="'+a.id+'" aria-label="'+(a.hecho?"Marcar pendiente":"Marcar hecha")+'">'+(a.hecho?ic("check"):"")+'</button></div>'}
+  return '<div class="ag'+(a.hecho?" done":"")+'"><div class="h">'+(compact?esc(fdate(a.fecha)).replace(/\.$/,""):(a.hora?esc(a.hora):'<span class="mini">—</span>'))+'</div><button class="it" style="padding:0;border:0" data-open="agenda" data-id="'+a.id+'"><span class="t">'+(compact&&a.hora?esc(a.hora)+" · ":"")+esc(a.titulo)+'</span><span class="m">'+esc(sub)+'</span></button>'+climaLink(a)+'<button class="chk'+(a.hecho?" on":"")+'" data-done="'+a.id+'" aria-label="'+(a.hecho?"Marcar pendiente":"Marcar hecha")+'">'+(a.hecho?ic("check"):"")+'</button></div>'}
 function vAgenda(){
   var t=today();
   var rows=S.agenda.filter(function(a){return agMode==="proximos"?(a.fecha>=t||(!a.hecho&&a.fecha<t)):a.fecha<t}).sort(agSort);
@@ -1149,7 +1152,7 @@ function summaryFor(c,rows){
   if(!OWN)return "";
   if(c==="gastos"&&rows.length){var mo=today().slice(0,7),gm=rows.filter(function(g){return (g.fecha||"").slice(0,7)===mo});return '<div class="sum"><div><span>Total filtrado</span><b>'+money(sum(rows,function(g){return gastoNum(g).total}))+'</b></div><div><span>Este mes (neto)</span><b>'+money(sum(gm,function(g){return gastoNum(g).neto}))+'</b></div><div><span>IVA crédito del mes</span><b>'+money(sum(gm,function(g){return gastoNum(g).iva}))+'</b></div></div>'}
   if(c==="cobros"&&rows.length){var mo2=today().slice(0,7),pg=rows.filter(pagado);return '<div class="sum"><div><span>Total recibido</span><b>'+money(sum(pg,function(x){return x.monto}))+'</b></div><div><span>Recibido este mes</span><b>'+money(sum(pg.filter(function(x){return (x.fecha||"").slice(0,7)===mo2}),function(x){return x.monto}))+'</b></div><div><span>Pendiente registrado</span><b>'+money(sum(rows.filter(function(x){return !pagado(x)}),function(x){return x.monto}))+'</b></div></div>'}
-  if(c==="cotizaciones"&&rows.length){return '<div class="sum"><div><span>Neto filtrado</span><b>'+money(sum(rows,function(x){return x.neto}))+'</b></div><div><span>Aceptado</span><b>'+money(sum(rows.filter(function(x){return x.estado==="Aceptada"}),function(x){return x.neto}))+'</b></div><div><span>Esperando respuesta</span><b>'+money(sum(rows.filter(function(x){return x.estado==="Enviada"}),function(x){return x.neto}))+'</b></div></div>'}
+  if(c==="cotizaciones"&&rows.length){return '<div class="sum"><div><span>Neto filtrado</span><b>'+money(sum(rows,function(x){return x.neto}))+'</b></div><div><span>Aceptado</span><b>'+money(sum(rows.filter(function(x){return x.estado==="Aceptada"}),function(x){return x.neto}))+'</b></div><div><span>Esperando respuesta</span><b>'+money(cotProy(rows.filter(function(x){return x.estado==="Enviada"})).neto)+'</b></div></div>'}
   if(c==="obras"&&rows.length){return '<div class="sum"><div><span>Neto en obras</span><b>'+money(sum(rows,function(o){return o.neto}))+'</b></div><div><span>Ganancia</span><b>'+pv(sum(rows,function(o){return obraCalc(o).ganancia}))+'</b></div><div><span>Por cobrar</span><b>'+money(sum(rows,function(o){return obraCalc(o).porCobrar}))+'</b></div><div><span>Disponible</span><b>'+pv(sum(rows,function(o){return obraCalc(o).disponible}))+'</b></div></div>'}
   if(c==="ventas"&&rows.length){var mo3=today().slice(0,7);return '<div class="sum"><div><span>Total vendido</span><b>'+money(sum(rows,ventaTotal))+'</b></div><div><span>Este mes</span><b>'+money(sum(rows.filter(function(v){return (v.fecha||"").slice(0,7)===mo3}),ventaTotal))+'</b></div><div><span>Pendiente de pago</span><b>'+money(sum(rows.filter(function(v){return v.estado==="Pendiente de pago"}),ventaTotal))+'</b></div></div>'}
   if(c==="productos"&&rows.length){return '<div class="sum"><div><span>Productos</span><b>'+rows.length+'</b></div><div><span>Unidades en stock</span><b>'+num(sum(rows,function(p){return p.stock}))+'</b></div><div><span>Vendidas este mes</span><b>'+num(sum(S.ventas.filter(function(v){return (v.fecha||"").slice(0,7)===today().slice(0,7)}),function(v){return v.cantidad}))+'</b></div></div>'}
