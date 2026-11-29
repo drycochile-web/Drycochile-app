@@ -547,6 +547,11 @@ a.btn{text-decoration:none;color:var(--ink)}a.btn.pri{color:#fff}
 }
 .tscroll,.tw{background:linear-gradient(90deg,var(--surface) 30%,rgba(0,0,0,0)) left/40px 100% no-repeat local,linear-gradient(270deg,var(--surface) 30%,rgba(0,0,0,0)) right/40px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.16),rgba(0,0,0,0)) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.16),rgba(0,0,0,0)) right/12px 100% no-repeat scroll}
 @media (max-width:640px){.tscroll .mt td:first-child,.tscroll .mt th:first-child{position:sticky;left:0;background:var(--surface);z-index:1}}
+
+/* v80 · planilla de mano de obra */
+.mopl{display:flex;flex-direction:column;gap:8px}
+.morow{display:grid;grid-template-columns:minmax(0,1fr) 70px 110px;gap:6px}
+.morow input,.mopl input[type=date]{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--surface2);color:var(--ink);font:inherit;font-size:14px}
 </style>
 
 <div class="app">
@@ -616,7 +621,8 @@ var SCH={
   {k:"seguimiento",l:"Próximo seguimiento",t:"date"},
   {k:"validez",l:"Validez (días)",t:"num",hint:"Si la dejas vacía, se usa la del PDF o 20 días"},
   {k:"paquete",l:"Paquete (opcional)",t:"text",hint:"Mismo nombre en las cotizaciones que se negocian juntas"},
-  {k:"motivoRechazo",l:"Motivo de rechazo",t:"select",o:["Precio","Plazo","Eligió otra empresa","Sin respuesta","Postergó el trabajo","Otro"]},
+  {k:"opciones",l:"Grupo de opciones (opcional)",t:"text",hint:"Mismo nombre en las alternativas de un mismo trabajo (opción A, B…). En el Panel cuentan una sola vez y, al aceptar una, la app ofrece cerrar las otras"},
+  {k:"motivoRechazo",l:"Motivo de rechazo",t:"select",o:["Precio","Plazo","Eligió otra empresa","Eligió otra opción","Sin respuesta","Postergó el trabajo","Otro"]},
   {k:"descripcion",l:"Descripción del trabajo",t:"area",full:1},
   {k:"notas",l:"Notas internas",t:"area",full:1}]},
  obras:{label:"Obras",one:"obra",icon:"obra",filter:"estado",fields:[
@@ -676,7 +682,7 @@ var SCH={
   {k:"servicios",l:"Servicios",t:"list",full:1,hint:"Separados por coma"},
   {k:"m2",l:"Superficie (m²)",t:"num"},
   {k:"urgencia",l:"Urgencia",t:"select",o:["Tengo una filtración activa","Estoy planificando o cotizando"]},
-  {k:"canal",l:"Canal",t:"select",o:["Web","Formulario web","WhatsApp","Llamada","Correo","Referido"]},
+  {k:"canal",l:"Canal",t:"select",o:["Google Ads","Web","Formulario web","Google Maps / Perfil","WhatsApp","Llamada","Correo","Referido","Instagram / Facebook"]},
   {k:"origen",l:"Origen",t:"text",full:1},
   {k:"clienteId",l:"Cliente",t:"ref",ref:"clientes",full:1},
   {k:"mensaje",l:"Mensaje y seguimiento",t:"area",full:1}]},
@@ -827,7 +833,7 @@ function gastoIva(g){if(g.iva!=null&&g.iva!=="")return +g.iva||0;return g.docume
 function cobroQuien(x){return nameOf("obras",x.obraId)||nameOf("clientes",x.clienteId)||"Sin obra ni cliente"}
 function telWa(t){var n=String(t||"").replace(/\D/g,"");if(n.length===9)n="56"+n;return n}
 function cotWa(c){var cl=byId("clientes",c.clienteId)||{},who=String(cl.contacto||cl.nombre||"").split(/\s+/)[0];
-  var txt="Hola"+(who?" "+who:"")+", te escribo por la cotización N° "+c.numero+(c.servicio?" de "+String(c.servicio).toLowerCase():"")+" que te enviamos el "+fdate(c.fecha,true)+". ¿Pudiste revisarla? Quedo atento a cualquier duda para coordinar los trabajos.\n\nNicolás Vergara C. · Drycochile · +56 9 5606 9678";
+  var txt="Hola, buenas tardes. Te escribo por la cotización N° "+c.numero+(c.servicio?" de "+String(c.servicio).toLowerCase():"")+" que te enviamos el "+fdate(c.fecha,true)+". ¿Pudiste revisarla? Quedo atento a cualquier duda para coordinar los trabajos.\n\nNicolás Vergara C. · Drycochile · +56 9 5606 9678";
   return "https://wa.me/"+telWa(cl.telefono)+"?text="+encodeURIComponent(txt)}
 function obraFecha(o){return o.termino||o.inicio||((byId("cotizaciones",o.cotizacionId)||{}).fecha)||""}
 /* Resultados por mes: cada obra cuenta completa (venta y todos sus gastos) en el mes en que termina.
@@ -905,8 +911,14 @@ function render(){
 }
 
 /* ---------- panel ---------- */
+
+/* Seguimiento automático: 3, 7 y 15 días desde el envío, salvo que se fije una fecha a mano */
+var SEG_PASOS=[3,7,15];
+function segFecha(c){if(!c||c.estado!=="Enviada")return "";if(c.seguimiento)return c.seguimiento;if(c.segN!=null||!c.fecha)return "";return addDays(c.fecha,SEG_PASOS[0])}
+function segDue(c){var f=segFecha(c);return !!f&&f<=today()}
+function segNext(c){var t=today(),n="";for(var i=0;i<SEG_PASOS.length;i++){var d=addDays(c.fecha||t,SEG_PASOS[i]);if(d>t){n=d;break}}return n}
 /* Opciones alternativas (mismo cliente y misma superficie) cuentan una sola vez, con su valor más alto */
-function cotProy(L){var g={};L.forEach(function(c){var k=(c.clienteId||c.id)+"|"+(+c.m2||0);g[k]=Math.max(g[k]||0,+c.neto||0)});var ks=Object.keys(g);return {n:ks.length,neto:ks.reduce(function(a,k){return a+g[k]},0)}}
+function cotProy(L){var g={};L.forEach(function(c){var k=c.opciones?"O|"+c.opciones:(c.clienteId||c.id)+"|"+(+c.m2||0);g[k]=Math.max(g[k]||0,+c.neto||0)});var ks=Object.keys(g);return {n:ks.length,neto:ks.reduce(function(a,k){return a+g[k]},0)}}
 function vPanel(){
   var t=today(),mo=t.slice(0,7),yr=t.slice(0,4);
   var cotMes=S.cotizaciones.filter(function(c){return (c.fecha||"").slice(0,7)===mo&&c.estado!=="Borrador"});
@@ -1052,14 +1064,16 @@ function hoyItems(){
     if(o.estado==="Programada"&&o.inicio&&o.inicio<=t)out.push(hrow(esc(o.nombre),"Debía comenzar el "+esc(fdate(o.inicio))+" y sigue programada",'<button class="btn" data-open="obras" data-id="'+o.id+'">Ver</button><button class="btn pri" data-obraest="'+o.id+'" data-v="En curso">Marcar en curso</button>',"late"));
     if((o.estado==="En curso"||o.estado==="Programada")&&o.termino&&o.termino<t)out.push(hrow(esc(o.nombre),"Término previsto el "+esc(fdate(o.termino))+" · avance "+(+o.avance||0)+" %",'<button class="btn" data-open="obras" data-id="'+o.id+'">Ver</button><button class="btn pri" data-obraest="'+o.id+'" data-v="Terminada">Marcar terminada</button>',"late"));
     if(o.estado==="Terminada"&&o.termino){var dd=Math.round((pdate(t)-pdate(o.termino))/864e5),last=o.mantAviso||o.termino;var dl=Math.round((pdate(t)-pdate(last))/864e5);
-      if(dd>=180&&dl>=180){var cl=byId("clientes",o.clienteId)||{};var msg="Hola"+(cl.contacto||cl.nombre?" "+String(cl.contacto||cl.nombre).split(/\s+/)[0]:"")+", ya se cumplieron "+Math.floor(dd/30)+" meses desde que terminamos "+o.nombre.split(" · ")[0].toLowerCase()+". Te ofrecemos una revisión preventiva para mantener el sistema en buen estado y extender su vida útil. ¿Te acomoda que coordinemos una visita?\n\nNicolás Vergara C. · Drycochile · +56 9 5606 9678";
+      if(dd>=180&&dl>=180){var cl=byId("clientes",o.clienteId)||{};var msg="Hola, buenas tardes. Ya se cumplieron "+Math.floor(dd/30)+" meses desde que terminamos "+o.nombre.split(" · ")[0].toLowerCase()+". Te ofrecemos una revisión preventiva para mantener el sistema en buen estado y extender su vida útil. ¿Te acomoda que coordinemos una visita?\n\nNicolás Vergara C. · Drycochile · +56 9 5606 9678";
         out.push(hrow(esc(o.nombre),"Terminada hace "+Math.floor(dd/30)+" meses · ofrecer mantención preventiva",'<a class="btn" target="_blank" rel="noopener" href="https://wa.me/'+telWa(cl.telefono)+'?text='+encodeURIComponent(msg)+'">'+ic("wa")+'WhatsApp</a><button class="btn pri" data-mantok="'+o.id+'">Listo</button>',""))}
       if(o.garantia){var vg=addMonths(o.termino,o.garantia);var dv=Math.round((pdate(vg)-pdate(t))/864e5);if(dv>=0&&dv<=30)out.push(hrow(esc(o.nombre),"La garantía vence el "+esc(fdate(vg))+": buen momento para una revisión",'<button class="btn" data-open="obras" data-id="'+o.id+'">Ver</button>',""))}}
   });
   S.solicitudes.filter(function(x){return !x.estado||x.estado==="Nueva"||x.estado==="Por cotizar"}).sort(function(a,b){return (a.fecha||"").localeCompare(b.fecha||"")}).forEach(function(x){
     var tel=telWa(x.telefono);out.push(hrow("Solicitud · "+esc(x.nombre||""),esc([(x.estado||"Nueva"),fdate(x.fecha),x.comuna,(Array.isArray(x.servicios)?x.servicios.join(", "):x.servicios)].filter(Boolean).join(" · ")),(tel.length>8?'<a class="btn" target="_blank" rel="noopener" href="https://wa.me/'+tel+'">'+ic("wa")+'WhatsApp</a>':'')+'<button class="btn pri" data-open="solicitudes" data-id="'+x.id+'">Atender</button>',x.estado==="Por cotizar"?"late":""))});
-  S.cotizaciones.filter(function(c){return c.estado==="Enviada"&&c.seguimiento&&c.seguimiento<=t}).sort(function(a,b){return a.seguimiento.localeCompare(b.seguimiento)}).forEach(function(c){
-    out.push(hrow("COT "+esc(c.numero)+" · "+esc(nameOf("clientes",c.clienteId)||"Sin cliente"),"Seguimiento "+(c.seguimiento<t?"atrasado desde el ":"para hoy, ")+esc(fdate(c.seguimiento))+" · "+money(c.neto)+(c.paquete?" · paquete "+esc(c.paquete):""),'<a class="btn" target="_blank" rel="noopener" href="'+esc(cotWa(c))+'">'+ic("wa")+'WhatsApp</a><button class="btn" data-posp="'+c.id+'">+3 días</button><button class="btn" data-open="cotizaciones" data-id="'+c.id+'">Respuesta</button>',c.seguimiento<t?"late":""))});
+  (function(){var due=S.cotizaciones.filter(function(c){if(!segDue(c))return false;var d=cotDias(c);return !(d!=null&&d<=3&&d>=-7)}).sort(function(a,b){return segFecha(a).localeCompare(segFecha(b))});
+    due.slice(0,3).forEach(function(c){var f=segFecha(c);
+      out.push(hrow("COT "+esc(c.numero)+" · "+esc(nameOf("clientes",c.clienteId)||"Sin cliente"),"Seguimiento "+(f<t?"atrasado desde el ":"para hoy, ")+esc(fdate(f))+" · enviada el "+esc(fdate(c.fecha))+" · "+money(c.neto)+(c.segN?" · "+c.segN+" seguimiento"+(c.segN>1?"s":"")+" hecho"+(c.segN>1?"s":""):""),'<a class="btn" target="_blank" rel="noopener" href="'+esc(cotWa(c))+'">'+ic("wa")+'WhatsApp</a><button class="btn pri" data-z="segok" data-id="'+c.id+'">'+ic("check")+'Hecho</button><button class="btn" data-posp="'+c.id+'">+3 días</button>',f<t?"late":""))});
+    if(due.length>3)out.push(hrow(due.length-3+" cotizaciones más por seguir","Recordatorio automático a los 3, 7 y 15 días del envío",'<button class="btn pri" data-z="segver">Ver lista</button>',""));})();
   S.cobros.filter(function(x){return !pagado(x)&&x.vence&&x.vence<=t}).sort(function(a,b){return a.vence.localeCompare(b.vence)}).forEach(function(x){
     out.push(hrow(esc(x.tipo||"Cobro")+" · "+esc(cobroQuien(x)),money(x.monto)+" · esperado el "+esc(fdate(x.vence)),'<button class="btn" data-open="cobros" data-id="'+x.id+'">Editar</button><button class="btn pri" data-pagar="'+x.id+'">'+ic("check")+'Pagado</button>',x.vence<t?"late":""))});
   hoyExtra(out,t);return out}
@@ -1126,14 +1140,15 @@ function vList(c){
   var s=SCH[c];var rows=S[c].slice();
   var qq=q.trim().toLowerCase();
   if(qq)rows=rows.filter(function(r){return searchText(c,r).indexOf(qq)>=0});
-  if(s.filter&&flt!=="Todos")rows=rows.filter(function(r){return r[s.filter]===flt});
+  if(c==="cotizaciones"&&flt==="Por seguir")rows=rows.filter(segDue);
+  else if(s.filter&&flt!=="Todos")rows=rows.filter(function(r){return r[s.filter]===flt});
   rows.sort(sorter(c));
   var h=head(c,SUBS[c]);
   if(c==="solicitudes"&&OWN)h+=syncCard();
   if(c==="cotizaciones")h+=paqCard();
   if(c==="equipo"&&OWN)h+=teamInfo();
   var opts=s.filter?s.fields.filter(function(f){return f.k===s.filter})[0].o:null;
-  h+='<div class="tools"><label class="search">'+ic("search")+'<input id="q" type="search" placeholder="Buscar en '+esc(s.label.toLowerCase())+'" value="'+esc(q)+'" aria-label="Buscar"></label>'+(opts?'<div class="chips">'+["Todos"].concat(opts).map(function(o){return '<button class="chip'+(flt===o?" on":"")+'" data-f="'+esc(o)+'">'+esc(o)+'</button>'}).join("")+'</div>':'')+'</div>';
+  h+='<div class="tools"><label class="search">'+ic("search")+'<input id="q" type="search" placeholder="Buscar en '+esc(s.label.toLowerCase())+'" value="'+esc(q)+'" aria-label="Buscar"></label>'+(opts?'<div class="chips">'+["Todos"].concat(c==="cotizaciones"?["Por seguir"]:[]).concat(opts).map(function(o){return '<button class="chip'+(flt===o?" on":"")+'" data-f="'+esc(o)+'">'+esc(o)+'</button>'}).join("")+'</div>':'')+'</div>';
   h+=summaryFor(c,rows);
   if(!S[c].length)return h+'<div class="card">'+emptyBox(EMPTY[c][0],EMPTY[c][1],c)+'</div>';
   if(!rows.length)return h+'<div class="card"><div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o filtro.</div></div>';
@@ -1162,7 +1177,7 @@ function summaryFor(c,rows){
 function rowHTML(c,r){
   var o='<button class="it" data-open="'+c+'" data-id="'+r.id+'">';
   if(c==="clientes"){var nc=S.cotizaciones.filter(function(x){return x.clienteId===r.id}).length,no=S.obras.filter(function(x){return x.clienteId===r.id}).length;return o+'<span class="t">'+esc(r.nombre)+'</span><span class="m">'+esc([r.tipo,r.comuna,r.telefono].filter(Boolean).join(" · "))+'</span><span class="r"><span class="sub">'+nc+' cotiz. · '+no+' obras</span></span></button>'}
-  if(c==="cotizaciones")return o+'<span class="t">COT '+esc(r.numero)+' · '+esc(nameOf("clientes",r.clienteId)||"Sin cliente")+'</span><span class="m">'+esc([fdate(r.fecha),r.servicio,r.m2?num(r.m2)+" m²":"",r.paquete?"Paquete "+r.paquete:"",r.estado==="Rechazada"&&r.motivoRechazo?r.motivoRechazo:"",cotVenceTxt(r)].filter(Boolean).join(" · "))+'</span><span class="r"><span class="amt">'+money(r.neto)+'</span>'+pillFor(r.estado)+'</span></button>';
+  if(c==="cotizaciones")return o+'<span class="t">COT '+esc(r.numero)+' · '+esc(nameOf("clientes",r.clienteId)||"Sin cliente")+'</span><span class="m">'+esc([fdate(r.fecha),r.servicio,r.m2?num(r.m2)+" m²":"",r.paquete?"Paquete "+r.paquete:"",r.opciones?"Opciones "+r.opciones:"",segDue(r)?"Por seguir":"",r.estado==="Rechazada"&&r.motivoRechazo?r.motivoRechazo:"",cotVenceTxt(r)].filter(Boolean).join(" · "))+'</span><span class="r"><span class="amt">'+money(r.neto)+'</span>'+pillFor(r.estado)+'</span></button>';
   if(c==="obras"){var k=obraCalc(r),kx=[];if(!OWN){if(r.servicio)kx.push(esc(r.servicio))}else{if(!privLocked()){kx.push('<span>Disponible <b>'+money(k.disponible)+'</b></span>');kx.push('<span>Ganancia <b>'+money(k.ganancia)+'</b></span>')}if(k.porCobrar)kx.push('<span>Por cobrar <b class="kw">'+money(k.porCobrar)+'</b></span>')}return o+'<span class="t">'+esc(r.nombre)+'</span><span class="m">'+esc([nameOf("clientes",r.clienteId),r.comuna,r.inicio?"Inicio "+fdate(r.inicio):""].filter(Boolean).join(" · "))+'</span><span class="r">'+pillFor(r.estado)+'</span>'+(kx.length?'<span class="kx">'+kx.join("")+'</span>':'')+'</button>'}
   if(c==="cobros"){var pd=!pagado(r),late=pd&&r.vence&&r.vence<today();return o+'<span class="t">'+esc(cobroQuien(r))+'</span><span class="m">'+esc([pd?(r.vence?"Esperado "+fdate(r.vence):"Al término"):fdate(r.fecha),r.tipo,docVenta(r)+(r.documento?" N° "+r.documento:""),pd?"":r.medio].filter(Boolean).join(" · "))+'</span><span class="r"><span class="amt">'+money(r.monto)+'</span>'+(pd?'<span class="pill '+(late?"bad":"warn")+'">'+(late?"Vencido":"Pendiente")+'</span>':'<span class="pill ok">Pagado</span>')+'</span></button>'}
   if(c==="bitacora")return o+'<span class="t">'+esc(r.tipo||"Registro")+(r.valor?' · '+esc(r.valor):'')+'</span><span class="m">'+esc([fdate(r.fecha),r.nota].filter(Boolean).join(" · "))+'</span><span class="r">'+(r.fotos?'<span class="sub">Con fotos</span>':'')+'</span></button>';
@@ -1619,6 +1634,7 @@ function detailHTML(c,r){
     sb+='<div class="sec">Gastos de la obra <span class="row-actions"><button class="btn" data-new="gastos" data-preset-obra="'+r.id+'">'+ic("plus")+'Registrar gasto</button><button class="btn" data-new="gastos" data-preset-obra="'+r.id+'" data-preset-saldo="1">'+ic("plus")+'Usar saldo de otra obra</button></span></div>'+(gs.length?'<div class="sublist list">'+gs.map(function(x){return rowHTML("gastos",x)}).join("")+'</div>':'<div class="mini">Sin gastos registrados.</div>');
     var gso=S.gastos.filter(function(x){return x.documento==="Saldo de otra obra"&&x.obraOrigenId===r.id&&x.obraId!==r.id});
     if(gso.length)sb+='<div class="sec">Saldos usados en otras obras <span class="mini">se descuentan de esta obra</span></div><div class="sublist list">'+gso.map(function(x){return rowHTML("gastos",x)}).join("")+'</div>';
+    if(OWN)sb+=costoObraHTML(r)+moHTML(r);
   }else if(c==="cotizaciones"){
     var ob=obraOf(r.id);
     h='<div class="sh"><div><h2>COT '+esc(r.numero)+'</h2><div class="mini">'+esc(nameOf("clientes",r.clienteId)||"Sin cliente")+'</div></div><button class="x" data-close="1" aria-label="Cerrar">'+ic("x")+'</button></div>';
@@ -1663,7 +1679,7 @@ var CHK=["Registro fotográfico del estado inicial","Soporte preparado: limpio, 
 var RESENA_URL="https://search.google.com/local/writereview?placeid=ChIJS-vVZ-v5568RS-foBlQcE-k";
 function resenaTxt(r){var cl=byId("clientes",r.clienteId)||{},w="";if(cl.contacto)w=String(cl.contacto).split(/\s+/)[0];else if(!cl.tipo||cl.tipo==="Persona")w=String(cl.nombre||"").split(/\s+/)[0];
   var sv=String(r.servicio||"").toLowerCase();
-  return "Hola"+(w?" "+w:"")+", le saluda Nicolás Vergara de DrycoChile. Muchas gracias por confiarnos "+(sv?"la impermeabilización de "+sv.replace(/^impermeabilización de /,""):"este trabajo")+". Si quedó conforme con el resultado, nos ayudaría mucho que compartiera su opinión en Google: "+RESENA_URL+" Saludos cordiales."}
+  return "Hola, buenas tardes. Le saluda Nicolás Vergara de DrycoChile. Muchas gracias por confiarnos "+(sv?"la impermeabilización de "+sv.replace(/^impermeabilización de /,""):"este trabajo")+". Si quedó conforme con el resultado, nos ayudaría mucho que compartiera su opinión en Google: "+RESENA_URL+" Saludos cordiales."}
 function resenaBtn(r){var cl=byId("clientes",r.clienteId)||{},tel=telWa(cl.telefono);if(!(tel&&tel.length>8))return "";
   return '<a class="btn" data-resena="'+esc(r.id)+'" target="_blank" rel="noopener" href="https://wa.me/'+tel+'?text='+encodeURIComponent(resenaTxt(r))+'">'+ic("wa")+(r.resenaPedida?'Volver a pedir reseña':'Pedir reseña en Google')+'</a>'}
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-resena]");if(!a||!db)return;var id=a.getAttribute("data-resena");setTimeout(function(){patch("obras",id,{resenaPedida:today()})},300)});
@@ -1756,7 +1772,7 @@ function svBody(r,pres){
 }
 function svText(r,cliId){
   var c=byId("clientes",cliId),t="";
-  if(c){var who=String(c.contacto||c.nombre||"").split("·")[0].trim().split(/\s+/)[0];t+="Hola"+(who?" "+who:"")+", te comparto la información de nuestro servicio:\n\n"}
+  if(c){var who=String(c.contacto||c.nombre||"").split("·")[0].trim().split(/\s+/)[0];t+="Hola, buenas tardes. Te comparto la información de nuestro servicio:\n\n"}
   t+="*"+(r.titulo||r.nombre)+"* · Dryco Chile\n";
   if(r.resumen)t+="\n"+r.resumen+"\n";
   var p=svLines(r.problemas),so=svLines(r.solucion),pr=svLines(r.proceso);
@@ -1905,9 +1921,18 @@ var LINKS=[
  ["Meta Business Suite","Facebook e Instagram","https://business.facebook.com/","M","#0866FF"],
  ["Sitio web","drycochile.cl","https://drycochile.cl","D","#0B1F3A"],
  ["Editor del sitio","Hostinger","https://builder.hostinger.com/uEiGNhn6mFQHf4A9","H","#673DE6"]];
+
+/* --- origen de clientes: de dónde llega cada proyecto y cuánto se gana por canal --- */
+function canalNorm(t){t=String(t||"").toLowerCase();if(!t)return "Sin dato";if(/ads|anuncio|campa/.test(t))return "Google Ads";if(/insta|facebook|meta|redes/.test(t))return "Redes sociales";if(/refer|recomend|conocid|cliente anterior/.test(t))return "Recomendación";if(/formulario|web|drycochile\.cl|google|maps|perfil|búsqueda|busqueda/.test(t))return "Web y Google";if(/whats/.test(t))return "WhatsApp directo";if(/llam|tel/.test(t))return "Llamada";if(/correo|mail/.test(t))return "Correo";return "Otro"}
+function canalCli(id){var cl=byId("clientes",id)||{},so=S.solicitudes.filter(function(x){return x.clienteId===id}).sort(function(a,b){return (a.fecha||"").localeCompare(b.fecha||"")})[0];var txt=[so&&so.origen,so&&so.canal,cl.origen].filter(Boolean).join(" ");return canalNorm(txt)}
+function origenCard(){if(!OWN)return "";var G={};S.cotizaciones.filter(function(c){return c.estado!=="Borrador"&&c.clienteId}).forEach(function(c){var k=canalCli(c.clienteId);(G[k]=G[k]||{cli:{},L:[],A:[]});G[k].cli[c.clienteId]=1;G[k].L.push(c);if(c.estado==="Aceptada")G[k].A.push(c)});
+  var K=Object.keys(G).sort(function(a,b){return sum(G[b].A,function(c){return c.neto})-sum(G[a].A,function(c){return c.neto})||G[b].L.length-G[a].L.length});if(!K.length)return "";
+  var rows=K.map(function(k){var g=G[k],pr=cotProy(g.L),ac=cotProy(g.A),dec=g.L.filter(function(c){return c.estado==="Aceptada"||c.estado==="Rechazada"}).length;return '<tr><td><b>'+esc(k)+'</b></td><td class="n">'+Object.keys(g.cli).length+'</td><td class="n">'+pr.n+'</td><td class="n">'+ac.n+(dec?' <span class="mini">('+Math.round(100*g.A.length/dec)+' %)</span>':'')+'</td><td class="n">'+money(ac.neto)+'</td></tr>'}).join("");
+  return '<div class="card" style="margin-bottom:12px"><div class="ch"><h3>Origen de los clientes</h3><span class="mini">Por canal · cotizaciones enviadas</span></div><div class="tscroll"><table class="mt" style="min-width:0"><thead><tr><th>Canal</th><th class="n">Clientes</th><th class="n">Proyectos</th><th class="n">Aceptados</th><th class="n">Neto aceptado</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="cb mini">El canal sale de la solicitud del cliente o del campo «Origen» de su ficha. Para medir Google Ads, anota «Google Ads» en el canal de cada solicitud que llegue por anuncio.</div></div>'}
 function vMarketing(){
   var r=byId("marketing","resumen");
   var h='<div class="head"><div><h1>Marketing</h1><p>Accesos a tus canales y el último resumen de resultados</p></div></div>';
+  h+=origenCard();
   h+='<div class="lk">'+LINKS.map(function(l){return '<a href="'+esc(l[2])+'" target="_blank" rel="noopener"><span class="li" style="background:'+l[4]+'">'+esc(l[3])+'</span><span><b>'+esc(l[0])+'</b><span>'+esc(l[1])+'</span></span>'+ic("ext")+'</a>'}).join("")+'</div>';
   if(!r||!(r.metricas||[]).length){return h+'<div class="card"><div class="empty"><b>Aún no hay un resumen de resultados</b>Pídele a Claude «actualiza el resumen de marketing» y aquí verás clics, costo, conversiones, visitas y reseñas, con la fecha de la revisión.</div></div>'}
   var groups={};(r.metricas||[]).forEach(function(m){(groups[m.canal]=groups[m.canal]||[]).push(m)});
@@ -2153,6 +2178,36 @@ function mkSaldo(o){if(!db)return;var f=saldoFalta(o);if(!f)return;var ag=S.agen
   save("cobros",null,{obraId:o.id,clienteId:o.clienteId||null,estado:"Pendiente",doc:o.conIva==="No"?"Sin documento":"Factura",monto:f,documento:null,fecha:null,vence:ag?ag.fecha:today(),tipo:"Saldo final",medio:"Transferencia",notas:"Saldo creado desde el aviso de la app."})}
 
 /* --- avisos en Hoy --- */
+/* --- costo previsto vs real por obra --- */
+function costoReal(o){var G=S.gastos.filter(function(x){return x.obraId===o.id}),mo=sum(G.filter(function(x){return x.categoria==="Mano de obra"}),function(x){return x.monto});var tot=obraCalc(o).gastos;return {mo:mo,mat:tot-mo,tot:tot}}
+function costoPrev(o){var c=byId("cotizaciones",o.cotizacionId);if(!c)return null;var k=ksCost(c);if(k.mat==null&&k.mo==null)return null;var f=(+c.neto||0)&&(+o.neto||0)?(+o.neto)/(+c.neto):1;return {mat:Math.round((+k.mat||0)*f),mo:Math.round((+k.mo||0)*f),tot:Math.round(((+k.mat||0)+(+k.mo||0))*f)}}
+function costoObraHTML(o){var p=costoPrev(o),r=costoReal(o);
+  if(!p)return '<div class="sec">Costo previsto y real</div><div class="mini">Sin costo previsto: ingresa materiales y mano de obra de la cotización en «Costos y margen» o en el Simulador de caja para comparar.</div>';
+  function rw(l,a,b){var d=b-a,pc=a?Math.round(100*b/a):0;return '<tr><td>'+l+'</td><td class="n">'+money(a)+'</td><td class="n">'+money(b)+'</td><td class="n" style="color:'+(d>0?'var(--bad)':'var(--ok)')+'">'+(d>0?'+':'')+money(d)+'</td></tr>'}
+  var pct=p.tot?Math.round(100*r.tot/p.tot):0;
+  return '<div class="sec">Costo previsto y real <span class="mini">neto</span></div><div class="bar" style="width:100%;height:8px"><i style="width:'+Math.min(100,pct)+'%;background:'+(pct>100?'var(--bad)':pct>85?'var(--warn)':'var(--ok)')+'"></i></div><div class="mini">'+pct+' % del costo previsto usado'+(pct>100?' · sobre lo previsto':'')+'</div><div class="tw"><table class="mt" style="min-width:0"><thead><tr><th></th><th class="n">Previsto</th><th class="n">Real</th><th class="n">Diferencia</th></tr></thead><tbody>'+rw("Materiales y otros",p.mat,r.mat)+rw("Mano de obra",p.mo,r.mo)+'<tr class="tot"><td><b>Total</b></td><td class="n"><b>'+money(p.tot)+'</b></td><td class="n"><b>'+money(r.tot)+'</b></td><td class="n"><b style="color:'+(r.tot>p.tot?'var(--bad)':'var(--ok)')+'">'+(r.tot>p.tot?'+':'')+money(r.tot-p.tot)+'</b></td></tr></tbody></table></div>'}
+
+/* --- planilla de mano de obra: jornadas por persona → gastos «Mano de obra» sin documento --- */
+var MOD={};
+function moNames(){var m={};S.equipo.forEach(function(e){if(e.nombre&&e.activo!=="No")m[e.nombre]=+e.valorDia||m[e.nombre]||0});S.gastos.filter(function(g){return g.categoria==="Mano de obra"&&g.proveedor}).sort(function(a,b){return (a.fecha||"").localeCompare(b.fecha||"")}).forEach(function(g){var n=String(g.proveedor).replace(/^pago\s+/i,"").trim();n=n.charAt(0).toUpperCase()+n.slice(1);if(g.valorDia)m[n]=+g.valorDia;else if(!(n in m))m[n]=0});return m}
+function moDraft(id){if(!MOD[id])MOD[id]={fecha:today(),rows:[{n:"",d:"",v:""},{n:"",d:"",v:""},{n:"",d:"",v:""}]};return MOD[id]}
+function moTotal(id){var t=0;moDraft(id).rows.forEach(function(x){t+=(+x.d||0)*(parseMoney(String(x.v||""))||0)});return t}
+function moHTML(o){var d=moDraft(o.id),N=moNames();
+  return '<div class="sec">Planilla de mano de obra <span class="mini">pago diario, sin documento</span></div><div class="mopl" data-mo="'+o.id+'"><datalist id="monames">'+Object.keys(N).map(function(n){return '<option value="'+esc(n)+'">'}).join("")+'</datalist>'+
+  '<label class="mini" style="display:flex;gap:8px;align-items:center">Fecha de pago <input type="date" data-mof="fecha" value="'+esc(d.fecha)+'" style="max-width:170px"></label>'+
+  d.rows.map(function(x,i){return '<div class="morow"><input list="monames" placeholder="Nombre" data-mof="n" data-i="'+i+'" value="'+esc(x.n)+'"><input type="number" min="0" step="0.5" inputmode="decimal" placeholder="Días" data-mof="d" data-i="'+i+'" value="'+esc(x.d)+'"><input inputmode="numeric" placeholder="Valor día" data-mof="v" data-i="'+i+'" value="'+esc(x.v)+'"></div>'}).join("")+
+  '<div class="row-actions"><button class="btn" data-z="morow" data-id="'+o.id+'">'+ic("plus")+'Otra persona</button><button class="btn pri" data-z="mopay" data-id="'+o.id+'">'+ic("check")+'Registrar pagos</button><span class="mini" id="motot-'+o.id+'">'+(moTotal(o.id)?'Total '+money(moTotal(o.id)):'')+'</span></div></div>'}
+document.addEventListener("input",function(e){var el=e.target,f=el.dataset&&el.dataset.mof;if(!f)return;var box=el.closest("[data-mo]");if(!box)return;var id=box.dataset.mo,d=moDraft(id);
+  if(f==="fecha")d.fecha=el.value;else{var i=+el.dataset.i;d.rows[i][f]=el.value;if(f==="n"){var N=moNames(),v=N[el.value];if(v&&!d.rows[i].v){d.rows[i].v=String(v);var vi=box.querySelector('[data-mof="v"][data-i="'+i+'"]');if(vi)vi.value=v}}}
+  var tt=document.getElementById("motot-"+id);if(tt)tt.textContent=moTotal(id)?"Total "+money(moTotal(id)):""});
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("[data-z]");if(!t)return;var z=t.dataset.z,id=t.dataset.id;
+  if(z==="morow"){moDraft(id).rows.push({n:"",d:"",v:""});renderSheet();return}
+  if(z==="mopay"){var o=byId("obras",id),d=moDraft(id);if(!o||!db)return;var L=d.rows.map(function(x){return {n:String(x.n||"").trim(),d:+x.d||0,v:parseMoney(String(x.v||""))||0}}).filter(function(x){return x.n&&x.d>0&&x.v>0});
+    if(!L.length){toast("Completa nombre, días y valor día");return}
+    if(!confirm("¿Registrar "+L.length+" pago"+(L.length>1?"s":"")+" de mano de obra en «"+o.nombre+"»?\n\n"+L.map(function(x){return x.n+": "+x.d+" día"+(x.d===1?"":"s")+" × "+money(x.v)+" = "+money(x.d*x.v)}).join("\n")+"\n\nTotal "+money(L.reduce(function(a,x){return a+x.d*x.v},0))+" · sin documento"))return;
+    Promise.all(L.map(function(x){var tot=Math.round(x.d*x.v);return save("gastos",null,{documento:"Sin documento",fecha:d.fecha||today(),total:tot,monto:tot,iva:0,ret:0,porRecibir:"No",proveedor:x.n,categoria:"Mano de obra",obraId:o.id,descripcion:"Pago "+x.d+" día"+(x.d===1?"":"s")+" · "+x.n,dias:x.d,valorDia:x.v})})).then(function(){delete MOD[id];renderSheet();toast("Pagos de mano de obra registrados")});return}
+});
+
 function hoyExtra(out,t){if(!OWN)return;
   (function(){var md=+t.slice(8,10),mm=t.slice(0,7);fijosOrden().forEach(function(f){if(!fijoAplica(f,mm)||fijoGastos(f,mm).length)return;if(f.dia?md<+f.dia:md<25)return;out.push(hrow("Gasto fijo por registrar · "+esc(f.nombre||"Gasto fijo"),esc(money(f.monto)+(f.dia?" · se paga el día "+f.dia:"")+(f.documento?" · "+f.documento:"")),'<button class="btn pri" data-fjpay="'+f.id+'" data-m="'+mm+'">Registrar pago</button>',"late"))})})();
   aceptPend().forEach(function(c){var L=paqOf(c).filter(function(x){return x.estado==="Aceptada"&&!obraOf(x.id)});out.unshift(hrow("Proyecto aceptado sin obra · "+esc(c.paquete||nameOf("clientes",c.clienteId)),"COT "+esc(L.map(function(x){return x.numero}).join(", "))+" · "+money(sum(L,function(x){return x.neto}))+" neto",'<button class="btn" data-open="cotizaciones" data-id="'+c.id+'">Ver</button><button class="btn pri" data-z="acept" data-id="'+c.id+'">Crear obra</button>',"late"))});
@@ -2165,6 +2220,9 @@ function hoyExtra(out,t){if(!OWN)return;
     out.push(hrow("Factura por recibir · "+esc(g.proveedor||g.descripcion||"Compra"),esc(fdate(g.fecha))+" · "+money(gastoNum(g).total)+" · IVA "+money(gastoNum(g).iva),'<button class="btn pri" data-z="facok" data-id="'+g.id+'">'+ic("check")+'Llegó</button>',""))});
   S.obras.filter(function(o){return (o.estado==="Programada"||o.estado==="En curso")&&o.inicio&&o.inicio>=t&&o.inicio<=addDays(t,2)&&o.climaOk!==o.inicio}).forEach(function(o){
     out.push(hrow(ic("rain")+" Pronóstico · "+esc(o.nombre),"Comienza el "+esc(fdate(o.inicio))+" y necesita día seco",'<a class="btn" target="_blank" rel="noopener" href="'+esc(climaUrl(o.comuna,o.inicio))+'">Ver pronóstico</a><button class="btn" data-z="climaok" data-id="'+o.id+'">Revisado</button>',""))});
+  (function(){var seen={};S.cotizaciones.filter(function(c){return c.opciones&&c.estado==="Aceptada"}).forEach(function(c){if(seen[c.opciones])return;seen[c.opciones]=1;var Lo=S.cotizaciones.filter(function(x){return x.opciones===c.opciones&&x.id!==c.id&&(x.estado==="Enviada"||x.estado==="Borrador")});if(Lo.length)out.push(hrow("Opciones no elegidas · "+esc(c.opciones),"Se aceptó la COT "+esc(c.numero)+"; siguen abiertas las COT "+esc(Lo.map(function(x){return x.numero}).join(", ")),'<button class="btn pri" data-z="opcrech" data-id="'+c.id+'">Cerrar las otras</button>',""))})})();
+  S.obras.filter(function(o){return o.estado!=="Terminada"||(o.termino&&o.termino>=addDays(t,-15))}).forEach(function(o){var p=costoPrev(o);if(!p||!p.tot)return;var r=costoReal(o);if(r.tot>p.tot)out.push(hrow(esc(o.nombre),"Costo sobre lo previsto: "+money(r.tot)+" de "+money(p.tot)+" neto (+"+Math.round(100*(r.tot/p.tot-1))+" %)",'<button class="btn" data-open="obras" data-id="'+o.id+'">Ver costos</button>',"late"))});
+  S.obras.filter(function(o){return o.estado==="Terminada"&&o.termino&&o.termino>=addDays(t,-45)&&(!o.fotos||!o.resenaPedida)}).forEach(function(o){out.push(hrow("Cierre de obra · "+esc(o.nombre),[!o.fotos?"falta la carpeta de fotos de antes y después":"",!o.resenaPedida?"falta pedir la reseña en Google":""].filter(Boolean).join(" · "),'<button class="btn" data-open="obras" data-id="'+o.id+'">Ver</button>'+(!o.resenaPedida?resenaBtn(o):''),""))});
   var rs=byId("config","respaldo"),ult=rs&&rs.ultimo;if(downloads&&(!ult||ult<=addDays(t,-7)))out.push(hrow(ic("save")+" Respaldo semanal","Descarga una copia de todos tus datos"+(ult?" · último: "+fdate(ult):""),'<button class="btn pri" data-z="backup">Descargar respaldo</button>',""))}
 
 /* --- 5. pronóstico --- */
@@ -2256,6 +2314,9 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-z]")
   if(z==="cotsr"){var c2=byId("cotizaciones",id);if(c2){patch("cotizaciones",c2.id,{estado:"Rechazada",motivoRechazo:"Sin respuesta",actualizado:Date.now()});toast("Marcada como sin respuesta")}return}
   if(z==="mksaldo"){var o=byId("obras",id);if(o)mkSaldo(o);return}
   if(z==="finobra"){var fo=byId("obras",id);if(fo)finObra(fo);return}
+  if(z==="segok"){var sc=byId("cotizaciones",id);if(sc&&db){var nx=segNext(sc);Promise.resolve(patch("cotizaciones",sc.id,{seguimiento:nx||null,segN:(+sc.segN||0)+1,segUlt:today()})).then(function(){toast(nx?"Próximo seguimiento el "+fdate(nx):"Seguimientos completos: queda a la espera del vencimiento")})}return}
+  if(z==="segver"){location.hash="#cotizaciones";setTimeout(function(){flt="Por seguir";render()},60);return}
+  if(z==="opcrech"){var oc=byId("cotizaciones",id);if(oc&&db){var Lo=S.cotizaciones.filter(function(x){return x.opciones===oc.opciones&&x.id!==oc.id&&(x.estado==="Enviada"||x.estado==="Borrador")});if(Lo.length&&confirm("¿Marcar como no elegidas las COT "+Lo.map(function(x){return x.numero}).join(", ")+"?\n\nQuedarán como Rechazadas con motivo «Eligió otra opción».")){Lo.forEach(function(x){patch("cotizaciones",x.id,{estado:"Rechazada",motivoRechazo:"Eligió otra opción",actualizado:Date.now()})});toast("Opciones cerradas")}}return}
   if(z==="iniobra"){var io=byId("obras",id);if(io&&db&&io.estado==="Programada"){var td=today(),di={estado:"En curso",actualizado:Date.now()};if(!io.inicio||io.inicio>td)di.inicio=td;Promise.resolve(patch("obras",io.id,di)).then(function(){toast("Obra en curso desde el "+fdate(di.inicio||io.inicio))})}return}
   if(z==="facok"){var g=byId("gastos",id);if(g){openForm("gastos",g.id,{porRecibir:"No"});toast("Anota el N° de la factura y guarda")}return}
   if(z==="climaok"){var oc=byId("obras",id);if(oc)patch("obras",oc.id,{climaOk:oc.inicio});return}
@@ -2308,7 +2369,7 @@ function aceptOK(){var st=sheetState;if(!st||!db)return;var a=st.ac,L=a.ids.filt
     return Promise.all(ops).then(function(){toast("Proyecto aceptado: obra y cobros creados");openDetail("obras",oid)})
   }).catch(function(){if(btn)btn.disabled=false;toast("No se pudo completar. Revisa la conexión e intenta de nuevo.")})}
 function aceptWa(c){var cl=byId("clientes",c.clienteId)||{},who=String(cl.contacto||cl.nombre||"").split(/\s+/)[0],tot=Math.round((+c.neto||0)*(sinIvaCot(c)?1:1+IVA));
-  var L=paqOf(c),multi=L.length>1;var txt="Hola"+(who?" "+who:"")+", le escribe Nicolás Vergara de Drycochile. "+(multi?"Le recuerdo las cotizaciones N° "+L.map(function(x){return x.numero}).join(", ")+" ("+c.paquete+")":"Le recuerdo la cotización N° "+c.numero+" por "+money(tot)+(sinIvaCot(c)?"":" IVA incluido"))+". Si está conforme, respóndame «Acepto» con su nombre y RUT, y coordinamos la fecha de inicio y el anticipo. Quedo atento a cualquier consulta.";
+  var L=paqOf(c),multi=L.length>1;var txt="Hola, buenas tardes. Le escribe Nicolás Vergara de Drycochile. "+(multi?"Le recuerdo las cotizaciones N° "+L.map(function(x){return x.numero}).join(", ")+" ("+c.paquete+")":"Le recuerdo la cotización N° "+c.numero+" por "+money(tot)+(sinIvaCot(c)?"":" IVA incluido"))+". Si está conforme, respóndame «Acepto» con su nombre y RUT, y coordinamos la fecha de inicio y el anticipo. Quedo atento a cualquier consulta.";
   return "https://wa.me/"+telWa(cl.telefono)+"?text="+encodeURIComponent(txt)}
 function aceptPend(){var seen={},out=[];S.cotizaciones.filter(function(c){return c.estado==="Aceptada"&&!obraOf(c.id)&&(+c.neto||0)>0}).forEach(function(c){var k=c.paquete||c.id;if(seen[k])return;seen[k]=1;out.push(c)});return out}
 document.addEventListener("change",function(e){var d=e.target.dataset||{};if(!sheetState||sheetState.k!=="acept")return;if(d.za){sheetState.ac.sel[d.za]=e.target.checked;renderSheet();return}if(d.zf){sheetState.ac[d.zf]=e.target.value;if(d.zf==="ant"||d.zf==="inicio")renderSheet()}});
