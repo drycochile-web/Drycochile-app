@@ -666,7 +666,7 @@ var SCH={
   {k:"folio",l:"N° de documento",t:"text"},
   {k:"porRecibir",l:"¿Falta recibir la factura?",t:"select",o:["No","Sí"],d:"No",hint:"Marca Sí si pagaste y la factura aún no llega"},
   {k:"proveedor",l:"Proveedor o persona",t:"text"},
-  {k:"categoria",l:"Categoría",t:"select",o:["Materiales","Mano de obra","Productos para venta","Transporte y combustible","Herramientas y equipos","Publicidad","Administración","Otros"],d:"Materiales",hint:"Materiales, mano de obra y productos para venta son costos directos"},
+  {k:"categoria",l:"Categoría",t:"select",o:["Materiales","Mano de obra","Productos para venta","Transporte y combustible","Herramientas y equipos","Publicidad","Administración","Otros"],d:"Materiales",hint:"Materiales, mano de obra y productos para venta son costos directos. La mano de obra se registra sin IVA"},
   {k:"obraId",l:"Obra (opcional)",t:"ref",ref:"obras",hint:"Puedes elegir cualquier obra, también las terminadas"},
   {k:"obraOrigenId",l:"Saldo sacado de la obra",t:"ref",ref:"obras",hint:"Solo para «Saldo de otra obra»: ese costo se descuenta de la obra de origen y se carga a la obra de arriba. No mueve caja ni IVA"},
   {k:"productoId",l:"Producto Acrimper comprado (opcional)",t:"ref",ref:"productos",hint:"Si compras para vender, suma al stock"},
@@ -1597,6 +1597,7 @@ function readForm(){
   if(st.c==="ventas"&&out.estado==="Entregada")out.estado="Pagada";
   if(st.c==="gastos"&&out.documento==="Saldo de otra obra"){if(!out.obraId||!out.obraOrigenId){toast("Elige la obra donde usas el saldo y la obra de donde sale");return null}if(out.obraId===out.obraOrigenId){toast("La obra de origen debe ser distinta");return null}out.porRecibir="No";out.folio=null}
   if(st.c==="gastos"&&out.documento!=="Saldo de otra obra")out.obraOrigenId=null;
+  if(st.c==="gastos"&&out.categoria==="Mano de obra"&&(out.documento==="Factura"||out.documento==="Boleta")){out.documento="Sin documento";out.folio=null;out.porRecibir="No";toast("Mano de obra: se registra sin IVA, sin documento")}
   if(st.c==="gastos"){if(out.documento!=="Factura")out.ivaManual=null;var gk=gastoNum(out);out.monto=gk.neto;out.iva=gk.iva;out.ret=gk.ret}
   return out;
 }
