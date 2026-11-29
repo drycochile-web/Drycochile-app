@@ -237,7 +237,7 @@ function waGo(){var d=buildData(),n=st.f.n.trim();d.fotos=[];if(!d.comuna)d.comu
  var body=JSON.stringify({fn:"solicitud",args:[JSON.stringify(d)]}),sent=false;
  try{sent=navigator.sendBeacon&&navigator.sendBeacon(EXEC,new Blob([body],{type:"text/plain;charset=utf-8"}))}catch(e){}
  if(!sent){try{fetch(EXEC,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:body})}catch(e){}}
- ev("cotizador_whatsapp");var m=st.msg.replace(/^Hola DrycoChile, /,"Hola DrycoChile, soy "+n.split(/\s+/)[0]+". ");wa(m);
+ ev("cotizador_whatsapp");var m=st.msg.replace(/^Hola DrycoChile, quiero/,"Hola DrycoChile, soy "+n.split(/\s+/)[0]+" y quiero");wa(m);
  if($("wap"))$("wap").innerHTML='<p class="note" style="margin:8px 0">Le abrimos WhatsApp con sus respuestas y su solicitud quedó registrada. Por ese chat envíenos fotos de las superficies y sus medidas, si las tiene: con esa información le preparamos una pre-cotización. Si lo prefiere, también coordinamos una visita técnica.</p>'}
 function send(){var f=st.f,falta=[];if(!f.n.trim())falta.push("nombre");if(f.t.replace(/\D/g,"").length<8)falta.push("teléfono");if(f.e.trim()&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.e.trim()))falta.push("un correo válido");
  if(falta.length){$("ferr").textContent="Por favor complete: "+falta.join(", ")+".";return}
