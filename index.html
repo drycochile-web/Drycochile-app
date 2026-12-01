@@ -653,6 +653,7 @@ var SCH={
   {k:"monto",l:"Monto total",t:"money",req:1,hint:"Lo que paga el cliente, con IVA si lleva documento"},
   {k:"documento",l:"N° de documento (folio)",t:"text"},
   {k:"fdoc",l:"Fecha del documento",t:"date",hint:"Solo si la factura se emitió en otra fecha que el pago"},
+  {k:"porEmitir",l:"Factura por emitir",t:"select",o:["No","Sí"],d:"No",hint:"Sí: ya cobraste pero aún no emites la factura. Su IVA no se cuenta hasta que anotes el folio y la fecha del documento"},
   {k:"fecha",l:"Fecha de pago",t:"date",d:"today",hint:"Si está pendiente, déjala vacía"},
   {k:"vence",l:"Fecha esperada de pago",t:"date",hint:"Para cobros pendientes"},
   {k:"tipo",l:"Tipo",t:"select",o:["Anticipo","Estado de pago","Prueba de agua","Saldo final","Visita técnica","Otro"],d:"Anticipo"},
@@ -832,7 +833,7 @@ function privLocked(){return !!privHash()&&!privOpen}
 function pv(n,plain){return privLocked()?'<span class="pvh" title="Desbloquea Mis números para ver">••••••</span>':(plain?money(n):money(n))}
 function sha(t){t="drycochile:"+t;try{if(window.crypto&&crypto.subtle&&window.TextEncoder)return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return ("0"+x.toString(16)).slice(-2)}).join("")})}catch(e){}
   var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return Promise.resolve("x"+(h>>>0).toString(16))}
-function fechaVenta(x){return x.fdoc||(pagado(x)?x.fecha:"")||""}
+function fechaVenta(x){if(x.porEmitir==="Sí"&&!x.fdoc)return "";return x.fdoc||(pagado(x)?x.fecha:"")||""}
 function libroVentas(m){var L=[];
   S.cobros.forEach(function(x){var f=fechaVenta(x);if(f.slice(0,7)!==m)return;var k=cobroNum(x);L.push({c:"cobros",id:x.id,fecha:f,doc:k.doc,folio:x.documento||"",quien:cobroQuien(x),det:x.tipo||"",neto:k.neto,iva:k.iva,total:k.total,pag:pagado(x)})});
   S.ventas.forEach(function(v){if((v.fecha||"").slice(0,7)!==m)return;var k=ventaNum(v);L.push({c:"ventas",id:v.id,fecha:v.fecha,doc:k.doc,folio:"",quien:v.comprador||"",det:"Venta "+(nameOf("productos",v.productoId)||"Acrimper"),neto:k.neto,iva:k.iva,total:k.total,pag:v.estado!=="Pendiente de pago"})});
@@ -989,6 +990,8 @@ function vConta(){var m=cMes||today().slice(0,7),k=contaMes(m),cfg=byId("config"
   var h='<div class="head"><div><h1>Contabilidad</h1><p>Ventas, compras e impuestos del mes, en simple</p></div><div class="row-actions"><button class="btn" data-new="cobros">'+ic("plus")+'Venta o ingreso</button><button class="btn" data-new="gastos">'+ic("plus")+'Compra o gasto</button>'+(downloads?'<button class="btn pri" data-xconta="'+m+'">'+ic("dl")+'Excel del mes</button>':'')+'</div></div>';
   h+='<div class="mnav"><button class="x" data-cm="-1" aria-label="Mes anterior">'+ic("left")+'</button><b>'+esc(mesLabel(m,true).replace(/^./,function(c){return c.toUpperCase()}))+'</b><button class="x" data-cm="1" aria-label="Mes siguiente">'+ic("right")+'</button>'+(m!==today().slice(0,7)?'<button class="btn ghost" data-cm="0">Ir al mes actual</button>':'')+'</div>';
   h+='<div class="kpis">'+kpiK("ventas",m,"Vendiste",money(k.ventasNeto),"Neto · "+money(k.ventasTotal)+" con IVA · "+k.V.length+" doc.")+kpiK("compras",m,"Compraste y gastaste",money(k.compNeto),"Neto · "+money(k.compTotal)+" en total · "+k.C.length+" doc.")+kpiK("iva",m,"IVA a pagar",money(k.ivaPagar),"IVA de ventas menos IVA de compras"+(k.rem?" y remanente":""))+kpiK("f29",m,k.f29dec!=null?"F29 declarado":"F29 estimado",money(k.f29dec!=null?k.f29dec:k.f29),k.f29dec!=null?"Presentado en el SII el "+fdate(k.dec.fecha):k.remSig?"Queda remanente de IVA "+money(k.remSig):"IVA, retenciones"+(k.ppm?" y PPM":""))+'</div>';
+  var PE=S.cobros.filter(function(x){return x.porEmitir==="Sí"&&!x.fdoc&&x.doc!=="Sin documento"});
+  if(PE.length)h+='<div class="card" style="margin-bottom:16px;border-left:4px solid var(--warn)"><div class="ch"><h3>Facturas por emitir · '+PE.length+'</h3></div><div class="cb"><p class="mini" style="margin:0 0 8px">Cobros con factura que aún no emites. Su IVA entra al mes en que anotes el folio y la fecha del documento.</p><div class="list">'+PE.map(function(x){return rowHTML("cobros",x)}).join("")+'</div></div></div>';
   h+='<div class="grid2"><div class="card"><div class="ch"><h3>Formulario 29 estimado · '+esc(mesLabel(m,true))+'</h3></div><div class="cb f29">'+
     lineF29("IVA de tus ventas",k.deb,"Facturas y boletas que emitiste (débito)","+ ")+
     lineF29("IVA de tus facturas de compra",k.cred,"Solo facturas recibidas (crédito)","− ")+
@@ -1663,6 +1666,7 @@ function readForm(){
     if(f.req&&(v===null||v===""||(Array.isArray(v)&&!v.length))){if(wrap)wrap.classList.add("err");if(!bad)bad=f}
     out[f.k]=v===""?null:v});
   if(bad){toast("Completa: "+bad.l);var e=F.elements[bad.k];if(e&&e.focus)e.focus();return null}
+  if(st.c==="cobros"&&out.fdoc)out.porEmitir="No";
   if(st.c==="cobros"){if(!out.obraId&&!out.clienteId){toast("Elige la obra o, si no hay obra, el cliente");return null}if(out.estado==="Pendiente")out.fecha=out.fecha&&out.fecha!==today()?out.fecha:null;else if(!out.fecha)out.fecha=today()}
   if(st.c==="obras"&&out.estado==="Terminada"){out.avance=100;if(!out.termino)out.termino=today()}
   if(st.c==="movcaja"){if(!(out.monto>0)){toast("El monto debe ser mayor que cero");return null}
