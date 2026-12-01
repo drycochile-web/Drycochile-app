@@ -702,6 +702,18 @@ var SCH={
   {k:"medio",l:"Medio",t:"select",o:["Transferencia","Efectivo","Otro"],d:"Transferencia"},
   {k:"periodo",l:"Mes del F29 que pagas",t:"month",hint:"Solo para pago de impuestos: el mes declarado (el F29 de noviembre se paga en diciembre)"},
   {k:"nota",l:"Nota",t:"area",full:1}]},
+ f29:{label:"F29 presentado",one:"F29 presentado",icon:"cobro",fields:[
+  {k:"periodo",l:"Mes declarado",t:"month",req:1,hint:"El período del F29 (el de noviembre se presenta en diciembre)"},
+  {k:"folio",l:"Folio del F29",t:"text"},
+  {k:"fecha",l:"Fecha de presentación",t:"date",d:"today",req:1},
+  {k:"c502",l:"Débito por facturas emitidas (cód. 502)",t:"money"},
+  {k:"c511",l:"Crédito por facturas recibidas (cód. 511)",t:"money"},
+  {k:"c537",l:"Total de créditos (cód. 537)",t:"money"},
+  {k:"c77",l:"Remanente para el mes siguiente (cód. 77)",t:"money",hint:"Si tu F29 dejó remanente, la app lo descuenta del IVA del mes siguiente"},
+  {k:"c563",l:"Base imponible del PPM (cód. 563)",t:"money"},
+  {k:"c91",l:"Total pagado (cód. 91)",t:"money",req:1,hint:"Lo que pagaste en el SII; escribe 0 si no hubo pago"},
+  {k:"pagoCaja",l:"Registrar el pago en la caja",t:"select",o:["Sí","No"],d:"Sí",hint:"Agrega el pago como «Pago de impuestos (F29)» en Caja y retiros, si aún no está"},
+  {k:"nota",l:"Nota",t:"area",full:1}]},
  materiales:{label:"Materiales",one:"material",icon:"mat",filter:"categoria",fields:[
   {k:"nombre",l:"Producto",t:"text",req:1},
   {k:"marca",l:"Marca / fabricante",t:"text"},
@@ -829,15 +841,22 @@ function libroCompras(m){return S.gastos.filter(function(g){return (g.fecha||"")
 function mesesConta(){var ms={};S.cobros.forEach(function(x){var f=fechaVenta(x);if(f)ms[f.slice(0,7)]=1});S.ventas.forEach(function(v){if(v.fecha)ms[v.fecha.slice(0,7)]=1});S.gastos.forEach(function(g){if(g.fecha)ms[g.fecha.slice(0,7)]=1});ms[today().slice(0,7)]=1;return Object.keys(ms).sort()}
 function ivaAj(m){var c=byId("config","iva")||{},a=c.ajustes&&c.ajustes[m];return a&&+a.monto?{monto:Math.round(+a.monto),sii:+a.sii||0,fecha:a.fecha||"",nota:a.nota||""}:null}
 function f29Dec(m){var c=byId("config","f29")||{};return c.periodos&&c.periodos[m]||null}
+function saveF29(d){if(!db){toast("Sin conexión con los datos");return}var m=d.periodo,c=byId("config","f29")||{},P=Object.assign({},c.periodos||{}),o={};
+  ["folio","fecha","c502","c511","c537","c77","c563","c91","nota"].forEach(function(k){if(d[k]!=null&&d[k]!=="")o[k]=d[k]});
+  var prev=P[m]||{};if(prev.nota&&!o.nota)o.nota=prev.nota;P[m]=o;var btn=document.querySelector("[data-submit]");if(btn)btn.disabled=true;
+  db.doc("config/f29").set({periodos:P,actualizado:Date.now()}).then(function(){
+    var ya=S.movcaja.some(function(x){return x.tipo==="Pago de impuestos (F29)"&&x.periodo===m});
+    if(d.pagoCaja==="Sí"&&+o.c91>0&&!ya){return db.collection("movcaja").add({tipo:"Pago de impuestos (F29)",fecha:o.fecha||today(),monto:Math.round(+o.c91),medio:"Otro",periodo:m,nota:"F29 presentado en el SII"+(o.folio?" · folio "+o.folio:""),creado:Date.now(),actualizado:Date.now()}).then(function(){toast("F29 guardado y pago anotado en la caja")})}
+    toast("F29 guardado")}).then(function(){closeSheet()},function(){toast("No se pudo guardar. Intenta de nuevo.");if(btn)btn.disabled=false})}
 function contaMes(m){var V=libroVentas(m),C=libroCompras(m),cfg=byId("config","contabilidad")||{},aj=ivaAj(m),ajm=aj?aj.monto:0;
   var deb=sum(V,function(x){return x.iva}),cred=sum(C,function(x){return x.iva}),ret=sum(C,function(x){return x.ret||0});
   var all=mesesConta(),first=all[0]||m,rem=0,k=first;
-  while(k<m){var Vk=libroVentas(k),Ck=libroCompras(k);var d=sum(Vk,function(x){return x.iva}),c=sum(Ck,function(x){return x.iva});var ak=ivaAj(k);rem=Math.max(0,c+rem-d-(ak?ak.monto:0));var dd=pdate(k+"-01");dd.setMonth(dd.getMonth()+1);k=iso(dd).slice(0,7)}
+  while(k<m){var Vk=libroVentas(k),Ck=libroCompras(k);var d=sum(Vk,function(x){return x.iva}),c=sum(Ck,function(x){return x.iva});var ak=ivaAj(k);rem=Math.max(0,c+rem-d-(ak?ak.monto:0));var dk=f29Dec(k);if(dk&&dk.c77!=null&&dk.c77!=="")rem=Math.max(0,Math.round(+dk.c77)||0);var dd=pdate(k+"-01");dd.setMonth(dd.getMonth()+1);k=iso(dd).slice(0,7)}
   var ventasNeto=sum(V,function(x){return x.neto}),ventasDoc=sum(V.filter(function(x){return x.doc!=="Sin documento"}),function(x){return x.neto});
   var ppmR=+cfg.ppm||0,ppm=Math.round(ventasDoc*ppmR/100);
   var ivaPagar=Math.max(0,deb-cred-rem+ajm),remSig=Math.max(0,cred+rem-deb-ajm);
   var compNeto=sum(C,function(x){return x.neto});
-  return {aj:aj,dec:f29Dec(m),ivaPend:sum(C,function(x){return x.ivaPend||0}),V:V,C:C,deb:deb,cred:cred,rem:rem,ivaPagar:ivaPagar,remSig:remSig,ret:ret,ppm:ppm,ppmR:ppmR,f29:ivaPagar+ret+ppm,ventasNeto:ventasNeto,ventasTotal:sum(V,function(x){return x.total}),compNeto:compNeto,compTotal:sum(C,function(x){return x.total}),resultado:ventasNeto-compNeto}}
+  var dec=f29Dec(m);return {aj:aj,dec:dec,f29dec:dec&&dec.c91!=null&&dec.c91!==""?Math.round(+dec.c91)||0:null,ivaPend:sum(C,function(x){return x.ivaPend||0}),V:V,C:C,deb:deb,cred:cred,rem:rem,ivaPagar:ivaPagar,remSig:remSig,ret:ret,ppm:ppm,ppmR:ppmR,f29:ivaPagar+ret+ppm,ventasNeto:ventasNeto,ventasTotal:sum(V,function(x){return x.total}),compNeto:compNeto,compTotal:sum(C,function(x){return x.total}),resultado:ventasNeto-compNeto}}
 function gastoIva(g){if(g.iva!=null&&g.iva!=="")return +g.iva||0;return g.documento==="Factura"?Math.round((+g.monto||0)*IVA):0}
 function cobroQuien(x){return nameOf("obras",x.obraId)||nameOf("clientes",x.clienteId)||"Sin obra ni cliente"}
 function telWa(t){var n=String(t||"").replace(/\D/g,"");if(n.length===9)n="56"+n;return n}
@@ -969,7 +988,7 @@ function lineF29(lbl,val,exp,sign,strong){return '<div class="f29r'+(strong?" st
 function vConta(){var m=cMes||today().slice(0,7),k=contaMes(m),cfg=byId("config","contabilidad")||{};
   var h='<div class="head"><div><h1>Contabilidad</h1><p>Ventas, compras e impuestos del mes, en simple</p></div><div class="row-actions"><button class="btn" data-new="cobros">'+ic("plus")+'Venta o ingreso</button><button class="btn" data-new="gastos">'+ic("plus")+'Compra o gasto</button>'+(downloads?'<button class="btn pri" data-xconta="'+m+'">'+ic("dl")+'Excel del mes</button>':'')+'</div></div>';
   h+='<div class="mnav"><button class="x" data-cm="-1" aria-label="Mes anterior">'+ic("left")+'</button><b>'+esc(mesLabel(m,true).replace(/^./,function(c){return c.toUpperCase()}))+'</b><button class="x" data-cm="1" aria-label="Mes siguiente">'+ic("right")+'</button>'+(m!==today().slice(0,7)?'<button class="btn ghost" data-cm="0">Ir al mes actual</button>':'')+'</div>';
-  h+='<div class="kpis">'+kpiK("ventas",m,"Vendiste",money(k.ventasNeto),"Neto · "+money(k.ventasTotal)+" con IVA · "+k.V.length+" doc.")+kpiK("compras",m,"Compraste y gastaste",money(k.compNeto),"Neto · "+money(k.compTotal)+" en total · "+k.C.length+" doc.")+kpiK("iva",m,"IVA a pagar",money(k.ivaPagar),"IVA de ventas menos IVA de compras"+(k.rem?" y remanente":""))+kpiK("f29",m,"F29 estimado",money(k.f29),k.remSig?"Queda remanente de IVA "+money(k.remSig):"IVA, retenciones"+(k.ppm?" y PPM":""))+'</div>';
+  h+='<div class="kpis">'+kpiK("ventas",m,"Vendiste",money(k.ventasNeto),"Neto · "+money(k.ventasTotal)+" con IVA · "+k.V.length+" doc.")+kpiK("compras",m,"Compraste y gastaste",money(k.compNeto),"Neto · "+money(k.compTotal)+" en total · "+k.C.length+" doc.")+kpiK("iva",m,"IVA a pagar",money(k.ivaPagar),"IVA de ventas menos IVA de compras"+(k.rem?" y remanente":""))+kpiK("f29",m,k.f29dec!=null?"F29 declarado":"F29 estimado",money(k.f29dec!=null?k.f29dec:k.f29),k.f29dec!=null?"Presentado en el SII el "+fdate(k.dec.fecha):k.remSig?"Queda remanente de IVA "+money(k.remSig):"IVA, retenciones"+(k.ppm?" y PPM":""))+'</div>';
   h+='<div class="grid2"><div class="card"><div class="ch"><h3>Formulario 29 estimado · '+esc(mesLabel(m,true))+'</h3></div><div class="cb f29">'+
     lineF29("IVA de tus ventas",k.deb,"Facturas y boletas que emitiste (débito)","+ ")+
     lineF29("IVA de tus facturas de compra",k.cred,"Solo facturas recibidas (crédito)","− ")+
@@ -980,7 +999,7 @@ function vConta(){var m=cMes||today().slice(0,7),k=contaMes(m),cfg=byId("config"
     lineF29("Retención de boletas de honorarios",k.ret,"Lo que retuviste a quienes te emitieron boleta de honorarios","+ ")+
     lineF29("PPM ("+String(k.ppmR).replace(".",",")+" %)",k.ppm,"Pago provisional mensual sobre tus ventas netas con documento","+ ")+
     '<div class="f29t"><span>Total estimado a pagar</span><b>'+money(k.f29)+'</b></div>'+
-    (k.dec?'<div class="f29dec"><div class="ch" style="padding:0;margin:14px 0 6px"><h3 style="font-size:15px">F29 presentado en el SII</h3><span class="pill ok">'+esc(fdate(k.dec.fecha))+'</span></div><div class="mini" style="margin-bottom:6px">Folio '+esc(k.dec.folio||"")+'</div>'+lineF29("Débito por facturas emitidas (cód. 502)",+k.dec.c502||0,"","")+lineF29("Crédito por facturas recibidas (cód. 511)",+k.dec.c511||0,"","")+lineF29("Total de créditos (cód. 537)",+k.dec.c537||0,"","")+lineF29("Base imponible del PPM (cód. 563)",+k.dec.c563||0,"","")+lineF29("Total pagado (cód. 91)",+k.dec.c91||0,k.dec.nota?esc(k.dec.nota):"","",1)+'</div>':'')+
+    (k.dec?'<div class="f29dec"><div class="ch" style="padding:0;margin:14px 0 6px"><h3 style="font-size:15px">F29 presentado en el SII</h3><span class="pill ok">'+esc(fdate(k.dec.fecha))+'</span></div><div class="mini" style="margin-bottom:6px">Folio '+esc(k.dec.folio||"")+'</div>'+lineF29("Débito por facturas emitidas (cód. 502)",+k.dec.c502||0,"","")+lineF29("Crédito por facturas recibidas (cód. 511)",+k.dec.c511||0,"","")+lineF29("Total de créditos (cód. 537)",+k.dec.c537||0,"","")+(k.dec.c77!=null&&k.dec.c77!==""?lineF29("Remanente para el mes siguiente (cód. 77)",+k.dec.c77||0,"Se descuenta del IVA del mes siguiente",""):"")+lineF29("Base imponible del PPM (cód. 563)",+k.dec.c563||0,"","")+lineF29("Total pagado (cód. 91)",+k.dec.c91||0,k.dec.nota?esc(k.dec.nota):"","",1)+'<button class="btn ghost" style="margin-top:8px" data-f29dec="'+m+'">'+ic("edit")+'Editar F29 presentado</button></div>':(m<today().slice(0,7)?'<button class="btn" style="margin-top:14px" data-f29dec="'+m+'">'+ic("plus")+'Registrar F29 presentado</button><p class="mini" style="margin:6px 0 0">Cuando presentes este F29, anota los códigos: la app usa lo declarado en vez de la estimación, descuenta el remanente al mes siguiente y anota el pago en la caja.</p>':''))+
     '<div class="fld" style="max-width:220px;margin-top:10px"><label for="ppmr">Tu tasa de PPM (%)</label><input id="ppmr" data-ppm="1" inputmode="decimal" value="'+esc(cfg.ppm==null?"":String(cfg.ppm))+'" placeholder="Ej: 0,125"><span class="hint">La misma tasa con que declaras el PPM en tu F29. En el F29 de octubre de 2026 fue 1 % (código 91 / código 563). Confírmala con tu contador</span></div>'+
     '</div></div>';
   h+='<div class="card"><div class="ch"><h3>Cómo se calcula</h3></div><div class="cb"><ul class="svl ok"><li><b>Ventas con factura o boleta</b>: el total incluye IVA. Ese IVA se suma a lo que pagas.</li><li><b>Compras con factura</b>: su IVA se resta de lo que pagas.</li><li><b>Boletas de compra y gastos sin documento</b>: cuentan como gasto completo, pero no descuentan IVA.</li><li><b>Boletas de honorarios</b>: no llevan IVA; retienes el '+String(retRate(m+"-01")*100).replace(".",",")+' % y lo pagas en el F29.</li><li><b>Ventas sin documento</b>: suman a tus ingresos, sin IVA.</li></ul><p class="mini" style="margin:10px 0 0">Es una estimación para planificar. El valor oficial es el que declares en el SII con tus documentos.</p></div></div></div>';
@@ -1128,7 +1147,8 @@ function mesPrev(m){var d=pdate(m+"-01");d.setMonth(d.getMonth()-1);return iso(d
 function cajaInicio(){var f=[];S.cobros.forEach(function(x){if(pagado(x)&&x.fecha)f.push(x.fecha)});S.ventas.forEach(function(v){if(v.fecha)f.push(v.fecha)});S.gastos.forEach(function(g){if(g.fecha)f.push(g.fecha)});S.movcaja.forEach(function(x){if(x.fecha)f.push(x.fecha)});f.sort();return f.length?f[0].slice(0,7):today().slice(0,7)}
 function cajaAcum(m){var k=cajaInicio(),acc=0;while(k<=m){acc+=cajaMes(k).saldo;k=mesNext(k)}return acc}
 function f29Pend(hasta){var k=cajaInicio(),L=[],tot=0;hasta=hasta||today().slice(0,7);
-  while(k<=hasta){var f=contaMes(k).f29,pag=S.movcaja.some(function(x){return x.tipo==="Pago de impuestos (F29)"&&x.periodo===k});if(f>0&&!pag){L.push({m:k,f29:f});tot+=f}k=mesNext(k)}return {tot:tot,L:L}}
+  while(k<=hasta){var ck=contaMes(k),P=S.movcaja.filter(function(x){return x.tipo==="Pago de impuestos (F29)"&&x.periodo===k}),pg=sum(P,function(x){return +x.monto||0});
+    var f=ck.f29dec!=null?Math.max(0,ck.f29dec-pg):(P.length?0:ck.f29);if(f>0){L.push({m:k,f29:f,dec:ck.f29dec!=null});tot+=f}k=mesNext(k)}return {tot:tot,L:L}}
 function cuadDe(m){return byId("cuadraturas",m)}
 function cajaRes(m){var y=m.slice(0,4),cur=today().slice(0,7),A=misAnio(y,m),gy=A.length?A[A.length-1].acc:0,ry=0,k=y+"-01";while(k<=m){ry+=movMes(k).ret;k=mesNext(k)}
   var acc=cajaAcum(m),now=cajaAcum(cur),fp=f29Pend(cur);return {m:m,c:cajaMes(m),acc:acc,gy:gy,ry:ry,now:now,fp:fp,disp:now-fp.tot}}
@@ -1136,7 +1156,7 @@ function cajaCard(){var t=pdate(today()),rows="",tot=0,ms=[];for(var i=5;i>=0;i-
   ms.forEach(function(m){var c=cajaMes(m);tot+=c.saldo;rows+='<tr><td><span class="h">'+esc(mesLabel(m,true))+'</span><span class="sm">'+esc(mesLabel(m).replace(/\.$/,"")+' '+m.slice(2,4))+'</span></td><td class="n">'+money(c.ent+c.apo)+'</td><td class="n">'+money(c.sal+c.imp)+'</td><td class="n">'+pv(c.ret)+'</td><td class="n"><b style="color:'+(c.saldo<0?"var(--bad)":"var(--ok)")+'">'+pv(c.saldo)+'</b></td></tr>'});
   return '<div class="card"><div class="ch"><h3>Caja por mes</h3><a class="mini" href="#misnum">Retiros en Mis números</a></div><div class="tw"><table class="mt" style="min-width:0"><thead><tr><th>Mes</th><th class="n">Entradas</th><th class="n">Salidas</th><th class="n">Retiros</th><th class="n">Saldo</th></tr></thead><tbody>'+rows+'<tr class="tot"><td><b>6 meses</b></td><td></td><td></td><td></td><td class="n"><b>'+pv(tot)+'</b></td></tr></tbody></table></div><div class="cb mini">Entradas: cobros pagados, ventas Acrimper pagadas y aportes tuyos. Salidas: compras y gastos con su IVA y pagos de F29. Retiros: tus retiros de utilidades.</div></div>'}
 function ivaCard(){var t=today(),m=t.slice(0,7),pm=iso(new Date(pdate(t).getFullYear(),pdate(t).getMonth()-1,1)).slice(0,7),a=contaMes(pm),b=contaMes(m);
-  function blk(k,lab){return '<div class="res"><div><span><b>'+esc(lab)+'</b></span><b></b></div><div><span>IVA de ventas − IVA de compras'+(k.rem?' − remanente':'')+'</span><b>'+money(k.ivaPagar)+(k.remSig?' <span class="sub">(remanente '+money(k.remSig)+')</span>':'')+'</b></div>'+(k.ret?'<div><span>Retención de honorarios</span><b>'+money(k.ret)+'</b></div>':'')+(k.ppm?'<div><span>PPM</span><b>'+money(k.ppm)+'</b></div>':'')+'<div class="big"><span>F29 estimado</span><b style="color:var(--warn)">'+money(k.f29)+'</b></div></div>'}
+  function blk(k,lab){return '<div class="res"><div><span><b>'+esc(lab)+'</b></span><b></b></div><div><span>IVA de ventas − IVA de compras'+(k.rem?' − remanente':'')+'</span><b>'+money(k.ivaPagar)+(k.remSig?' <span class="sub">(remanente '+money(k.remSig)+')</span>':'')+'</b></div>'+(k.ret?'<div><span>Retención de honorarios</span><b>'+money(k.ret)+'</b></div>':'')+(k.ppm?'<div><span>PPM</span><b>'+money(k.ppm)+'</b></div>':'')+'<div class="big"><span>'+(k.f29dec!=null?'F29 declarado':'F29 estimado')+'</span><b style="color:var(--warn)">'+money(k.f29dec!=null?k.f29dec:k.f29)+'</b></div></div>'}
   return '<div class="card"><div class="ch"><h3>Impuestos del mes</h3><a class="mini" href="#conta">Ver contabilidad</a></div><div class="cb">'+blk(a,mesLabel(pm,true))+blk(b,mesLabel(m,true)+" (en curso)")+'<p class="mini" style="margin:10px 0 0">Estimación según los documentos registrados en la app.</p></div></div>'}
 function mesesCard(MR){
   var ks=Object.keys(MR).sort().reverse(),ep=enProceso(),cur=today().slice(0,7);
@@ -1655,7 +1675,7 @@ function readForm(){
   return out;
 }
 function updIva(){var h=document.getElementById("ivaHint");if(!h)return;var F=document.getElementById("frm");var n=parseMoney(F.elements.neto.value)||0;var m2=+(F.elements.m2.value)||0;h.textContent=n?("IVA "+money(n*IVA)+" · Total "+money(n*(1+IVA))+(m2?" · "+money(n/m2)+" neto por m²":"")):""}
-function submit(){var st=sheetState;var data=readForm();if(!data)return;var btn=document.querySelector('[data-submit]');if(btn)btn.disabled=true;
+function submit(){var st=sheetState;var data=readForm();if(!data)return;if(st.c==="f29"){saveF29(data);return}var btn=document.querySelector('[data-submit]');if(btn)btn.disabled=true;
   var prevEst=st.id?(byId(st.c,st.id)||{}).estado:null;var base=st.id?clean(byId(st.c,st.id)||{}):(st.preset&&st.preset.fijoId?{fijoId:st.preset.fijoId}:{});var full=Object.assign(base,data);
   save(st.c,st.id,full).then(function(ref){var c=st.c;var nid=st.id||(ref&&ref.id);closeSheet();
     if(c==="cotizaciones"&&!st.id)bumpCot(full.numero);
@@ -2051,11 +2071,12 @@ function closeMore(){var m=document.getElementById("moremenu");if(m)m.remove()}
 
 /* ---------- events ---------- */
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-xres],[data-pinok],[data-pinset],[data-lock],[data-pinchg],[data-cm],[data-cmes],[data-xconta],[data-fotoadd],[data-foto],[data-fnav],[data-fx],[data-fdel],[data-fdelok],[data-fdelno],[data-pagar],[data-obraest],[data-mantok],[data-posp],[data-motivo],[data-acta],[data-pstk],[data-xlsx],[data-czsave],[data-czmk],[data-act],[data-new],[data-open],[data-close],[data-f],[data-ag],[data-done],[data-stk],[data-csv],[data-copy],[data-edit],[data-del],[data-delyes],[data-delno],[data-submit],[data-setest],[data-mkobra],[data-svcopy],[data-svshow],[data-presx],[data-svfor],[data-svpdf],[data-cotdl],[data-cotedit],[data-qpgo],[data-qpx],[data-qpadd],[data-scrim]");
+  var t=e.target.closest("[data-f29dec],[data-xres],[data-pinok],[data-pinset],[data-lock],[data-pinchg],[data-cm],[data-cmes],[data-xconta],[data-fotoadd],[data-foto],[data-fnav],[data-fx],[data-fdel],[data-fdelok],[data-fdelno],[data-pagar],[data-obraest],[data-mantok],[data-posp],[data-motivo],[data-acta],[data-pstk],[data-xlsx],[data-czsave],[data-czmk],[data-act],[data-new],[data-open],[data-close],[data-f],[data-ag],[data-done],[data-stk],[data-csv],[data-copy],[data-edit],[data-del],[data-delyes],[data-delno],[data-submit],[data-setest],[data-mkobra],[data-svcopy],[data-svshow],[data-presx],[data-svfor],[data-svpdf],[data-cotdl],[data-cotedit],[data-qpgo],[data-qpx],[data-qpadd],[data-scrim]");
   if(!t)return;
   if(t.dataset.scrim&&e.target!==t)return;
   if(t.dataset.scrim){closeSheet();return}
   if(t.dataset.act==="more"){document.getElementById("moremenu")?closeMore():openMore();return}
+  if(t.dataset.f29dec){var fm=t.dataset.f29dec,fd=f29Dec(fm);var fy=S.movcaja.some(function(x){return x.tipo==="Pago de impuestos (F29)"&&x.periodo===fm});openForm("f29",null,Object.assign(fd?clean(fd):{},{periodo:fm,pagoCaja:fy?"No":"Sí"}));return}
   if(t.dataset.new){var pre=null;if(t.dataset.presetObra)pre={obraId:t.dataset.presetObra};if(t.dataset.presetSaldo&&pre){pre.documento="Saldo de otra obra";pre.categoria="Materiales"}if(t.dataset.presetCli)pre={clienteId:t.dataset.presetCli};if(t.dataset.presetTipo){pre=Object.assign(pre||{},{tipo:t.dataset.presetTipo});if(t.dataset.presetPer)pre.periodo=t.dataset.presetPer}openForm(t.dataset.new,null,pre);return}
   if(t.dataset.open){openDetail(t.dataset.open,t.dataset.id);return}
   if(t.dataset.close){closeSheet();return}
