@@ -1308,7 +1308,7 @@ PDFDoc.prototype.rrect=function(x,y,w,h,r,fill,stroke,lw){var Y=this.H-y-h,k=0.5
 PDFDoc.prototype.circle=function(cx,cy,r,fill){this.rrect(cx-r,cy-r,2*r,2*r,r,fill)};
 PDFDoc.prototype.line=function(x1,y1,x2,y2,col,lw){this.op(hexrgb(col||"#000000").join(" ")+" RG "+(lw||0.6)+" w "+nf(x1)+" "+nf(this.H-y1)+" m "+nf(x2)+" "+nf(this.H-y2)+" l S")};
 PDFDoc.prototype.grad=function(x,y,w,h,cols){var n=60,sw=w/n;for(var i=0;i<n;i++){var t=i/(n-1),seg=t*(cols.length-1),a=Math.min(cols.length-2,Math.floor(seg)),f=seg-a,c1=hexrgb(cols[a]),c2=hexrgb(cols[a+1]);var c=[0,1,2].map(function(k){return +(c1[k]+(c2[k]-c1[k])*f).toFixed(3)});this.op(c.join(" ")+" rg "+nf(x+i*sw)+" "+nf(this.H-y-h)+" "+nf(sw+0.4)+" "+nf(h)+" re f")}};
-function pdfNorm(s){return String(s==null?"":s).replace(/\u2264/g,"<=").replace(/\u2265/g,">=").replace(/\u2248/g,"~").replace(/\u2192/g,"->").replace(/[\u2713\u2714]/g,"")}
+function pdfNorm(s){return String(s==null?"":s).replace(/\u00b2/g,"2").replace(/\u00b3/g,"3").replace(/\u2264/g,"<=").replace(/\u2265/g,">=").replace(/\u2248/g,"~").replace(/\u2192/g,"->").replace(/[\u2713\u2714]/g,"")}
 PDFDoc.prototype.text=function(s,x,y,o){o=o||{};s=pdfNorm(s);var f=o.f||"R",sz=o.sz||9,ls=o.ls||0,w=tw(s,f,sz,ls);if(o.align==="right")x-=w;else if(o.align==="center")x-=w/2;
   this.op("BT /"+(f==="B"?"F2":"F1")+" "+sz+" Tf "+(ls||0)+" Tc "+hexrgb(o.c||"#0D1B2E").join(" ")+" rg "+nf(x)+" "+nf(this.H-y)+" Td "+pdfStr(s)+" Tj ET");if(o.link)this.link(x,y-sz,w,sz*1.3,o.link);return w};
 PDFDoc.prototype.para=function(s,x,y,maxw,o){o=o||{};var sz=o.sz||9,lh=o.lh||sz*1.38,lines=wrapText(s,o.f||"R",sz,maxw),self=this;lines.forEach(function(l,i){self.text(l,x,y+i*lh,o)});return lines.length*lh};
@@ -1384,28 +1384,34 @@ function buildCotPDF(q){
   // tabla
   var cols=[{k:"n",w:24,h:"N°",a:"center"},{k:"d",w:CW-24-34-40-70-76,h:"Descripción del servicio",a:"left"},{k:"ud",w:34,h:"Ud.",a:"center"},{k:"cant",w:40,h:"Cant.",a:"center"},{k:"pu",w:70,h:"P. unitario",a:"right"},{k:"tot",w:76,h:"Total",a:"right"}];
   function thead(){var x=M;d.rect(M,y,CW,20,PC.navy);cols.forEach(function(cl){var tx=cl.a==="center"?x+cl.w/2:cl.a==="right"?x+cl.w-7:x+7;d.text(cl.h,tx,y+13.3,{f:"B",sz:7.8,c:"#FFFFFF",align:cl.a});x+=cl.w});y+=20}
-  thead();
   var dw=cols[1].w-14;
-  T.lines.forEach(function(l,i){
-    var tl=wrapText(l.t,"B",7.9,dw),dl=l.d?wrapText(l.d,"R",7.5,dw):[],h=8+tl.length*10+dl.length*9.4+6;
-    need(h+2,thead);
-    if(i%2===1)d.rect(M,y,CW,h,"#F8FAFD");
-    var x=M;d.text(String(i+1),x+cols[0].w/2,y+15,{f:"B",sz:8,c:PC.acc,align:"center"});x+=cols[0].w;
-    var yy=y+15;tl.forEach(function(s){d.text(s,x+7,yy,{f:"B",sz:7.9,c:PC.navy});yy+=10});dl.forEach(function(s){d.text(s,x+7,yy-0.5,{sz:7.5,c:PC.mut});yy+=9.4});x+=cols[1].w;
-    d.text(l.ud||"",x+cols[2].w/2,y+15,{sz:7.9,c:PC.ink,align:"center"});x+=cols[2].w;
-    d.text(l.cant!==""?String(l.cant).replace(".",","):"",x+cols[3].w/2,y+15,{sz:7.9,c:PC.ink,align:"center"});x+=cols[3].w;
-    d.text(l.priced?clp(l.precio):"",x+cols[4].w-7,y+15,{sz:7.9,c:PC.ink,align:"right"});x+=cols[4].w;
-    if(l.priced)d.text(clp(l.total),x+cols[5].w-7,y+15,{f:"B",sz:8.1,c:PC.navy,align:"right"});else d.text("Incluido",x+cols[5].w-7,y+15,{sz:7.6,c:PC.acc,align:"right"});
-    y+=h;d.line(M,y,W-M,y,PC.line,0.5)});
-  y+=14;
-  // beneficios + totales
+  // bloque de cálculo (tabla + totales) en una sola página: métrica normal, compacta o página nueva
   var tw_=214,tx=W-M-tw_,bw=CW-tw_-18;
   var ben=String(q.beneficios||"").split(/\n+/).map(function(s){return s.replace(/^\s*[-•*]\s*/,"").trim()}).filter(Boolean);
   var benL=ben.map(function(b){return wrapText(b,"R",8,bw-14)});var benH=ben.length?16+benL.reduce(function(a,l){return a+l.length*10.5+2},0):0;
   var nota=q.nota?wrapText(q.nota,"R",7.6,bw):[];var notaH=nota.length?nota.length*10+10:0;
   var rows=[["Subtotal",clp(T.sub)]];if(T.dto)rows.push(["Descuento "+String(q.dcto).replace(".",",")+" %","- "+clp(T.dto).replace("$ ","$ ")]);rows.push(["Neto",clp(T.neto)]);rows.push([q.iva==="No"?"IVA (no aplica)":"IVA 19 %",clp(T.iva)]);
   var totH=rows.length*17+30+12+16+2*16+8;
-  need(Math.max(benH+notaH,totH)+10);
+  var MN={ts:7.9,ds:7.5,tl:10,dl:9.4,pt:8,pb:6,by:15},MC={ts:7.3,ds:6.8,tl:8.6,dl:7.9,pt:4,pb:3,by:11},MX={ts:7,ds:6.4,tl:8.2,dl:7.4,pt:3,pb:2.5,by:10};
+  function rowMet(l,m){var tl=wrapText(l.t,"B",m.ts,dw),dl=l.d?wrapText(l.d,"R",m.ds,dw):[];return {tl:tl,dl:dl,h:m.pt+tl.length*m.tl+dl.length*m.dl+m.pb}}
+  function calcH(m){return 20+T.lines.reduce(function(a,l){return a+rowMet(l,m).h},0)+14+Math.max(benH+notaH,totH)+10}
+  var mt=MN;
+  if(y+calcH(MN)>BOT){if(y+calcH(MC)<=BOT)mt=MC;else if(y+calcH(MX)<=BOT)mt=MX;else mt=MX}
+  thead();
+  T.lines.forEach(function(l,i){
+    var rm=rowMet(l,mt),tl=rm.tl,dl=rm.dl,h=rm.h;
+    need(h+2,thead);
+    if(i%2===1)d.rect(M,y,CW,h,"#F8FAFD");
+    var x=M;d.text(String(i+1),x+cols[0].w/2,y+mt.by,{f:"B",sz:8,c:PC.acc,align:"center"});x+=cols[0].w;
+    var yy=y+mt.by;tl.forEach(function(s){d.text(s,x+7,yy,{f:"B",sz:mt.ts,c:PC.navy});yy+=mt.tl});dl.forEach(function(s){d.text(s,x+7,yy-0.5,{sz:mt.ds,c:PC.mut});yy+=mt.dl});x+=cols[1].w;
+    d.text(l.ud||"",x+cols[2].w/2,y+mt.by,{sz:7.9,c:PC.ink,align:"center"});x+=cols[2].w;
+    d.text(l.cant!==""?String(l.cant).replace(".",","):"",x+cols[3].w/2,y+mt.by,{sz:7.9,c:PC.ink,align:"center"});x+=cols[3].w;
+    d.text(l.priced?clp(l.precio):"",x+cols[4].w-7,y+mt.by,{sz:7.9,c:PC.ink,align:"right"});x+=cols[4].w;
+    if(l.priced)d.text(clp(l.total),x+cols[5].w-7,y+mt.by,{f:"B",sz:8.1,c:PC.navy,align:"right"});else d.text("Incluido",x+cols[5].w-7,y+mt.by,{sz:7.6,c:PC.acc,align:"right"});
+    y+=h;d.line(M,y,W-M,y,PC.line,0.5)});
+  y+=(mt===MN?14:8);
+  // beneficios + totales
+  if(y+Math.max(benH+notaH,totH)+(mt===MN?10:0)>(mt===MN?BOT:H-40))header(false);
   var ty=y;
   rows.forEach(function(r){d.text(r[0],tx+10,ty+11,{sz:8.6,c:PC.mut});d.text(r[1],W-M-10,ty+11,{sz:8.8,c:PC.ink,align:"right",f:r[0]==="Neto"?"B":"R"});ty+=17;d.line(tx,ty-2,W-M,ty-2,"#EEF2F7",0.5)});
   d.rrect(tx,ty+2,tw_,28,6,PC.navy);d.grad(tx,ty+2,4,28,GRAD);d.text("TOTAL",tx+14,ty+20,{f:"B",sz:8.5,c:PC.cyan,ls:1.4});d.text(clp(T.total),W-M-12,ty+20.5,{f:"B",sz:13,c:"#FFFFFF",align:"right"});ty+=42;
