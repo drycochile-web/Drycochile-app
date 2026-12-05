@@ -613,7 +613,7 @@ var SCH={
   {k:"email",l:"Correo",t:"email"},
   {k:"comuna",l:"Comuna",t:"text"},
   {k:"direccion",l:"Dirección",t:"text",full:1},
-  {k:"visitaPago",l:"Visita técnica pagada",t:"select",o:["No","Sí","Sin costo"],d:"No",hint:"Si el cliente pagó la visita técnica"},
+  {k:"visitaPago",l:"Visita técnica pagada",t:"select",o:["No","Sí","No se cobró"],d:"No",hint:"Si el cliente pagó la visita técnica"},
   {k:"visitaFecha",l:"Fecha de pago de la visita",t:"date",hint:"El IVA se suma a ese mes"},
   {k:"visitaMonto",l:"Monto de la visita (con IVA)",t:"money"},
   {k:"visitaDoc",l:"N° de factura o boleta de la visita",t:"text",hint:"Déjalo vacío hasta emitirla"},
@@ -1922,7 +1922,7 @@ function detailHTML(c,r){
     var cs=S.cotizaciones.filter(function(x){return x.clienteId===r.id}),os=S.obras.filter(function(x){return x.clienteId===r.id});
     h='<div class="sh"><div><h2>'+esc(r.nombre)+'</h2><div class="mini">'+esc([r.tipo,cliSeg(r)].filter(Boolean).join(" · "))+'</div></div><button class="x" data-close="1" aria-label="Cerrar">'+ic("x")+'</button></div>';
     sb='<dl class="kv">'+kv("RUT",r.rut)+kv("Contacto",r.contacto)+kv("Teléfono",r.telefono)+kv("Correo",r.email)+kv("Dirección",[r.direccion,r.comuna].filter(Boolean).join(", "))+kv("Notas",r.notas)+'</dl>';
-    if(r.visitaPago==="Sí"||r.visitaPago==="Sin costo"){sb+='<div class="sec">Visita técnica '+visPill(r)+'</div><dl class="kv">'+kv("Estado",r.visitaPago==="Sí"?"Pagada":"Sin costo")+kv("Fecha",fdate(r.visitaFecha))+kv("Monto",r.visitaMonto?money(r.visitaMonto)+" con IVA":"")+kv("Factura o boleta",r.visitaPago==="Sí"?(r.visitaDoc||"Pendiente de emitir"):"")+'</dl>'}
+    if(r.visitaPago==="Sí"||r.visitaPago==="No se cobró"){sb+='<div class="sec">Visita técnica '+visPill(r)+'</div><dl class="kv">'+kv("Estado",r.visitaPago==="Sí"?"Pagada":"No se cobró")+kv("Fecha",fdate(r.visitaFecha))+kv("Monto",r.visitaMonto?money(r.visitaMonto)+" con IVA":"")+kv("Factura o boleta",r.visitaPago==="Sí"?(r.visitaDoc||"Pendiente de emitir"):"")+'</dl>'}
     if(r.telefono){var wa=String(r.telefono).replace(/\D/g,"");if(wa.length===9)wa="56"+wa;sb+='<div class="row-actions"><a class="btn" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a></div>'}
     sb+='<div class="sum"><div><span>Cotizado</span><b>'+money(sum(cs,function(x){return x.neto}))+'</b></div><div><span>Aceptado</span><b>'+money(sum(cs.filter(function(x){return x.estado==="Aceptada"}),function(x){return x.neto}))+'</b></div><div><span>Ganancia en proyectos</span><b>'+money(sum(os,function(o){return obraCalc(o).ganancia}))+'</b></div></div>';
     sb+='<div class="sec">Cotizaciones <button class="btn" data-new="cotizaciones" data-preset-cli="'+r.id+'">'+ic("plus")+'Nueva</button></div>'+(cs.length?'<div class="sublist list">'+cs.sort(sorter("cotizaciones")).map(function(x){return rowHTML("cotizaciones",x)}).join("")+'</div>':'<div class="mini">Sin cotizaciones.</div>');
@@ -2116,7 +2116,7 @@ function closeMore(){var m=document.getElementById("moremenu");if(m)m.remove()}
 /* ---------- firma de Nicolás (imagen privada en Drive) ---------- */
 var FIRMA_P="img/firma-nicolas.jpg",TIMBRE_P="img/timbre-dryco.jpg";function firmaImg(){return svImg(FIRMA_P)}function timbreImg(){return svImg(TIMBRE_P)}function firmaLoad(){return Promise.all([loadImg(FIRMA_P),loadImg(TIMBRE_P)])}
 /* ---------- acta de entrega y certificado de garantía ---------- */
-var GAR_COND="La garantía cubre filtraciones a través de las superficies tratadas que se deban a defectos de los materiales o de su aplicación. En ese caso, Dryco Chile repara sin costo los materiales y la mano de obra.\nNo cubre catástrofes intencionales, naturales o de causa desconocida; daños causados por terceros o por intervenciones posteriores sobre las superficies tratadas (perforaciones, instalaciones, cambios de pavimento); movimientos estructurales mayores; uso distinto al previsto ni sectores no incluidos en el trabajo descrito.\nPara hacerla efectiva, el cliente debe avisar por escrito a contacto@drycochile.cl apenas detecte el problema, presentar este certificado y permitir una visita técnica de diagnóstico.\nSe recomienda una revisión preventiva anual de las superficies tratadas para mantener el sistema en óptimas condiciones.";
+var GAR_COND="La garantía cubre filtraciones a través de las superficies tratadas que se deban a defectos de los materiales o de su aplicación. En ese caso, Dryco Chile repara a su cargo los materiales y la mano de obra.\nNo cubre catástrofes intencionales, naturales o de causa desconocida; daños causados por terceros o por intervenciones posteriores sobre las superficies tratadas (perforaciones, instalaciones, cambios de pavimento); movimientos estructurales mayores; uso distinto al previsto ni sectores no incluidos en el trabajo descrito.\nPara hacerla efectiva, el cliente debe avisar por escrito a contacto@drycochile.cl apenas detecte el problema, presentar este certificado y permitir una visita técnica de diagnóstico.\nSe recomienda una revisión preventiva anual de las superficies tratadas para mantener el sistema en óptimas condiciones.";
 var ACTA=null;
 function actaLongDate(s){var d=pdate(s);return d?d.toLocaleDateString("es-CL",{day:"numeric",month:"long",year:"numeric"}):""}
 function garDesde(o){return o.garantiaDesde||o.termino||""}
@@ -2267,8 +2267,8 @@ function buildGuiaPDF(g){
     if(/^[-•]\s+/.test(ln)){bul(ln.replace(/^[-•]\s+/,""));continue}
     var ps=wrapText(ln,"R",9.8,CW);need(Math.min(ps.length,3)*13.6);ps.forEach(function(s){if(y>BOT)cont();d.text(s,M,y,{sz:9.8,c:PC.ink});y+=13.6});y+=6}
   need(118);y+=8;d.rrect(M,y,CW,96,12,PC.navy);d.grad(M,y,CW,4,GRAD);
-  d.text("¿TIENE ESTE PROBLEMA?",M+18,y+26,{f:"B",sz:7.8,c:PC.cyan,ls:1.6});d.text("Agende una visita técnica",M+18,y+48,{f:"B",sz:15,c:"#FFFFFF"});
-  d.text("Diagnóstico en terreno y cotización sin compromiso.",M+18,y+64,{sz:9,c:PC.sky});
+  d.text("¿TIENE ESTE PROBLEMA?",M+18,y+26,{f:"B",sz:7.8,c:PC.cyan,ls:1.6});d.text("Solicite una visita técnica",M+18,y+48,{f:"B",sz:15,c:"#FFFFFF"});
+  d.text("Diagnóstico en terreno y cotización por escrito.",M+18,y+64,{sz:9,c:PC.sky});
   d.text(EMP.tel,W-M-18,y+40,{f:"B",sz:11,c:"#FFFFFF",align:"right",link:"https://wa.me/56956069678"});d.text(EMP.mail,W-M-18,y+56,{sz:9,c:PC.sky,align:"right",link:"mailto:"+EMP.mail});d.text(EMP.web,W-M-18,y+71,{sz:9,c:PC.sky,align:"right",link:"https://drycochile.cl"});
   y+=110;if(g.url){d.text("Versión web de esta guía: "+String(g.url).replace(/^https?:\/\//,""),M,y,{sz:8,c:PC.mut,link:g.url})}
   return d.output()}
@@ -2334,7 +2334,7 @@ function cotMsg(q,c){var T=cotTotals(q),cid=(c&&c.clienteId)||q.clienteId,num=q.
   if(T.ant>0)t+="*Para activar el proyecto*, transfiere el anticipo del "+T.ant+" %"+(T.alt?" de la opción elegida: A *"+money(T.p1)+"* · B *"+money(T.alt.p1)+"*":": *"+money(T.p1)+"*")+"\n"+"Dryco Chile SpA · RUT "+EMP.rut+"\n"+EMP.banco+" · "+EMP.tipoCta+" "+EMP.cuenta+"\n"+EMP.mail+"\n\nCon el comprobante agendamos la fecha de inicio. El "+(100-T.ant)+" % restante"+(T.alt?"":" ("+money(T.p2)+")")+" se paga el día de la entrega, con el trabajo recibido conforme.\n\n";
   return t+"Cualquier duda, quedo atento.\n\n"+FIRMA}
 function aceptaText(c){return cotMsg(c.pdf?qpFull(c.pdf):{numero:c.numero,fecha:c.fecha,clienteId:c.clienteId,items:[],mo:false,extras:[{t:"Total",cant:1,precio:+c.neto||0}],anticipo:60,validez:7},c)}
-function visPill(r){if(r.visitaPago==="Sí")return r.visitaDoc?'<span class="pill ok">Visita pagada · Doc. '+esc(r.visitaDoc)+'</span>':'<span class="pill warn">Visita pagada · falta documento</span>';if(r.visitaPago==="Sin costo")return '<span class="pill acc">Visita sin costo</span>';return ""}
+function visPill(r){if(r.visitaPago==="Sí")return r.visitaDoc?'<span class="pill ok">Visita pagada · Doc. '+esc(r.visitaDoc)+'</span>':'<span class="pill warn">Visita pagada · falta documento</span>';if(r.visitaPago==="No se cobró")return '<span class="pill acc">Visita no cobrada</span>';return ""}
 function cliSeg(r){var cs=S.cotizaciones.filter(function(x){return x.clienteId===r.id}),os=S.obras.filter(function(x){return x.clienteId===r.id});
   if(os.length||cs.some(function(x){return x.estado==="Aceptada"}))return "Clientes";if(cs.some(function(x){return x.estado==="Enviada"||x.estado==="Borrador"}))return "Prospectos";if(cs.length)return "Perdidos";return "Sin cotización"}
 function baseClientes(){if(!downloads||typeof XLSX==="undefined"){toast("La descarga no está disponible aquí");return}

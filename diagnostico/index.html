@@ -89,7 +89,7 @@ function result(){var R=reco();
    '<div class="box"><h4>Causas más probables</h4><ul>'+R.causa.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>'+
    '<div class="box"><h4>Solución que suele corresponder</h4><ul>'+R.sol.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>'+
    '<div class="box"><h4>Qué revisamos en la visita</h4><ul>'+R.visita.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>'+
-   '<div class="cta"><a class="btn wa" data-wa="1" target="_blank" rel="noopener" href="https://wa.me/'+WA+'?text='+encodeURIComponent(waText())+'">'+IC.wa+'Enviar por WhatsApp</a><a class="btn pri" data-cot="1" target="_top" href="'+COT+'">'+IC.cal+'Agendar visita técnica</a></div>'+
+   '<div class="cta"><a class="btn wa" data-wa="1" target="_blank" rel="noopener" href="https://wa.me/'+WA+'?text='+encodeURIComponent(waText())+'">'+IC.wa+'Enviar por WhatsApp</a><a class="btn pri" data-cot="1" target="_top" href="'+COT+'">'+IC.cal+'Solicitar visita técnica</a></div>'+
    '<p class="fine">Orientación general: la solución definitiva se confirma en la visita técnica. <button class="lnk" data-reset="1" style="font-size:12.5px">Volver a empezar</button></p></div>'}
 document.addEventListener("click",function(e){var b=e.target.closest("[data-v],[data-back],[data-reset],[data-wa],[data-cot]");if(!b)return;
   if(b.dataset.v){A[Q[step].k]=b.dataset.v;step++;if(step===1)ev("diagnostico_inicio");if(step>=Q.length)ev("diagnostico_fin");render();return}
