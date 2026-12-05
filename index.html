@@ -796,7 +796,7 @@ var SCH={
   {k:"activo",l:"Activo",t:"select",o:["Sí","No"],d:"Sí"},
   {k:"notas",l:"Notas",t:"area",full:1}]}
 };
-var NAV=[["panel","Panel","panel"],["conta","Contabilidad","book"],["biblioteca","Biblioteca técnica","book"],["solicitudes","Solicitudes","cli"],["misnum","Mis números","lock"],["caja","Simulador de caja","chart"],["cotizaciones","Cotizaciones","cot"],["cotpdf","Cotizador rápido","pdf"],["cotizador","Costos y margen","calc"],["servicios","Servicios","serv"],["obras","Obras","obra"],["agenda","Agenda","agenda"],["clientes","Clientes","cli"],["gastos","Compras y gastos","gasto"],["cobros","Cobros","cobro"],["materiales","Materiales y precios","mat"],["equipo","Equipo","equipo"],["productos","Acrimper","mat"],["ventas","Ventas Acrimper","cobro"],["marketing","Marketing","chart"],["tarjeta","Mi tarjeta","card"],["usuarios","Usuarios y respaldo","equipo"],["fijos","Gastos fijos","gasto"]];
+var NAV=[["panel","Panel","panel"],["conta","Contabilidad","book"],["biblioteca","Biblioteca técnica","book"],["solicitudes","Solicitudes","cli"],["misnum","Mis números","lock"],["caja","Simulador de caja","chart"],["cotizaciones","Cotizaciones","cot"],["cotpdf","Cotizador rápido","pdf"],["cotizador","Costos y margen","calc"],["impelast","Cotizador Impelast","calc"],["servicios","Servicios","serv"],["obras","Obras","obra"],["agenda","Agenda","agenda"],["clientes","Clientes","cli"],["gastos","Compras y gastos","gasto"],["cobros","Cobros","cobro"],["materiales","Materiales y precios","mat"],["equipo","Equipo","equipo"],["productos","Acrimper","mat"],["ventas","Ventas Acrimper","cobro"],["marketing","Marketing","chart"],["tarjeta","Mi tarjeta","card"],["usuarios","Usuarios y respaldo","equipo"],["fijos","Gastos fijos","gasto"]];
 var TABS=[["panel","Panel","panel"],["cotizaciones","Cotiz.","cot"],["obras","Obras","obra"],["agenda","Agenda","agenda"]];
 
 /* ---------- helpers ---------- */
@@ -918,7 +918,7 @@ var route="panel",q="",flt="Todos",agMode="proximos";
 function go(){var h=(location.hash||"").replace("#","");route=(NAV.some(function(n){return n[0]===h})||h==="plantillas")?h:"panel";if(!canRoute(route))route=OWN?"panel":"agenda";q="";flt="Todos";closeMore();render();window.scrollTo(0,0)}
 window.addEventListener("hashchange",go);
 
-var GROUPS=[["",["panel"]],["Comercial",["solicitudes","cotizaciones","cotpdf","cotizador","clientes","servicios"]],["Operación",["obras","agenda","equipo","materiales","biblioteca"]],["Finanzas",["misnum","caja","conta","cobros","gastos","fijos"]],["Tienda",["productos","ventas"]],["Otros",["marketing","tarjeta","usuarios"]]];
+var GROUPS=[["",["panel"]],["Comercial",["solicitudes","cotizaciones","cotpdf","cotizador","impelast","clientes","servicios"]],["Operación",["obras","agenda","equipo","materiales","biblioteca"]],["Finanzas",["misnum","caja","conta","cobros","gastos","fijos"]],["Tienda",["productos","ventas"]],["Otros",["marketing","tarjeta","usuarios"]]];
 function navHTML(){var all=navItems();return GROUPS.map(function(g){g=[g[0],g[1].filter(canRoute)];if(!g[1].length)return "";return (g[0]?'<div class="gh">'+esc(g[0])+'</div>':'')+g[1].map(function(k){return all[k]||""}).join("")}).join("")}
 function navItems(){var o={};NAV.forEach(function(n){var h=navItem(n);o[n[0]]=h});return o}
 function navItem(n){return [n].map(function(n){var ct="";if(n[0]==="cotizaciones"){var k=S.cotizaciones.filter(function(x){return x.estado==="Enviada"}).length;if(k)ct='<span class="ct">'+k+'</span>'}if(n[0]==="obras"){var k2=S.obras.filter(function(x){return x.estado==="En curso"}).length;if(k2)ct='<span class="ct">'+k2+'</span>'}if(n[0]==="cobros"){var k3=S.cobros.filter(function(x){return !pagado(x)&&x.vence&&x.vence<=today()}).length;if(k3)ct='<span class="ct">'+k3+'</span>'}if(n[0]==="panel"){var k4=hoyItems().length;if(k4)ct='<span class="ct">'+k4+'</span>'}return '<a href="#'+n[0]+'" class="'+(route===n[0]?"on":"")+'">'+ic(n[2])+n[1]+ct+'</a>'}).join("")}
@@ -929,9 +929,9 @@ function render(){
   document.getElementById("tabbar").innerHTML=tabHTML();
   var v=document.getElementById("view");
   var ae=document.activeElement,fid=(ae&&ae.id&&v.contains(ae))?ae.id:null,selS=null;try{selS=fid?ae.selectionStart:null}catch(e){}
-  v.innerHTML=route==="biblioteca"?vBiblio():route==="panel"?vPanel():route==="agenda"?vAgenda():route==="tarjeta"?vTarjeta():route==="cotizador"?vCotizador():route==="cotpdf"?vCotPdf():route==="marketing"?vMarketing():route==="conta"?vConta():route==="misnum"?vMis():route==="usuarios"?window.__vUsuarios():route==="fijos"?vFijos():route==="caja"?vCaja():vList(route);
+  v.innerHTML=route==="biblioteca"?vBiblio():route==="panel"?vPanel():route==="agenda"?vAgenda():route==="tarjeta"?vTarjeta():route==="impelast"?vImpelast():route==="cotizador"?vCotizador():route==="cotpdf"?vCotPdf():route==="marketing"?vMarketing():route==="conta"?vConta():route==="misnum"?vMis():route==="usuarios"?window.__vUsuarios():route==="fijos"?vFijos():route==="caja"?vCaja():vList(route);
   if(fid){var fe=document.getElementById(fid);if(fe){fe.focus();try{if(selS!=null)fe.setSelectionRange(selS,selS)}catch(e){}}}
-  var fab=document.getElementById("fab");var addable=["caja","tarjeta","cotizador","marketing","cotpdf","conta","misnum","biblioteca","usuarios","fijos"].indexOf(route)<0&&(OWN||route==="agenda");
+  var fab=document.getElementById("fab");var addable=["caja","tarjeta","cotizador","impelast","marketing","cotpdf","conta","misnum","biblioteca","usuarios","fijos"].indexOf(route)<0&&(OWN||route==="agenda");
   fab.hidden=!addable;fab.innerHTML=ic("plus");fab.dataset.c=route==="panel"?"cotizaciones":route;
   if(route==="tarjeta")drawQR("cardqr",CARD_URL);
   if(sheetState){if(sheetState.mode==="detail")keepSheet();else renderSheet()}
@@ -1917,6 +1917,138 @@ function czRes(c){return '<div class="res">'+
   '<p class="mini" style="margin:10px 0 0">Unidades redondeadas hacia arriba. Precios de materiales con IVA; el cálculo los pasa a neto. No incluye gastos generales ni impuesto a la renta.</p>'}
 function czUpdate(){var c=czCalc();var o=document.getElementById("czout");if(o)o.innerHTML=czRes(c);var t=document.getElementById("czmat");if(t)t.innerHTML=czTable(c);var m=document.getElementById("czm2");if(m)m.textContent=num(cz.m2)+" m²"}
 function czDesc(){var c=czCalc();return cz.sistema+": "+c.rows.filter(function(r){return r.on}).map(function(r){return r.m.nombre}).join(" + ")+". Superficie "+num(cz.m2)+" m², encuentros "+num(cz.ml)+" ml, plazo "+num(cz.dias)+" días hábiles."}
+
+
+/* ---------- cotizador Impelast (Würth) ---------- */
+var IPT=["Techo metálico o de zinc","Losa o cubierta plana","Manto asfáltico","Terraza o balcón","Baño o ducha","Fundación o sobrecimiento"];
+var IPE={"Techo metálico o de zinc":{buena:"Sin óxido ni filtraciones",dano:"Óxido, fijaciones o traslapos sueltos",activa:"Filtración activa u óxido avanzado"},"Losa o cubierta plana":{buena:"Sin fisuras ni filtraciones",dano:"Fisuras o agua estancada",activa:"Filtración hacia el piso inferior"},"Manto asfáltico":{buena:"Manto adherido, sin filtraciones",dano:"Ampollas, grietas o traslapos sueltos",activa:"Manto roto o con filtración activa"},"Terraza o balcón":{buena:"Piso firme, sin filtraciones",dano:"Fragües abiertos o cerámicos sueltos",activa:"Filtración hacia el piso inferior"},"Baño o ducha":{buena:"Remodelación, sin filtraciones",dano:"Fragües dañados o humedad en muros",activa:"Filtración hacia recintos vecinos"},"Fundación o sobrecimiento":{buena:"Prevención, sin humedad visible",dano:"Salitre, humedad o pintura soplada",activa:"Humedad activa en muros"}};
+var IPMANOS={"Terraza o balcón":[0,2]};
+var IPSERV={"Techo metálico o de zinc":"Cubiertas","Losa o cubierta plana":"Cubiertas","Manto asfáltico":"Cubiertas","Terraza o balcón":"Terrazas y balcones","Baño o ducha":"Otro","Fundación o sobrecimiento":"Hormigón y estanques"};
+/* Precios y rendimientos guardables (config/impelast). Fuente: manual interno Impelast y fichas Würth DMF MKT 17/06/24 */
+var IPP={pSis:17500,base:"m2",pTN:160000,pTFR:160000,p3m:6000,pTela:59900,mo:50000,pet:100000,men:150000,margen:40,
+  r1a:32000,r1b:36000,r2a:36000,r2b:40000,r3a:40000,r3b:45000,pc:35000,vina:3000,acc:2000,tope:45000,min:500000,mermaPct:10,hret:20};
+var IPK=Object.keys(IPP);
+var ip=null,ipTouched=false;
+function ipDefManos(t){var m=IPMANOS[t]||[1,1];return {manosN:m[0],manosFR:m[1]}}
+function ipDefImp(t,e){return t==="Techo metálico o de zinc"&&e==="buena"?"no":"11"}
+function ipInit(){var cfg=byId("config","impelast");if(!ip||(!ipTouched&&cfg&&!ip._cfg)){
+  ip=Object.assign({tipo:IPT[0],estado:"buena",alcance:"completo",planta:100,perim:40,ml:40,comuna:"Las Condes",acceso:false,imp:"11",tec:"",dias:"",pm2:""},IPP,cfg?clean(cfg):{},ipDefManos(IPT[0]));
+  ip._cfg=!!cfg;ip.imp=ipDefImp(ip.tipo,ip.estado)}}
+function ipNz(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim()}
+function ipRango(){var p=ip,r;if(p.alcance==="criticos"){r=[+p.pc,+p.pc]}else{r=p.estado==="activa"?[+p.r3a,+p.r3b]:p.estado==="dano"?[+p.r2a,+p.r2b]:[+p.r1a,+p.r1b]}
+  var add=(ipNz(p.comuna)==="vina del mar"?+p.vina:0)+(p.acceso?+p.acc:0);var tp=+p.tope||Infinity;
+  return [Math.min(r[0]+add,Math.max(tp,r[0])),Math.min(r[1]+add,Math.max(tp,r[1]))]}
+function ipCalc(){var p=ip,I=1.19;
+  var planta=+p.planta||0,ret=(+p.perim||0)*(+p.hret||0)/100,A=planta+ret,mf=1+(+p.mermaPct||0)/100;
+  var impKg=p.imp==="11"?0.15:p.imp==="30"?0.23:0;
+  var kgImp=A*impKg*mf,kgN=A*(+p.manosN||0)*1.0*mf,kgFR=A*(+p.manosFR||0)*1.0*mf;
+  var tinN=Math.ceil((kgImp+kgN)/20-1e-9),tinFR=Math.ceil(kgFR/20-1e-9);
+  var matImp=p.base==="tineta"?tinN*(+p.pTN||0)+tinFR*(+p.pTFR||0):A*(+p.pSis||0);
+  var ml=+p.ml||0,cart=ml>0?Math.ceil(ml/10-1e-9):0,rol=ml>0?Math.ceil(ml/50-1e-9):0;
+  var c3m=cart*(+p.p3m||0)/I,cTela=rol*(+p.pTela||0)/I;
+  var autoTec=p.alcance==="criticos"||A<=100?2:3,autoDias=p.alcance==="criticos"||A<=100?4:4+Math.ceil((A-100)/65-0.01);
+  var tec=p.tec!==""&&p.tec!=null?+p.tec:autoTec,dias=p.dias!==""&&p.dias!=null?+p.dias:autoDias;
+  var mo=tec*dias*(+p.mo||0),pet=(+p.pet||0)/I,men=(+p.men||0)/I;
+  var mat=matImp+c3m+cTela,costo=mat+mo+pet+men;
+  var rg=ipRango(),pm2=p.pm2!==""&&p.pm2!=null?+p.pm2:rg[0];
+  var venta=A*pm2,minAp=false;if(A>0&&venta<(+p.min||0)){venta=+p.min;minAp=true}
+  var gan=venta-costo,mg=Math.min(95,Math.max(0,+p.margen||0))/100,pmin=A?costo/(1-mg)/A:0;
+  var avisos=[];if(p.tipo==="Techo metálico o de zinc"&&p.estado!=="buena")avisos.push("Convertidor de óxido: por cotizar, no incluido en el costo.");
+  if(p.tipo==="Manto asfáltico"&&p.estado!=="buena")avisos.push("Restauración previa del manto: se define en la visita, no incluida en el costo.");
+  if(p.base==="tineta")avisos.push("Precio por tineta no confirmado por Würth: confirmar lista por versión y color.");
+  return {planta:planta,ret:ret,A:A,kgImp:kgImp,kgN:kgN,kgFR:kgFR,tinN:tinN,tinFR:tinFR,matImp:matImp,cart:cart,rol:rol,c3m:c3m,cTela:cTela,tec:tec,dias:dias,autoTec:autoTec,autoDias:autoDias,
+    mo:mo,pet:pet,men:men,mat:mat,costo:costo,rg:rg,pm2:pm2,venta:venta,minAp:minAp,iva:venta*0.19,total:venta*1.19,gan:gan,margen:venta?gan/venta:0,pmin:pmin,avisos:avisos}}
+function ipF(k,l,unit,o){o=o||{};var v=ip[k];return '<div class="fld"><label for="ip_'+k+'">'+esc(l)+'</label><input id="ip_'+k+'" data-ip="'+k+'" inputmode="decimal" value="'+esc(v==null?"":String(v))+'"'+(o.ph!=null?' placeholder="'+esc(String(o.ph))+'"':'')+'>'+(unit?'<span class="hint">'+esc(unit)+'</span>':'')+'</div>'}
+function ipS(k,l,opts){return '<div class="fld"><label for="ip_'+k+'">'+esc(l)+'</label><select id="ip_'+k+'" data-ips="'+k+'">'+opts.map(function(x){var v=Array.isArray(x)?x[0]:x,t=Array.isArray(x)?x[1]:x;return '<option value="'+esc(v)+'"'+(String(v)===String(ip[k])?" selected":"")+'>'+esc(t)+'</option>'}).join("")+'</select></div>'}
+function vImpelast(){ipInit();var c=ipCalc(),E=IPE[ip.tipo];
+  var h='<div class="head"><div><h1>Cotizador Impelast</h1><p>Sistema Würth · cubicación, costos, precio y cotización en PDF</p></div><div class="row-actions"><button class="btn" data-ipsave="1">Guardar precios por defecto</button><button class="btn pri" data-ipmk="1">'+ic("plus")+'Crear cotización</button></div></div>';
+  h+='<div class="czgrid"><div style="display:grid;gap:12px">';
+  h+='<div class="card"><div class="ch"><h3>Obra</h3><span class="pill">Garantía 4 años</span></div><div class="cb"><div class="czin">'+
+    ipS("tipo","Tipo de superficie",IPT)+ipS("estado","Estado de la superficie",[["buena",E.buena],["dano",E.dano],["activa",E.activa]])+ipS("alcance","Alcance",[["completo","Sistema completo"],["criticos","Puntos críticos"]])+
+    ipF("planta","Superficie en planta","m²")+ipF("perim","Perímetro con retorno","metros lineales")+ipF("hret","Altura del retorno","cm")+
+    ipF("ml","Encuentros, juntas y traslapos","ml para sello y tela")+
+    '<div class="fld"><label for="ip_comuna">Comuna</label><input id="ip_comuna" data-ipt="comuna" value="'+esc(ip.comuna||"")+'"><span class="hint">Viña del Mar suma '+money(ip.vina)+'/m²</span></div>'+
+    '<div class="fld" style="align-self:center"><label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-top:18px"><input type="checkbox" data-ipc="acceso" style="width:18px;height:18px;min-height:0;margin:0;flex:none"'+(ip.acceso?" checked":"")+'> Acceso difícil o en altura</label><span class="hint">Suma '+money(ip.acc)+'/m²</span></div>'+
+  '</div></div></div>';
+  h+='<div class="card"><div class="ch"><h3>Sistema y cubicación</h3><span class="mini" id="ipA">'+num(Math.round(c.A*10)/10)+' m² con retornos</span></div><div class="cb"><div class="czin">'+
+    ipS("imp","Imprimación",[["11","Impelast normal 1:1 con agua (Würth)"],["30","Impelast normal con 30 % de agua"],["no","Sin imprimación (metal sin óxido)"]])+
+    ipF("manosN","Manos de Impelast normal","1 kg/m² por mano")+ipF("manosFR","Manos de Impelast FR","1 kg/m² por mano")+ipF("mermaPct","Merma","%")+
+  '</div></div><div class="tscroll" id="ipcub">'+ipCub(c)+'</div></div>';
+  h+='<div class="card"><div class="ch"><h3>Mano de obra y gastos</h3></div><div class="cb"><div class="czin">'+
+    ipF("tec","Técnicos","personas",{ph:c.autoTec})+ipF("dias","Días de obra","mínimo 4 por los secados",{ph:c.autoDias})+ipF("mo","Valor día técnico","$ neto")+
+    ipF("pet","Petróleo y traslados","$ con IVA")+ipF("men","Materiales menores","$ con IVA")+
+  '</div><p class="mini" style="margin:8px 0 0">Si dejas técnicos y días vacíos se usa la estimación (2 × 4 días hasta 100 m²; 3 técnicos y 4 días + 1 por cada 65 m² adicionales). Rendimiento por técnico aún no medido en obra.</p></div></div>';
+  h+='<details class="card" style="font-size:inherit;color:inherit"><summary class="ch" style="cursor:pointer"><h3>Precios y rendimientos</h3><span class="mini">Se guardan con “Guardar precios por defecto”</span></summary><div class="cb"><div class="czin">'+
+    ipS("base","Costo del Impelast",[["m2","Precio sistema por m² (confirmado)"],["tineta","Precio por tineta (no confirmado)"]])+ipF("pSis","Sistema completo Würth","$ neto por m²")+ipF("pTN","Tineta Impelast normal 20 kg","$ neto")+ipF("pTFR","Tineta Impelast FR 20 kg","$ neto")+
+    ipF("p3m","Sello 3M 550 PU","$ con IVA por cartucho (10 ml)")+ipF("pTela","Tela de refuerzo","$ con IVA por rollo (50 ml)")+
+    ipF("r1a","Venta estado bueno desde","$ neto/m²")+ipF("r1b","Venta estado bueno hasta","$ neto/m²")+ipF("r2a","Venta con daño desde","$ neto/m²")+ipF("r2b","Venta con daño hasta","$ neto/m²")+ipF("r3a","Venta filtración activa desde","$ neto/m²")+ipF("r3b","Venta filtración activa hasta","$ neto/m²")+
+    ipF("pc","Venta puntos críticos","$ neto/m²")+ipF("vina","Recargo Viña del Mar","$ neto/m²")+ipF("acc","Recargo acceso difícil","$ neto/m²")+ipF("tope","Tope por m²","$ neto")+ipF("min","Obra mínima","$ neto")+
+  '</div></div></details>';
+  h+='</div><div class="card" style="position:sticky;top:12px;align-self:start"><div class="ch"><h3>Resultado</h3></div><div class="cb" id="ipout">'+ipRes(c)+'</div></div></div>';
+  return h}
+function ipCub(c){var I=1.19,rows=[];
+  rows.push(["Impelast normal",(c.kgImp>0?"Imprimación "+num(Math.round(c.kgImp*10)/10)+" kg + manos "+num(Math.round(c.kgN*10)/10)+" kg · ":"")+"Gris 0893220020 · Rojo 0893220023",num(Math.round((c.kgImp+c.kgN)*10)/10)+" kg",c.tinN+" tineta"+(c.tinN===1?"":"s"),ip.base==="tineta"?money(c.tinN*(+ip.pTN||0)):""]);
+  rows.push(["Impelast FR","Gris 0893220022 · Rojo 0893220021",num(Math.round(c.kgFR*10)/10)+" kg",c.tinFR+" tineta"+(c.tinFR===1?"":"s"),ip.base==="tineta"?money(c.tinFR*(+ip.pTFR||0)):""]);
+  var body=rows.map(function(r){return '<tr><td><b>'+esc(r[0])+'</b><div class="mini">'+esc(r[1])+'</div></td><td class="n">'+r[2]+'</td><td class="n">'+esc(r[3])+'</td><td class="n">'+r[4]+'</td></tr>'}).join("");
+  if(ip.base!=="tineta")body+='<tr><td><b>Sistema Impelast</b><div class="mini">'+num(Math.round(c.A*10)/10)+' m² × '+money(ip.pSis)+' neto</div></td><td class="n"></td><td class="n">'+(c.tinN+c.tinFR)+' tinetas</td><td class="n">'+money(c.matImp)+'</td></tr>';
+  body+='<tr><td><b>Sello 3M 550 PU</b><div class="mini">10 ml por cartucho</div></td><td class="n">'+num(+ip.ml||0)+' ml</td><td class="n">'+c.cart+' cartucho'+(c.cart===1?"":"s")+'</td><td class="n">'+money(c.c3m)+'</td></tr>';
+  body+='<tr><td><b>Tela de refuerzo</b><div class="mini">Rollo de 50 ml</div></td><td class="n">'+num(+ip.ml||0)+' ml</td><td class="n">'+c.rol+' rollo'+(c.rol===1?"":"s")+'</td><td class="n">'+money(c.cTela)+'</td></tr>';
+  return '<table class="mt"><thead><tr><th>Material</th><th class="n">Necesario</th><th class="n">Compra</th><th class="n">Costo neto</th></tr></thead><tbody>'+body+'</tbody></table>'+
+    '<p class="mini" style="margin:8px 12px 12px">Planta '+num(Math.round(c.planta*10)/10)+' m² + retornos '+num(Math.round(c.ret*10)/10)+' m² = '+num(Math.round(c.A*10)/10)+' m². Consumo 1 kg/m² por mano, merma '+num(ip.mermaPct)+' %, tineta de 20 kg.</p>'}
+function ipRes(c){var rg=c.rg;return '<div class="res">'+
+  '<div><span>Impelast'+(ip.base==="tineta"?" (por tineta)":" (sistema por m²)")+'</span><b>'+money(c.matImp)+'</b></div><div><span>Sello 3M y tela</span><b>'+money(c.c3m+c.cTela)+'</b></div>'+
+  '<div><span>Mano de obra ('+num(c.tec)+' × '+num(c.dias)+' días)</span><b>'+money(c.mo)+'</b></div><div><span>Petróleo y materiales menores</span><b>'+money(c.pet+c.men)+'</b></div>'+
+  '<div><span><b>Costo total neto</b></span><b>'+money(c.costo)+'</b></div><div><span>Costo por m²</span><b>'+money(c.A?c.costo/c.A:0)+'</b></div></div>'+
+  '<div class="fld" style="margin-top:10px"><label for="ip_pm2">Precio de venta ($ neto por m²)</label><input id="ip_pm2" data-ip="pm2" inputmode="decimal" placeholder="'+esc(String(rg[0]))+'" value="'+esc(ip.pm2===""||ip.pm2==null?"":String(ip.pm2))+'"><span class="hint">Rango para este estado: '+money(rg[0])+(rg[1]!==rg[0]?' a '+money(rg[1]):'')+' por m²</span></div>'+
+  '<div class="res" style="margin-top:6px"><div><span>Venta neta ('+money(c.pm2)+' × '+num(Math.round(c.A*10)/10)+' m²)'+(c.minAp?' · obra mínima':'')+'</span><b>'+money(c.venta)+'</b></div><div><span>IVA 19 %</span><b>'+money(c.iva)+'</b></div><div><span>Total al cliente</span><b>'+money(c.total)+'</b></div>'+
+  '<div class="big"><span>Ganancia</span><b style="color:'+(c.gan<0?"var(--bad)":"var(--ok)")+'">'+money(c.gan)+' · '+Math.round(c.margen*100)+' %</b></div>'+
+  '<div><span>Precio mínimo por m² para '+num(ip.margen)+' % de margen</span><b>'+money(c.pmin)+'</b></div></div>'+
+  '<div class="fld" style="margin-top:10px;max-width:180px"><label for="ip_margen">Margen objetivo (%)</label><input id="ip_margen" data-ip="margen" inputmode="decimal" value="'+esc(String(ip.margen))+'"></div>'+
+  (c.avisos.length?'<div style="margin-top:10px">'+c.avisos.map(function(a){return '<div class="pill warn" style="display:block;white-space:normal;margin-top:6px">'+esc(a)+'</div>'}).join("")+'</div>':'')+
+  '<p class="mini" style="margin:10px 0 0">Valores netos. Compras redondeadas hacia arriba. El costo por m² del sistema no descuenta el sobrante de la última tineta.</p>'}
+function ipUpdate(){var c=ipCalc();var o=document.getElementById("ipout");if(o){var a=document.activeElement,id=a&&a.id,ss=null;try{ss=a.selectionStart}catch(e){}o.innerHTML=ipRes(c);if(id&&o.querySelector("#"+id)){var n=document.getElementById(id);n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
+  var t=document.getElementById("ipcub");if(t)t.innerHTML=ipCub(c);var m=document.getElementById("ipA");if(m)m.textContent=num(Math.round(c.A*10)/10)+" m² con retornos";
+  ["tec","dias"].forEach(function(k){var el=document.getElementById("ip_"+k);if(el)el.placeholder=k==="tec"?c.autoTec:c.autoDias})}
+var IPTXT={
+  "Techo metálico o de zinc":{p:"techo metálico",prep:"Limpieza y desengrase de las planchas, tratamiento del óxido donde corresponda y sellado de fijaciones y traslapos con 3M 550 PU."},
+  "Losa o cubierta plana":{p:"losa",prep:"Limpieza profunda, retiro de material suelto y reparación de fisuras y baches. Sellado de juntas y encuentros con 3M 550 PU."},
+  "Manto asfáltico":{p:"cubierta con manto asfáltico",prep:"Limpieza, restauración de los sectores dañados del manto y sellado de encuentros con 3M 550 PU."},
+  "Terraza o balcón":{p:"terraza",prep:"Limpieza profunda, revisión de fragües y piezas sueltas, y sellado de encuentros y juntas con 3M 550 PU."},
+  "Baño o ducha":{p:"baño",prep:"Limpieza y preparación del sustrato de hormigón, y sellado de encuentros, ductos y desagües con 3M 550 PU."},
+  "Fundación o sobrecimiento":{p:"fundación y sobrecimiento",prep:"Limpieza, retiro de salitre y material suelto, y reparación de fisuras del muro."}};
+function ipManosTxt(){var n=+ip.manosN||0,f=+ip.manosFR||0,w=["","una","dos","tres","cuatro"],a=[];
+  if(n)a.push((w[n]||n)+" mano"+(n>1?"s":"")+" de Impelast");if(f)a.push((w[f]||f)+" mano"+(f>1?"s":"")+" de Impelast FR fibrorreforzado");
+  var s=a.join(" y ");return s.charAt(0).toUpperCase()+s.slice(1)}
+function ipItems(){var T=IPTXT[ip.tipo],it=[];
+  it.push({t:"PREPARACIÓN DE LA SUPERFICIE",d:T.prep,ud:"m2",on:true});
+  if(ip.imp!=="no")it.push({t:"IMPRIMACIÓN",d:"Imprimación con Impelast diluido para asegurar la adherencia del sistema al sustrato.",ud:"m2",on:true});
+  it.push({t:"REFUERZO DE PUNTOS CRÍTICOS",d:"Tela de refuerzo embebida en encuentros, juntas, ductos y desagües"+((+ip.perim||0)>0?", con retorno de "+num(ip.hret)+" cm en muros y pretiles":"")+".",ud:"ml",on:true});
+  it.push({t:"MEMBRANA IMPELAST DE WÜRTH",d:ipManosTxt()+", aplicadas en forma cruzada y en color contrastante para controlar el espesor. Membrana elástica y continua, sin juntas ni traslapos.",ud:"m2",on:true});
+  it.push({t:ip.tipo==="Fundación o sobrecimiento"?"REVISIÓN FINAL":"PRUEBA DE AGUA",d:ip.tipo==="Baño o ducha"?"Prueba de agua antes de instalar el revestimiento cerámico.":ip.tipo==="Fundación o sobrecimiento"?"Revisión del espesor y continuidad de la membrana, y limpieza final.":"Prueba de agua por sectores y limpieza final.",ud:"Gl",on:true});
+  return it}
+function ipMk(){var c=ipCalc();if(!c.A){toast("Ingresa la superficie");return}
+  qp=null;qpInit();qp.servicio=IPSERV[ip.tipo]||"Otro";qp.plantillaId="";qp._seen=1;qp.items=ipItems();
+  qp.proyecto=(ip.alcance==="criticos"?"Reparación de puntos críticos de "+IPTXT[ip.tipo].p:"Impermeabilización de "+IPTXT[ip.tipo].p)+" con sistema Impelast de Würth";qp._tplProyecto="";
+  if(c.minAp){qp.m2=1;qp.moUd="Gl";qp.valorM2=Math.round(c.venta)}else{qp.m2=Math.round(c.A*10)/10;qp.valorM2=Math.round(c.pm2)}
+  qp.plazo=c.dias+" días hábiles";qp.garantia=48;
+  qp.beneficios=["Garantía de 4 años en el sistema Impelast","Asesoría y soporte técnico de Würth, con asistencia en terreno","Membrana continua y elástica, sin juntas ni traslapos","Producto base agua, sin solventes","Resiste rayos UV, agua estancada y ambientes cercanos al mar"].join("\n");
+  qp.observaciones="Aplicación con temperaturas entre 5 °C y 35 °C, sin lluvia y con la superficie seca. Cada mano se aplica con la anterior totalmente seca (aprox. 24 horas).";qp.nota="";
+  if(ip.comuna)qp.cliente.comuna=ip.comuna;location.hash="cotpdf"}
+document.addEventListener("input",function(e){var t=e.target;if(!t.dataset||!ip)return;
+  if(t.dataset.ip){var k=t.dataset.ip,raw=String(t.value).trim();ipTouched=true;
+    if((k==="tec"||k==="dias"||k==="pm2")&&raw===""){ip[k]=""}else{var v=+raw.replace(/\$|\s/g,"").replace(/\./g,"").replace(",",".");ip[k]=isNaN(v)?0:v}
+    ipUpdate();return}
+  if(t.dataset.ipt){ip[t.dataset.ipt]=t.value;ipTouched=true;ipUpdate()}});
+document.addEventListener("change",function(e){var t=e.target;if(!t.dataset||!ip)return;
+  if(t.dataset.ips){var k=t.dataset.ips;ip[k]=t.value;ipTouched=true;
+    if(k==="tipo"){Object.assign(ip,ipDefManos(ip.tipo));ip.imp=ipDefImp(ip.tipo,ip.estado)}
+    if(k==="estado"&&ip.tipo==="Techo metálico o de zinc")ip.imp=ipDefImp(ip.tipo,ip.estado);
+    if(k==="tipo"||k==="estado"||k==="alcance")ip.pm2="";
+    render();return}
+  if(t.dataset.ipc){ip[t.dataset.ipc]=t.checked;ipTouched=true;ip.pm2="";render()}});
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("[data-ipsave],[data-ipmk]");if(!t||!ip)return;
+  if(t.dataset.ipsave){if(!db)return;var o={};IPK.forEach(function(k){o[k]=ip[k]});o.actualizado=Date.now();db.doc("config/impelast").set(o).then(function(){toast("Precios guardados")},function(){toast("No se pudo guardar")});return}
+  if(t.dataset.ipmk){ipMk();return}});
 
 /* ---------- simulador de caja ---------- */
 var KS_PRE={"1361":[20905830,3360000],"1362":[16857450,2400000],"1363":[20905830,3360000],"1364":[16857450,2400000],"1367":[16513240,2640000],"1368":[13203220,1920000],"1365":[1602690,480000],"1366":[2109410,600000],"1358":[2835000,600000],"1359":[3861755,720000],"1360":[1050000,360000],"1369":[10731150,2160000],"1370":[8598600,1920000]};
