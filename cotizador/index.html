@@ -130,7 +130,7 @@ function $(id){return document.getElementById(id)}
 function clp(v){return "$"+Math.round(v).toLocaleString("es-CL")}
 function dq(u){return u==="m3"?25:50}
 var st;
-function fresh(){var list=PAGES[page][1],one=list&&list.length===1,sv=one?list[0]:null,unit=sv?SV[sv].u:"m2";return {step:one?2:1,minStep:one?2:1,sv:sv,unit:unit,qty:dq(unit),ans:{},ac:0,co:0,coTxt:"",sent:false,f:{n:"",t:"",e:"",c:"",a:false,ph:[]}}}
+function fresh(){var list=PAGES[page][1],one=list&&list.length===1,sv=one?list[0]:null,unit=sv?SV[sv].u:"m2";return {step:one?2:1,minStep:one?2:1,sv:sv,unit:unit,qty:NaN,ans:{},ac:-1,co:-1,orient:0,coTxt:"",sent:false,f:{n:"",t:"",e:"",c:"",a:false,ph:[]}}}
 st=fresh();
 function U(){return st.sv&&SV[st.sv].both?st.unit:(st.sv?SV[st.sv].u:"m2")}
 var ALL=["Servicio","Proyecto","Ubicación","Resultado"];
@@ -140,9 +140,9 @@ var started=false;function startEv(){if(!started){started=true;ev("cotizador_ini
 function ops(arr,sel,key,mm){var S=[].concat(sel);mm=mm||[];return arr.map(function(o,i){var on=S.indexOf(i)>-1,cb=mm.indexOf(i)>-1;return '<div class="op'+(on?' on':'')+'" data-k="'+key+'" data-i="'+i+'" role="'+(cb?'checkbox':'radio')+'" aria-checked="'+on+'" tabindex="0"><span class="dot"></span><span>'+o[0]+(o[2]?'<span class="osub">'+o[2]+'</span>':'')+'</span></div>'}).join("")}
 function sysCards(q,sel){return '<div class="sys">'+q.o.map(function(o,i){var s=SYS[o[1].s];return '<div class="op'+(sel===i?' on':'')+'" data-k="'+q.k+'" data-i="'+i+'" role="radio" aria-checked="'+(sel===i)+'" tabindex="0"><div class="t"><span>'+s[0]+'</span><span class="dot"></span></div><span class="osub">'+s[1]+'</span></div>'}).join("")+'</div><a href="#" class="wa-l" data-wa="'+q.k+'"><i class="ti ti-brand-whatsapp" style="font-size:17px"></i>¿No sabe cuál elegir? Le orientamos por WhatsApp</a>'}
 function lab(t){return '<p class="lab">'+t+'</p>'}
-function comuna(){return st.co<REF.length?REF[st.co]:st.coTxt.trim()}
+function comuna(){return st.co<0?"":st.co<REF.length?REF[st.co]:st.coTxt.trim()}
 function coef(A,T){var prev=0;for(var i=0;i<T.length;i++){if(A<=T[i][0])return Math.max(A*T[i][1],prev);prev=T[i][0]*T[i][1]}return A*T[T.length-1][1]}
-function sels(q){var a=st.ans[q.k];return Array.isArray(a)?a:[a||0]} function otx(q){return sels(q).map(function(i){return q.o[i][0]}).join(" + ")} function eff(v){var r={f:1,a:0,v:null,s:"x",pool:0};v.q.forEach(function(q){sels(q).forEach(function(i){var e=q.o[i][1];if(e.f)r.f*=e.f;if(e.a)r.a+=e.a;if(e.v&&!r.v)r.v=e.v;if(e.s)r.s=e.s;if(e.pool)r.pool=1;if(e.p)r.p=e.p})});return r}
+function sels(q){var a=st.ans[q.k];return Array.isArray(a)?a:(a==null?[]:[a])} function otx(q){return sels(q).map(function(i){return q.o[i][0]}).join(" + ")} function eff(v){var r={f:1,a:0,v:null,s:"x",pool:0};v.q.forEach(function(q){sels(q).forEach(function(i){var e=q.o[i][1];if(e.f)r.f*=e.f;if(e.a)r.a+=e.a;if(e.v&&!r.v)r.v=e.v;if(e.s)r.s=e.s;if(e.pool)r.pool=1;if(e.p)r.p=e.p})});return r}
 function area(e){if(U()==="m2")return st.qty;var V=st.qty,h,W,L,s;if(e&&e.pool){h=1.4;W=Math.sqrt(V/h/2);L=2*W;return L*W+2*(L+W)*h}h=Math.min(2.5,Math.max(1.2,Math.cbrt(V)));s=Math.sqrt(V/h);return 2*s*s+4*s*h}
 function range(p,v,e){var A=area(e),mid=(p[0]+p[1])/2,tot=(coef(A,v.t||TIERS)*mid+A*e.a)*e.f*AC[st.ac][1],lo=tot/Math.sqrt(SPREAD);if(lo<MIN)lo=MIN;return [Math.round(lo/10000)*10000,Math.round(lo*SPREAD/10000)*10000]}
 function wa(t){window.open("https://wa.me/"+WAN+(t?"?text="+encodeURIComponent(t):""),"_blank","noopener")}
@@ -153,7 +153,7 @@ function refreshPh(){if($("phbox")){$("phbox").innerHTML=photos();bindPh()}}
 function bindPh(){var inp=$("fp");if(inp)inp.onchange=function(x){var files=[].slice.call(x.target.files||[]),room=MAXF-st.f.ph.length,bad=0;if(files.length>room)$("ferr").textContent="Puede adjuntar hasta "+MAXF+" fotos.";files=files.slice(0,room);if(!files.length)return;busy=files.length;refreshPh();
   files.reduce(function(pr,f){return pr.then(function(){return shrink(f).then(function(r){st.f.ph.push(r)},function(){bad++}).then(function(){busy--;refreshPh()})})},Promise.resolve()).then(function(){if(bad)$("ferr").textContent="No pudimos leer "+(bad>1?bad+" fotos":"una foto")+". Pruebe con una foto en formato JPG o PNG."})};
  [].forEach.call(document.querySelectorAll("[data-rm]"),function(b){b.onclick=function(x){x.preventDefault();st.f.ph.splice(+b.getAttribute("data-rm"),1);refreshPh()}})}
-function contactForm(){var f=st.f;return '<div class="frm"><h2>Reciba su estimación y agende la visita</h2><p class="lead">Le enviamos el detalle y lo contactamos dentro de 24 horas hábiles.</p>'+
+function contactForm(){var f=st.f;return '<div class="frm"><h2>Reciba su estimación y solicite una visita técnica</h2><p class="lead">Le enviamos el detalle y lo contactamos dentro de 24 horas hábiles.</p>'+
 '<label class="fl" for="fn">Nombre <i>*</i></label><input type="text" id="fn" value="'+esc(f.n)+'" autocomplete="name" placeholder="Nombre y apellido">'+
 '<div class="g2"><div><label class="fl" for="ft">Teléfono <i>*</i></label><input type="tel" id="ft" value="'+esc(f.t)+'" autocomplete="tel" placeholder="+56 9 1234 5678"></div><div><label class="fl" for="fe">Correo</label><input type="email" id="fe" value="'+esc(f.e)+'" autocomplete="email" placeholder="nombre@correo.cl"></div></div>'+
 '<label class="fl" for="fc">Comentario (opcional)</label><textarea id="fc" placeholder="Ej: filtra en el dormitorio del nivel inferior">'+esc(f.c)+'</textarea>'+
@@ -161,67 +161,72 @@ function contactForm(){var f=st.f;return '<div class="frm"><h2>Reciba su estimac
 '<div id="phbox">'+photos()+'</div>'+
 '<label class="chk"><input type="checkbox" id="fa"'+(f.a?' checked':'')+'>Acepto recibir información y recomendaciones de mantención de DrycoChile. Puedo darme de baja cuando quiera.</label>'+
 '<button class="bnv" id="send" type="button"><i class="ti ti-send"></i> Enviar solicitud</button><p class="err" id="ferr" role="alert"></p></div>'}
-function buildData(){var v=SV[st.sv],e=v.diag?null:eff(v),L=[],m2="";
+function buildData(){var v=SV[st.sv],D=v.diag||st.orient,e=D?null:eff(v),L=[],m2="";
  L.push("COTIZADOR WEB");L.push("Estimación mostrada al cliente: "+st.est);
- if(!v.diag){var A=Math.round(area(e));m2=String(A);
+ if(!D){var A=Math.round(area(e));m2=String(A);
   if(U()==="m3")L.push("Capacidad informada: "+st.qty+" m³ = "+A+" m² de superficie interior estimada ("+(e.pool?"piscina rectangular de 1,4 m de profundidad":"estanque de hasta 2,5 m de alto con fondo, muros y losa superior")+")");
   v.q.forEach(function(q){var o=q.o[st.ans[q.k]||0];L.push(q.t+": "+(q.sys?SN[o[1].s]:otx(q)))});L.push("Acceso: "+AC[st.ac][0])}
- else L.push(v.n+": requiere diagnóstico en terreno");
- if(st.f.c.trim())L.push("Comentario del cliente: "+st.f.c.trim());
+ else{L.push(v.n+": "+(v.diag?"requiere diagnóstico en terreno":"el cliente pide orientación (no conoce los m²)"));if(!v.diag&&st.qty>0)L.push("Cantidad informada: "+st.qty+" "+(U()==="m2"?"m²":"m³"));(v.q||[]).forEach(function(q){if(st.ans[q.k]!=null)L.push(q.t+": "+(q.sys?SN[q.o[st.ans[q.k]][1].s]:otx(q)))})}
+ if(st.f.c.trim())L.push((D?"Qué está pasando: ":"Comentario del cliente: ")+st.f.c.trim());
  if(st.f.ph.length)L.push("Fotos enviadas: "+st.f.ph.length);
  return {nombre:st.f.n.trim(),telefono:st.f.t.trim(),email:st.f.e.trim(),tipoCliente:"",servicios:[v.f],comuna:comuna(),m2:m2,urgencia:"",mensaje:L.join(" · "),autoriza:st.f.a,web:($("web")||{}).value||"",origen:"drycochile.cl · cotizador · página "+PAGES[page][0],precot:precot(v,e,m2),fotos:st.f.ph.map(function(p){return {type:p.type,data:p.data}})}}
-function precot(v,e,m2){var R=[];if(!v.diag)v.q.forEach(function(q){if(q.sys)return;R.push([q.t,otx(q)])});else R.push([v.n,"Requiere diagnóstico en terreno"]);
- var rg=(!v.diag&&st.rng)?st.rng:[0,0];
- return {estimado:st.est,desde:rg[0],hasta:rg[1],servicio:v.n,m2:m2,cantidad:(!v.diag&&U()==="m3")?st.qty+" m³":"",sistema:(e&&e.s&&e.s!=="x")?SN[e.s]:"",acceso:v.diag?"":AC[st.ac][0],comentario:st.f.c.trim(),pagina:PAGES[page][0],respuestas:R}}
+function precot(v,e,m2){var R=[],D=v.diag||st.orient;if(!D)v.q.forEach(function(q){if(q.sys)return;R.push([q.t,otx(q)])});else R.push([v.n,v.diag?"Requiere diagnóstico en terreno":"Pide orientación; no conoce los m²"]);
+ var rg=(!D&&st.rng)?st.rng:[0,0];
+ return {estimado:st.est,desde:rg[0],hasta:rg[1],servicio:v.n,m2:m2,cantidad:(!D&&U()==="m3")?st.qty+" m³":"",sistema:(e&&e.s&&e.s!=="x")?SN[e.s]:"",acceso:D?"":AC[st.ac][0],comentario:st.f.c.trim(),pagina:PAGES[page][0],respuestas:R}}
 function call(fn,args){return fetch(EXEC,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn:fn,args:args}),redirect:"follow"}).then(function(r){return r.json()}).then(function(o){if(o&&o.ok)return o.r;throw new Error(o&&o.e||"ERR")})}
 function render(){
  var s=st.step;$("err").textContent="";
- var list=PAGES[page][1],labels=st.minStep===2?ALL.slice(1):ALL,idx=s-st.minStep;
+ var list=PAGES[page][1],v0=st.sv?SV[st.sv]:null,D=!!(v0&&(v0.diag||st.orient)&&s>=2),labels=D?(st.minStep===2?[v0.diag?"Diagnóstico":"Orientación"]:["Servicio",v0.diag?"Diagnóstico":"Orientación"]):(st.minStep===2?ALL.slice(1):ALL),idx=D?labels.length-1:s-st.minStep;
  $("sub").textContent=st.minStep===2?"Cotizador · "+SV[st.sv].n:"Cotizador de impermeabilización";
  $("badge").textContent="Paso "+(idx+1)+" de "+labels.length;
  $("stp").innerHTML=labels.map(function(l,i){var done=i<idx||st.sent,cur=i===idx&&!st.sent,last=i===labels.length-1;return '<div class="sc"><div class="sn'+(done||cur?' a':'')+'">'+(done?'<i class="ti ti-check"></i>':(i+1))+'</div><span class="sl'+(cur?' c':'')+'">'+l+'</span>'+(!last?'<div class="sb'+(done?' d':'')+'"></div>':'')+'</div>'}).join("");
- $("hd").innerHTML=st.sent?"":'<h1>'+TIT[s-1][0]+'</h1><p class="lead">'+TIT[s-1][1]+'</p>';
- $("back").style.visibility=s>st.minStep?"visible":"hidden";$("nav").style.display=s<4?"flex":"none";
+ $("hd").innerHTML=st.sent?"":D?'<h1>'+(v0.diag?"Solicitar diagnóstico":"Solicitar orientación")+'</h1><p class="lead">'+(v0.diag?"Revisamos el caso en terreno antes de proponer una solución.":"Un técnico le orienta con los datos que tenga.")+'</p>':'<h1>'+TIT[s-1][0]+'</h1><p class="lead">'+TIT[s-1][1]+'</p>';
+ var bv=s>st.minStep||(D&&st.orient);$("back").style.visibility=bv?"visible":"hidden";$("nav").style.display=!st.sent&&(D?bv:s<4)?"flex":"none";$("next").style.display=D?"none":"";
  var v=st.sv?SV[st.sv]:null,h="";
  if(s===1){h='<div class="svcs">'+(list||Object.keys(SV)).map(function(k){var o=SV[k],on=st.sv===k;return '<div class="svc'+(on?' on':'')+'" data-sv="'+k+'" role="radio" aria-checked="'+on+'" tabindex="0">'+(on?'<i class="ti ti-circle-check ck"></i>':'')+'<div class="ico"><i class="ti '+o.ic+'"></i></div><b>'+o.n+'</b><small>'+o.d+'</small>'+(o.diag?'<br><span class="tag">Requiere diagnóstico</span>':'')+'</div>'}).join("")+'</div>'}
  if(s===2&&v.diag)h='<div class="info"><i class="ti ti-info-circle"></i><div><b>'+v.n+'</b>'+v.diag+' Por eso no mostramos un rango sin diagnóstico. Continúe para solicitar la visita.</div></div>';
  if(s===2&&!v.diag){var u=U(),un=u==="m2"?"m²":"m³",mx=u==="m2"?500:200,chips=u==="m2"?[20,50,80,150,300]:[10,25,50,100];
   var seg=v.both?'<div class="seg" role="tablist"><button type="button" class="'+(u==="m3"?"on":"")+'" data-u="m3">Por capacidad (m³)</button><button type="button" class="'+(u==="m2"?"on":"")+'" data-u="m2">Por superficie interior (m²)</button></div><p style="margin:0 0 8px;font-size:12px;color:var(--tx2)">'+(u==="m3"?"Capacidad del estanque o piscina":"Suma de fondo, muros y losa superior")+'</p>':"";
-  h=lab(v.both?"¿Cómo prefiere cotizar?":"Superficie aproximada")+seg+'<div class="box"><div class="qrow"><div class="qin"><input type="number" id="qn" inputmode="numeric" min="1" step="1" value="'+(isNaN(st.qty)?"":st.qty)+'" aria-label="Cantidad en '+un+'"><span>'+un+'</span></div><div style="flex:1"><input type="range" id="qr" min="1" max="'+mx+'" step="1" value="'+Math.min(st.qty||1,mx)+'" aria-label="Deslizar"><div class="rl"><span>1 '+un+'</span><span>'+mx+'+ '+un+'</span></div></div></div><div class="chips">'+chips.map(function(c){return '<button type="button" class="chip" data-q="'+c+'">'+c+' '+un+'</button>'}).join("")+'</div></div>'+
-   v.q.map(function(q){return lab(q.t)+(q.m?'<p style="margin:-4px 0 10px;font-size:13px;color:#5A6878">Si en terreno se dan ambas situaciones, puede marcar las dos.</p>':"")+(q.sys?sysCards(q,st.ans[q.k]||0):ops(q.o,sels(q),q.k,q.m))}).join("")}
- if(s===3){h=(v.diag?"":lab("Acceso al área")+ops(AC,st.ac,"ac"))+lab("Comuna de la obra")+'<select id="co" aria-label="Comuna">'+REF.map(function(c,i){return '<option value="'+i+'"'+(st.co===i?" selected":"")+'>'+c+'</option>'}).join("")+'<option value="'+REF.length+'"'+(st.co===REF.length?" selected":"")+'>Otra comuna (escribir)</option></select>';
+  h=lab(v.both?"¿Cómo prefiere cotizar?":"Superficie aproximada")+seg+'<div class="box"><div class="qrow"><div class="qin"><input type="number" id="qn" inputmode="numeric" min="1" step="1" value="'+(isNaN(st.qty)?"":st.qty)+'" aria-label="Cantidad en '+un+'"><span>'+un+'</span></div><div style="flex:1"><input type="range" id="qr" min="1" max="'+mx+'" step="1" value="'+Math.min(st.qty||1,mx)+'" aria-label="Deslizar"><div class="rl"><span>1 '+un+'</span><span>'+mx+'+ '+un+'</span></div></div></div><div class="chips">'+chips.map(function(c){return '<button type="button" class="chip" data-q="'+c+'">'+c+' '+un+'</button>'}).join("")+'</div><button type="button" class="lnk b" id="nsm2" style="margin-top:6px"><i class="ti ti-help-circle"></i> No sé los m² · Necesito orientación</button></div>'+
+   v.q.map(function(q){return lab(q.t)+(q.m?'<p style="margin:-4px 0 10px;font-size:13px;color:#5A6878">Si en terreno se dan ambas situaciones, puede marcar las dos.</p>':"")+(q.sys?sysCards(q,st.ans[q.k]):ops(q.o,sels(q),q.k,q.m))}).join("")}
+ if(s===3){h=(v.diag?"":lab("Acceso al área")+ops(AC,st.ac,"ac"))+lab("Comuna de la obra")+'<select id="co" aria-label="Comuna"><option value="-1" disabled'+(st.co<0?" selected":"")+'>Seleccione su comuna</option>'+REF.map(function(c,i){return '<option value="'+i+'"'+(st.co===i?" selected":"")+'>'+c+'</option>'}).join("")+'<option value="'+REF.length+'"'+(st.co===REF.length?" selected":"")+'>Otra comuna (escribir)</option></select>';
   if(st.co===REF.length)h+='<input type="text" id="cot" list="rmlist" placeholder="Maipú" value="'+esc(st.coTxt)+'" style="margin-top:8px" aria-label="Escriba su comuna"><p style="margin:6px 0 0;font-size:12px;color:var(--tx2)">Escriba su comuna; le sugerimos las de la Región Metropolitana.</p>'}
- if(s===4&&st.sent){var pila=esc(st.f.n.split(/\s+/)[0]);h='<div class="done"><div class="ic"><i class="ti ti-check"></i></div><h2>¡Gracias!</h2><p>Recibimos su solicitud. Lo contactaremos dentro de las próximas 24 horas hábiles.</p><p>Para agilizar su presupuesto, le recomendamos enviarnos por WhatsApp imágenes de las superficies y sus medidas, si es posible. Con esa información podemos generar una pre-cotización, y también podemos coordinar una visita técnica.</p>'+(st.f.e?'<p>Le enviamos una confirmación a su correo.</p>':'')+'<p style="margin-top:14px"><a href="#" class="bwa" id="wa2" style="display:inline-flex;width:auto;padding:12px 18px"><i class="ti ti-brand-whatsapp"></i> ¿Es urgente? Escríbanos por WhatsApp</a></p></div>'}
+ if(D&&!st.sent)h=diagView(v);
+ if(st.sent){h='<div class="done"><div class="ic"><i class="ti ti-check"></i></div><h2>Solicitud recibida</h2><p>Registramos su solicitud'+(st.f.ph.length?' y sus '+(st.f.ph.length>1?st.f.ph.length+' fotos':'foto'):'')+'. Lo contactaremos dentro de las próximas 24 horas hábiles.</p><p>Para agilizar su presupuesto, le recomendamos enviarnos por WhatsApp imágenes de las superficies y sus medidas, si es posible. Con esa información podemos generar una pre-cotización, y también podemos coordinar una visita técnica.</p>'+(st.f.e?'<p>Le enviamos una confirmación a su correo.</p>':'')+'<p style="margin-top:14px"><a href="#" class="bwa" id="wa2" style="display:inline-flex;width:auto;padding:12px 18px"><i class="ti ti-brand-whatsapp"></i> ¿Es urgente? Escríbanos por WhatsApp</a></p></div>'}
  else if(s===4){var e=v.diag?null:eff(v),cn=comuna(),out=!isRM(cn),big=v.max&&st.qty>v.max;
   var why=v.diag||e.v||(big?"Para superficies sobre "+v.max+" m² preparamos una propuesta a medida.":null)||(out?"Para obras en "+cn+" coordinamos la visita según la ubicación y el proyecto.":null);
   var qtxt=v.diag?"":st.qty+" "+(U()==="m2"?"m²":"m³");
   var tags=[v.n].concat(v.diag?[]:[qtxt].concat(v.q.map(function(q){var o=q.o[st.ans[q.k]||0];return q.sys?SN[o[1].s]:otx(q)}),[AC[st.ac][0]]),[cn]);
   st.msg="Hola DrycoChile, quiero cotizar: "+tags.join(", ").toLowerCase()+(!v.diag&&U()==="m3"?" (aprox. "+Math.round(area(e))+" m² interiores)":"")+".";
   var rng=why?null:range(e.p||v.p[e.s],v,e);
-  st.rng=rng;st.est=rng?clp(rng[0])+" – "+clp(rng[1])+" + IVA":"No se mostró precio (requiere evaluación en terreno)";
+  st.rng=rng;st.est=rng?clp(rng[0])+" – "+clp(rng[1])+" + IVA (total con IVA "+clp(rng[0]*1.19)+" – "+clp(rng[1]*1.19)+")":"No se mostró precio (requiere evaluación en terreno)";
   h='<div class="tags">'+tags.map(function(t){return '<span>'+esc(t)+'</span>'}).join("")+'</div>';
   if(why)h+='<div class="res"><small>Su proyecto requiere evaluación en terreno</small><p class="t">'+esc(why)+' En la visita revisamos el soporte, los encuentros y los desagües, y le entregamos una propuesta con el sistema adecuado.</p></div>';
-  else h+='<div class="res"><small>Estimación preliminar'+(e.s==="x"?"":" · "+SN[e.s].toLowerCase())+'</small><p class="p">'+clp(rng[0])+' – '+clp(rng[1])+'</p><small>Valores + IVA</small></div><div class="two"><div><h3>Incluye</h3>'+["Materiales","Mano de obra","Retiro de escombros","Garantía"].map(function(t){return '<p><i class="ti ti-check" style="color:var(--ok)"></i> '+t+'</p>'}).join("")+'</div><div><h3>Se confirma en terreno</h3>'+["Estado del soporte y humedad","Encuentros y desagües","Accesos y preparación"].map(function(t){return '<p><i class="ti ti-point" style="color:var(--tx2)"></i> '+t+'</p>'}).join("")+'</div></div>';
+  else h+='<div class="res"><small>Estimación preliminar'+(e.s==="x"?"":" · "+SN[e.s].toLowerCase())+'</small><p class="p">'+clp(rng[0])+' – '+clp(rng[1])+'</p><small>Valores + IVA · Total con IVA: '+clp(rng[0]*1.19)+' – '+clp(rng[1]*1.19)+'</small></div><div class="two"><div><h3>Incluye</h3>'+["Materiales","Mano de obra","Retiro de escombros","Garantía"].map(function(t){return '<p><i class="ti ti-check" style="color:var(--ok)"></i> '+t+'</p>'}).join("")+'</div><div><h3>Se confirma en terreno</h3>'+["Estado del soporte y humedad","Encuentros y desagües","Accesos y preparación"].map(function(t){return '<p><i class="ti ti-point" style="color:var(--tx2)"></i> '+t+'</p>'}).join("")+'</div></div>';
   h+='<button class="bwa" id="wa" type="button"><i class="ti ti-brand-whatsapp"></i> Cotizar por WhatsApp</button><div id="wap"></div>'+contactForm()+'<p class="note">La visita técnica puede tener un valor según la ubicación y la complejidad del caso; se lo informamos antes de agendarla. Esta estimación no constituye una oferta.</p><div class="links"><button class="lnk" id="b4" type="button"><i class="ti ti-arrow-left"></i> Modificar datos</button><button class="lnk b" id="rs" type="button"><i class="ti ti-refresh"></i> Calcular otro proyecto</button></div>';
   if(!st.evRes){st.evRes=1;ev("cotizador_resultado",{precio:rng?1:0})}}
  $("body").innerHTML=h;$("main").scrollTop=0;bind()}
 function sel(el){var k=el.getAttribute("data-k"),i=+el.getAttribute("data-i");if(k==="ac")st.ac=i;else{var q=(SV[st.sv].q||[]).filter(function(z){return z.k===k})[0],mm=q&&q.m;if(mm&&mm.indexOf(i)>-1){var cur=sels(q).filter(function(j){return mm.indexOf(j)>-1}),at=cur.indexOf(i);if(at>-1){if(cur.length>1)cur.splice(at,1)}else cur.push(i);cur.sort();st.ans[k]=cur.length>1?cur:cur[0]}else st.ans[k]=i}startEv();render()}
 function bind(){
- [].forEach.call(document.querySelectorAll("[data-sv]"),function(el){el.onclick=function(){st.sv=el.getAttribute("data-sv");st.ans={};st.unit=SV[st.sv].u;st.qty=dq(st.unit);startEv();render()};el.onkeydown=function(x){if(x.key==="Enter"||x.key===" "){x.preventDefault();el.onclick()}}});
+ [].forEach.call(document.querySelectorAll("[data-sv]"),function(el){el.onclick=function(){st.sv=el.getAttribute("data-sv");st.ans={};st.orient=0;st.unit=SV[st.sv].u;st.qty=NaN;if(SV[st.sv].diag&&st.step===1)st.step=2;startEv();render()};el.onkeydown=function(x){if(x.key==="Enter"||x.key===" "){x.preventDefault();el.onclick()}}});
  [].forEach.call(document.querySelectorAll("[data-k]"),function(el){el.onclick=function(){var y=$("main").scrollTop;sel(el);$("main").scrollTop=y};el.onkeydown=function(x){if(x.key==="Enter"||x.key===" "){x.preventDefault();el.onclick()}}});
- [].forEach.call(document.querySelectorAll("[data-u]"),function(el){el.onclick=function(){if(st.unit!==el.getAttribute("data-u")){st.unit=el.getAttribute("data-u");st.qty=dq(st.unit);render()}}});
+ [].forEach.call(document.querySelectorAll("[data-u]"),function(el){el.onclick=function(){if(st.unit!==el.getAttribute("data-u")){st.unit=el.getAttribute("data-u");st.qty=NaN;render()}}});
  [].forEach.call(document.querySelectorAll("[data-wa]"),function(el){el.onclick=function(x){x.preventDefault();var q=SV[st.sv].q.filter(function(z){return z.k===el.getAttribute("data-wa")})[0];ev("cotizador_whatsapp");wa(q.waMsg)}});
  [].forEach.call(document.querySelectorAll("[data-q]"),function(el){el.onclick=function(){st.qty=+el.getAttribute("data-q");$("qn").value=st.qty;$("qr").value=Math.min(st.qty,+$("qr").max);$("err").textContent="";startEv()}});
  if($("qr")){$("qr").oninput=function(x){st.qty=+x.target.value;$("qn").value=st.qty;$("err").textContent="";startEv()};$("qn").oninput=function(x){var t=x.target.value.trim();st.qty=t===""?NaN:Math.round(+t);if(!isNaN(st.qty))$("qr").value=Math.min(Math.max(st.qty,1),+$("qr").max);$("err").textContent="";startEv()}}
  if($("co"))$("co").onchange=function(x){st.co=+x.target.value;render();if($("cot"))$("cot").focus()};
  if($("cot"))$("cot").oninput=function(x){st.coTxt=x.target.value;$("err").textContent=""};
- [["fn","n"],["ft","t"],["fe","e"],["fc","c"]].forEach(function(p){if($(p[0]))$(p[0]).oninput=function(x){st.f[p[1]]=x.target.value;$("ferr").textContent=""}});
+ [["fn","n"],["ft","t"],["fe","e"],["fc","c"]].forEach(function(p){if($(p[0]))$(p[0]).oninput=function(x){st.f[p[1]]=x.target.value;$("ferr").textContent="";startEv()}});
  if($("fa"))$("fa").onchange=function(x){st.f.a=x.target.checked};
  bindPh();
  if($("send"))$("send").onclick=send;
  if($("wa"))$("wa").onclick=waClick;
  if($("wa2"))$("wa2").onclick=function(x){x.preventDefault();ev("cotizador_whatsapp");wa("")};
  if($("rs"))$("rs").onclick=function(){st=fresh();render()};
+ if($("nsm2"))$("nsm2").onclick=function(){st.orient=1;startEv();render()};
+ if($("dco"))$("dco").oninput=function(x){st.co=REF.length;st.coTxt=x.target.value;$("ferr").textContent=""};
+ if($("dsend"))$("dsend").onclick=dsend;
+ if($("dwa"))$("dwa").onclick=function(x){x.preventDefault();ev("cotizador_whatsapp");wa("Hola DrycoChile, necesito "+(SV[st.sv].diag?"un diagnóstico de ":"orientación para ")+SV[st.sv].n.toLowerCase()+".")};
  if($("b4"))$("b4").onclick=function(){st.step=3;st.evRes=0;render()}}
 /* WhatsApp desde el cotizador: pide nombre y teléfono, deja la solicitud registrada en la app y abre WhatsApp con las respuestas */
 function waOk(){return st.f.n.trim()&&st.f.t.replace(/\D/g,"").length>=8}
@@ -239,6 +244,20 @@ function waGo(){var d=buildData();d.fotos=[];if(!d.comuna)d.comuna="Sin indicar"
  if(!sent){try{fetch(EXEC,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:body})}catch(e){}}
  ev("cotizador_whatsapp");wa(st.msg);
  if($("wap"))$("wap").innerHTML='<p class="note" style="margin:8px 0">Le abrimos WhatsApp con sus respuestas y su solicitud quedó registrada. Para agilizar su presupuesto, le recomendamos enviarnos por ese chat imágenes de las superficies y sus medidas, si es posible. Con esa información podemos generar una pre-cotización, y también podemos coordinar una visita técnica.</p>'}
+function diagView(v){var f=st.f,dg=!!v.diag;return '<div class="info"><i class="ti ti-info-circle"></i><div><b>'+v.n+'</b>'+(dg?v.diag+' Por eso no mostramos un rango de precio sin revisar en terreno.':' Sin la superficie no podemos calcular un rango confiable. Cuéntenos qué necesita: un técnico le orienta y, si corresponde, coordinamos una visita técnica.')+'</div></div>'+
+'<div class="frm"><label class="fl" for="fn">Nombre <i>*</i></label><input type="text" id="fn" value="'+esc(f.n)+'" autocomplete="name" placeholder="Nombre y apellido">'+
+'<div class="g2"><div><label class="fl" for="ft">WhatsApp <i>*</i></label><input type="tel" id="ft" value="'+esc(f.t)+'" autocomplete="tel" placeholder="+56 9 1234 5678"></div><div><label class="fl" for="dco">Comuna <i>*</i></label><input type="text" id="dco" list="rmlist" value="'+esc(comuna())+'" autocomplete="address-level2" placeholder="Ej: Ñuñoa"></div></div>'+
+'<label class="fl" for="fc">¿Qué está pasando? <i>*</i></label><textarea id="fc" placeholder="'+(dg?'Ej: aparece humedad en el muro del subterráneo cuando llueve':'Ej: terraza de departamento, filtra hacia el piso de abajo')+'">'+esc(f.c)+'</textarea>'+
+'<div class="hp" aria-hidden="true"><input type="text" id="web" tabindex="-1" autocomplete="off"></div>'+
+'<div id="phbox">'+photos()+'</div>'+
+'<label class="chk"><input type="checkbox" id="fa"'+(f.a?' checked':'')+'>Acepto recibir información y recomendaciones de mantención de DrycoChile. Puedo darme de baja cuando quiera.</label>'+
+'<button class="bnv" id="dsend" type="button"><i class="ti ti-send"></i> '+(dg?'Solicitar diagnóstico':'Solicitar orientación')+'</button><p class="err" id="ferr" role="alert"></p></div>'+
+'<p style="margin:12px 0 0"><a href="#" class="wa-l" id="dwa"><i class="ti ti-brand-whatsapp" style="font-size:17px"></i>Prefiero escribir por WhatsApp</a></p>'}
+function dsend(){var f=st.f,falta=[];if(!f.n.trim())falta.push("nombre");if(f.t.replace(/\D/g,"").length<8)falta.push("WhatsApp");if(comuna().length<3)falta.push("comuna");if(f.c.trim().length<3)falta.push("qué está pasando");
+ if(falta.length){$("ferr").textContent="Por favor complete: "+falta.join(", ")+".";return}
+ if(busy){$("ferr").textContent="Espere a que terminen de cargar las fotos.";return}
+ var b=$("dsend"),lbl=b.innerHTML;b.disabled=true;b.innerHTML=f.ph.length?"Enviando solicitud y fotos…":"Enviando…";st.rng=null;st.est="No se mostró precio ("+(SV[st.sv].diag?"requiere diagnóstico en terreno":"cliente sin superficie, pide orientación")+")";var d=buildData();if(SV[st.sv].diag)d.servicios=[SV[st.sv].f];
+ call("solicitud",[JSON.stringify(d)]).then(function(){st.sent=true;ev("cotizador_enviado",{tipo:SV[st.sv].diag?"diagnostico":"orientacion"});try{parent.postMessage({dryco:"solicitud_enviada"},"*")}catch(e){}render()},function(){b.disabled=false;b.innerHTML=lbl;$("ferr").textContent="No pudimos enviar su solicitud. Inténtelo de nuevo o escríbanos por WhatsApp al +56 9 5606 9678."})}
 function send(){var f=st.f,falta=[];if(!f.n.trim())falta.push("nombre");if(f.t.replace(/\D/g,"").length<8)falta.push("teléfono");if(f.e.trim()&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.e.trim()))falta.push("un correo válido");
  if(falta.length){$("ferr").textContent="Por favor complete: "+falta.join(", ")+".";return}
  if(busy){$("ferr").textContent="Espere a que terminen de cargar las fotos.";return}
@@ -246,9 +265,12 @@ function send(){var f=st.f,falta=[];if(!f.n.trim())falta.push("nombre");if(f.t.r
  call("solicitud",[JSON.stringify(d)]).then(function(){st.sent=true;ev("cotizador_enviado");try{parent.postMessage({dryco:"solicitud_enviada"},"*")}catch(e){}render()},function(){b.disabled=false;b.innerHTML='<i class="ti ti-send"></i> Enviar solicitud';$("ferr").textContent="No pudimos enviar su solicitud. Inténtelo de nuevo o escríbanos por WhatsApp al +56 9 5606 9678."})}
 $("next").onclick=function(){
  if(st.step===1&&!st.sv){$("err").textContent="Seleccione un servicio para continuar.";return}
- if(st.step===2&&!SV[st.sv].diag&&(isNaN(st.qty)||st.qty<1)){$("err").textContent=U()==="m2"?"Ingrese la superficie en m².":"Ingrese la capacidad en m³.";return}
+ if(st.step===2&&!SV[st.sv].diag&&(isNaN(st.qty)||st.qty<1)){$("err").textContent=(U()==="m2"?"Ingrese la superficie en m²":"Ingrese la capacidad en m³")+" o elija «No sé los m²».";return}
+ if(st.step===2&&!SV[st.sv].diag){var miss=SV[st.sv].q.filter(function(q){return st.ans[q.k]==null}).map(function(q){return q.t.toLowerCase()});if(miss.length){$("err").textContent="Seleccione: "+miss.join(", ")+".";return}}
+ if(st.step===3&&!SV[st.sv].diag&&st.ac<0){$("err").textContent="Seleccione el acceso al área.";return}
+ if(st.step===3&&st.co<0){$("err").textContent="Seleccione la comuna de la obra.";return}
  if(st.step===3&&st.co===REF.length&&st.coTxt.trim().length<3){$("err").textContent="Escriba el nombre de su comuna.";return}
  startEv();st.step++;render()};
-$("back").onclick=function(){st.step--;st.evRes=0;render()};
+$("back").onclick=function(){if(st.orient){st.orient=0;render();return}st.step--;st.evRes=0;render()};
 render();
 </script></body></html>

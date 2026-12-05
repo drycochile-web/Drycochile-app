@@ -24,11 +24,14 @@ button{width:100%;margin-top:18px;border:0;border-radius:12px;background:var(--a
 .done{text-align:center;padding:26px 10px}.done .ic{width:56px;height:56px;border-radius:50%;background:#E5F5EE;color:var(--ok);display:grid;place-items:center;margin:0 auto 10px;font-size:30px}
 .done h2{margin:6px 0;font-size:21px}.done p{color:var(--mut);margin:6px 0}.done a{display:inline-block;margin-top:14px;background:#25A244;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px}
 .foot{text-align:center;color:var(--mut);font-size:12.5px;padding:12px 0 26px}body.embed .foot{display:none}
+.up{display:flex;flex-direction:column;align-items:center;gap:2px;border:1.5px dashed #AFC3DD;border-radius:12px;padding:14px;margin:0;background:#F8FAFD;cursor:pointer;font-weight:600;color:var(--navy)}.up small{font-weight:400;color:var(--mut);font-size:12px}
+.phs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ph{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;background:var(--soft);display:grid;place-items:center;font-size:11px;color:var(--mut)}.ph img{width:100%;height:100%;object-fit:cover}.ph button{position:absolute;top:3px;right:3px;width:22px;height:22px;margin:0;padding:0;border-radius:50%;background:rgba(11,22,48,.75);font:700 13px Arial,sans-serif;line-height:22px}
+.hint{margin:6px 0 0;font-size:12px;color:var(--mut)}
 .co{display:none}body.corto .co{display:block}
 @media (max-width:560px){.g{grid-template-columns:1fr}}
 @media (min-width:420px){body.corto .g{grid-template-columns:1fr 1fr}}
 </style></head><body>
-<div class="top"><div class="w" style="padding:0 0 0"><img src="../icons/logo-blanco.png" alt="DrycoChile"><h1>Solicite su visita técnica y cotización</h1><p>Respuesta técnica en menos de 24 horas · Diagnóstico en terreno sin compromiso</p></div></div>
+<div class="top"><div class="w" style="padding:0 0 0"><img src="../icons/logo-blanco.png" alt="DrycoChile"><h1>Solicite su visita técnica y cotización</h1><p>Respuesta técnica dentro de 24 horas hábiles · Visita técnica en terreno</p></div></div>
 <div class="w"><div class="card" id="box">
 <form id="f" novalidate>
 <div class="g">
@@ -45,6 +48,7 @@ button{width:100%;margin-top:18px;border:0;border-radius:12px;background:var(--a
  <div class="lg"><label for="m2">Superficie aproximada en m²</label><input id="m2" name="m2" inputmode="decimal" maxlength="20"></div>
  <div class="full lg"><label for="urgencia">¿Cuándo necesita el trabajo?</label><select id="urgencia" name="urgencia"><option value="">Seleccione</option><option>Tengo una filtración activa</option><option>Dentro del próximo mes</option><option>Estoy planificando o cotizando</option></select></div>
  <div class="full lg"><label for="mensaje">Describa el problema <i>*</i></label><textarea id="mensaje" name="mensaje" maxlength="2000" placeholder="Dónde aparece la filtración o humedad, desde cuándo, tipo de superficie…"></textarea></div>
+ <div class="full lg"><label>Fotos del área (opcional, hasta 5)</label><div id="phbox"></div><input type="file" id="fp" accept="image/*" multiple hidden><p class="hint">Las fotos nos ayudan a preparar mejor la visita técnica.</p></div>
 </div>
 <div class="hp" aria-hidden="true"><label for="web">Sitio web</label><input id="web" name="web" tabindex="-1" autocomplete="off"></div>
 <label class="chk lg"><input type="checkbox" id="autoriza">Acepto recibir información y recomendaciones de mantención de DrycoChile. Puedo darme de baja cuando quiera.</label>
@@ -67,9 +71,14 @@ document.addEventListener("input",function(e){if(e.target&&e.target.id)e.target.
 pre({m2:Q.get("m2"),comuna:Q.get("comuna"),mensaje:Q.get("mensaje"),urgencia:Q.get("urgencia")});
 window.addEventListener("message",function(e){if(!/^https:\/\/([a-z0-9-]+\.)*(drycochile\.cl|zyrosite\.com|hostinger\.com)$/.test(e.origin))return;var d=e.data;if(!d||d.dryco!=="prefill")return;pre(d)});
 function call(fn,args){return fetch(EXEC,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn:fn,args:args}),redirect:"follow"}).then(function(r){return r.json()}).then(function(o){if(o&&o.ok)return o.r;throw new Error(o&&o.e||"ERR")})}
+var MAXF=5,PH=[],busy=0;
+function shrink(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){try{var M=1600,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,M/Math.max(w,h)),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);var d=c.toDataURL("image/jpeg",0.8);var t=document.createElement("canvas"),tk=Math.min(1,200/Math.max(w,h));t.width=Math.round(w*tk);t.height=Math.round(h*tk);t.getContext("2d").drawImage(im,0,0,t.width,t.height);URL.revokeObjectURL(u);ok({type:"image/jpeg",data:d.split(",")[1],thumb:t.toDataURL("image/jpeg",0.7)})}catch(e){URL.revokeObjectURL(u);ko(e)}};im.onerror=function(){URL.revokeObjectURL(u);ko(new Error("read"))};im.src=u})}
+function drawPh(){var box=document.getElementById("phbox");if(!box)return;box.innerHTML=(PH.length<MAXF?'<label class="up" for="fp">📷 Agregar fotos<small>Desde su celular o computador</small></label>':'')+(PH.length||busy?'<div class="phs">'+PH.map(function(p,i){return '<div class="ph"><img src="'+p.thumb+'" alt="Foto '+(i+1)+' del área"><button type="button" data-rm="'+i+'" aria-label="Quitar foto">×</button></div>'}).join("")+(busy?'<div class="ph">Cargando…</div>':'')+'</div>':'');[].forEach.call(box.querySelectorAll("[data-rm]"),function(b){b.onclick=function(){PH.splice(+b.getAttribute("data-rm"),1);drawPh()}});height()}
+document.getElementById("fp").addEventListener("change",function(x){var err=document.getElementById("err"),files=[].slice.call(x.target.files||[]),room=MAXF-PH.length,bad=0;err.textContent="";if(files.length>room)err.textContent="Puede adjuntar hasta "+MAXF+" fotos.";files=files.slice(0,room);x.target.value="";if(!files.length)return;busy=files.length;drawPh();
+ files.reduce(function(pr,f){return pr.then(function(){return shrink(f).then(function(r){PH.push(r)},function(){bad++}).then(function(){busy--;drawPh()})})},Promise.resolve()).then(function(){if(bad)err.textContent="No pudimos leer "+(bad>1?bad+" fotos":"una foto")+". Pruebe con una foto en formato JPG o PNG."})});
 function v(id){return (document.getElementById(id).value||"").trim()}
 function height(){try{parent.postMessage({dryco:"altura",h:document.documentElement.scrollHeight},"*")}catch(e){}}
-window.addEventListener("load",height);window.addEventListener("resize",height);
+window.addEventListener("load",height);drawPh();window.addEventListener("resize",height);
 if(CONV&&CONV.id){var s=document.createElement("script");s.async=1;s.src="https://www.googletagmanager.com/gtag/js?id="+CONV.id;document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag("js",new Date());gtag("config",CONV.id)}
 document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();var err=document.getElementById("err");err.textContent="";
   var serv=[].map.call(document.querySelectorAll("#servicios input:checked"),function(x){return x.value});if(CORTO){serv=v("servCorto")?[v("servCorto")]:[]}
@@ -78,10 +87,12 @@ document.getElementById("f").addEventListener("submit",function(e){e.preventDefa
   var falta=[];if(!d.nombre)falta.push("nombre");if(d.telefono.replace(/\D/g,"").length<8)falta.push("teléfono");if(!serv.length)falta.push("servicio");if(!d.comuna)falta.push("comuna");if(!d.mensaje)falta.push("descripción del problema");
   if(d.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email))falta.push("un correo válido");
   if(falta.length){err.textContent="Por favor complete: "+falta.join(", ")+".";height();return}
-  var b=document.getElementById("go");b.disabled=true;b.textContent="Enviando…";
+  if(busy){err.textContent="Espere a que terminen de cargar las fotos.";height();return}
+ if(PH.length){d.fotos=PH.map(function(p){return {type:p.type,data:p.data}});d.mensaje+=" · Fotos enviadas: "+PH.length}
+ var b=document.getElementById("go");b.disabled=true;b.textContent=PH.length?"Enviando solicitud y fotos…":"Enviando…";
   call("solicitud",[JSON.stringify(d)]).then(function(){
     var pila=d.nombre.split(/\s+/)[0];
-    document.getElementById("box").innerHTML='<div class="done"><div class="ic">✓</div><h2>¡Gracias!</h2><p>Recibimos su solicitud. Lo contactaremos dentro de las próximas 24 horas hábiles.</p><p>Para agilizar su presupuesto, le recomendamos enviarnos por WhatsApp imágenes de las superficies y sus medidas, si es posible. Con esa información podemos generar una pre-cotización, y también podemos coordinar una visita técnica.</p>'+(d.email?'<p>Le enviamos una confirmación a su correo.</p>':'')+'<a href="https://wa.me/56956069678" target="_blank" rel="noopener">¿Es urgente? Escríbanos por WhatsApp</a></div>';
+    document.getElementById("box").innerHTML='<div class="done"><div class="ic">✓</div><h2>Solicitud recibida</h2><p>Registramos su solicitud'+(PH.length?' y sus '+(PH.length>1?PH.length+' fotos':'foto'):'')+'. Lo contactaremos dentro de las próximas 24 horas hábiles.</p><p>Para agilizar su presupuesto, le recomendamos enviarnos por WhatsApp imágenes de las superficies y sus medidas, si es posible. Con esa información podemos generar una pre-cotización, y también podemos coordinar una visita técnica.</p>'+(d.email?'<p>Le enviamos una confirmación a su correo.</p>':'')+'<a href="https://wa.me/56956069678" target="_blank" rel="noopener">¿Es urgente? Escríbanos por WhatsApp</a></div>';
     try{parent.postMessage({dryco:"solicitud_enviada"},"*")}catch(e){}try{if(top!==parent)top.postMessage({dryco:"solicitud_enviada"},"*")}catch(e){}
     if(CONV&&CONV.id&&window.gtag)gtag("event","conversion",{send_to:CONV.id+"/"+CONV.label});
     height();
