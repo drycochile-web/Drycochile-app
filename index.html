@@ -596,6 +596,7 @@ var I={
 function ic(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+I[n]+'</svg>'}
 
 var SIST=["Poliuretano (Texpur + Polyglaze)","Acrílico (MC Proof DF8)","Cementicio flexible (MC Proof)","Poliuretano Sika","Epóxico / alto tráfico","Pinturas y revestimientos","Fragüe epóxico","General"];
+var SISTOBRA=SIST.filter(function(x){return x!=="General"}).concat(["Poliuretano MC Traffic (estacionamientos)","Poliuretano Alsan Pur Trafik (estacionamientos)","Poliuretano bajo porcelanato","Poliuretano transparente sobre cerámica","Impelast","Membrana asfáltica","Otro"]);
 var SERV=["Cubiertas","Terrazas","Terrazas y balcones","Subterráneos y estacionamientos","Hormigón y estanques","Salas técnicas","Jardineras","Canales y canaletas","Fachadas","Otro"];
 var S={fijos:[],clientes:[],cotizaciones:[],obras:[],cobros:[],gastos:[],materiales:[],agenda:[],equipo:[],config:[],marketing:[],productos:[],ventas:[],servicios:[],plantillas:[],bitacora:[],fotos:[],solicitudes:[],guias:[],importaciones:[],movcaja:[],cuadraturas:[]};
 var loaded={};
@@ -635,6 +636,7 @@ var SCH={
   {k:"clienteId",l:"Cliente",t:"ref",ref:"clientes"},
   {k:"cotizacionId",l:"Cotización",t:"ref",ref:"cotizaciones"},
   {k:"servicio",l:"Servicio",t:"select",o:SERV},
+  {k:"sistema",l:"Sistema aplicado (opcional)",t:"select",o:SISTOBRA,hint:"Sirve para comparar el costo real por m² de cada sistema en «Costos y margen»"},
   {k:"m2",l:"Superficie (m²)",t:"num"},
   {k:"neto",l:"Valor neto",t:"money",req:1},
   {k:"conIva",l:"Se cobra con IVA",t:"select",o:["Sí","No"],d:"Sí",hint:"Elige No si el cliente paga solo el neto"},
@@ -665,7 +667,7 @@ var SCH={
   {k:"medio",l:"Medio de pago",t:"select",o:["Transferencia","Efectivo","Cheque","Otro"],d:"Transferencia"},
   {k:"notas",l:"Notas",t:"area",full:1}]},
  gastos:{label:"Compras y gastos",one:"compra",icon:"gasto",filter:"documento",fields:[
-  {k:"documento",l:"Documento",t:"select",o:["Factura","Boleta","Boleta de honorarios","Sin documento","Saldo de otra obra"],d:"Factura",hint:"Solo la factura de compra descuenta IVA. «Saldo de otra obra»: material que sobró en otra obra y usas aquí (no es una compra nueva)"},
+  {k:"documento",l:"Documento",t:"select",o:["Factura","Boleta","Boleta de honorarios","Sin documento","Saldo de otra obra","Salida de bodega"],d:"Factura",hint:"Solo la factura de compra descuenta IVA. «Saldo de otra obra»: material que sobró en otra obra y usas aquí (no es una compra nueva). «Salida de bodega»: material que ya tenías comprado y usas en esta obra"},
   {k:"fecha",l:"Fecha del documento",t:"date",d:"today",req:1},
   {k:"total",l:"Monto total del documento",t:"money",req:1,hint:"Factura o boleta: el total pagado, con IVA. Honorarios: el monto bruto"},
   {k:"ivaManual",l:"IVA de la factura, si es distinto",t:"money",hint:"Déjalo vacío: se calcula solo"},
@@ -702,6 +704,9 @@ var SCH={
   {k:"fecha",l:"Fecha",t:"date",d:"today",req:1},
   {k:"tipo",l:"Tipo de registro",t:"select",o:["Humedad del soporte","Prueba de agua","Termografía","Consumo de material","Avance","Incidencia","Nota"],d:"Humedad del soporte"},
   {k:"valor",l:"Medición o resultado",t:"text",hint:"Ej: 3,8 %  ·  48 h sin filtración  ·  2,0 kg/m²"},
+  {k:"materialId",l:"Material (solo consumo)",t:"ref",ref:"materiales",hint:"Para comparar el consumo real con el rendimiento de la ficha del material"},
+  {k:"cantidad",l:"Cantidad usada (solo consumo)",t:"num",hint:"En la unidad del material: tinetas, kg, rollos…"},
+  {k:"m2",l:"Superficie cubierta (solo consumo)",t:"num",hint:"m², o metros lineales si el material rinde por ml"},
   {k:"fotos",l:"Enlace a fotos",t:"text"},
   {k:"nota",l:"Detalle",t:"area",full:1}]},
  movcaja:{label:"Retiros y movimientos de caja",one:"movimiento",icon:"cobro",fields:[
@@ -828,8 +833,9 @@ function splitIva(t,d){t=Math.round(+t||0);if(d==="Sin documento")return {neto:t
 function cobroNum(x){var r=splitIva(x.monto,docVenta(x));r.doc=docVenta(x);return r}
 function ventaNum(v){var d=v.documento||"Boleta",r=splitIva(ventaTotal(v),d);r.doc=d;return r}
 function retRate(f){var y=+String(f||today()).slice(0,4);return y<=2025?0.145:y===2026?0.1525:y===2027?0.16:0.17}
+function gInterno(g){return g.documento==="Saldo de otra obra"||g.documento==="Salida de bodega"}
 function gastoNum(g){var d=g.documento||"Sin documento";
-  if(d==="Saldo de otra obra"){var tt=Math.round(+(g.total!=null&&g.total!==""?g.total:g.monto)||0);return {doc:d,neto:tt,iva:0,ret:0,total:tt,pago:0}}
+  if(d==="Saldo de otra obra"||d==="Salida de bodega"){var tt=Math.round(+(g.total!=null&&g.total!==""?g.total:g.monto)||0);return {doc:d,neto:tt,iva:0,ret:0,total:tt,pago:0}}
   if(g.total!=null&&g.total!==""){var t=Math.round(+g.total||0);
     if(d==="Factura"){var iv=g.ivaManual!=null&&g.ivaManual!==""?Math.round(+g.ivaManual):t-Math.round(t/(1+IVA));return {doc:d,neto:t-iv,iva:iv,ret:0,total:t,pago:t}}
     if(d==="Boleta de honorarios"){var r=Math.round(t*retRate(g.fecha));return {doc:d,neto:t,iva:0,ret:r,total:t,pago:t-r}}
@@ -846,7 +852,7 @@ function libroVentas(m){var L=[];
   S.cobros.forEach(function(x){var f=fechaVenta(x);if(f.slice(0,7)!==m)return;var k=cobroNum(x);L.push({c:"cobros",id:x.id,fecha:f,doc:k.doc,folio:x.documento||"",quien:cobroQuien(x),det:x.tipo||"",neto:k.neto,iva:k.iva,total:k.total,pag:pagado(x)})});
   S.ventas.forEach(function(v){if((v.fecha||"").slice(0,7)!==m)return;var k=ventaNum(v);L.push({c:"ventas",id:v.id,fecha:v.fecha,doc:k.doc,folio:"",quien:v.comprador||"",det:"Venta "+(nameOf("productos",v.productoId)||"Acrimper"),neto:k.neto,iva:k.iva,total:k.total,pag:v.estado!=="Pendiente de pago"})});
   return L.sort(function(a,b){return a.fecha.localeCompare(b.fecha)})}
-function libroCompras(m){return S.gastos.filter(function(g){return (g.fecha||"").slice(0,7)===m&&g.documento!=="Saldo de otra obra"}).map(function(g){var k=gastoNum(g);return {c:"gastos",id:g.id,fecha:g.fecha,doc:k.doc,folio:g.folio||"",quien:g.proveedor||"",det:[g.porRecibir==="Sí"&&k.iva?"factura por recibir":"",g.descripcion,g.categoria,nameOf("obras",g.obraId)].filter(Boolean).join(" · "),cat:g.categoria||"",obra:g.obraId||"",neto:k.neto,iva:g.porRecibir==="Sí"?0:k.iva,ivaPend:g.porRecibir==="Sí"?k.iva:0,ret:k.ret,total:k.total,pago:k.pago}}).sort(function(a,b){return a.fecha.localeCompare(b.fecha)})}
+function libroCompras(m){return S.gastos.filter(function(g){return (g.fecha||"").slice(0,7)===m&&!gInterno(g)}).map(function(g){var k=gastoNum(g);return {c:"gastos",id:g.id,fecha:g.fecha,doc:k.doc,folio:g.folio||"",quien:g.proveedor||"",det:[g.porRecibir==="Sí"&&k.iva?"factura por recibir":"",g.descripcion,g.categoria,nameOf("obras",g.obraId)].filter(Boolean).join(" · "),cat:g.categoria||"",obra:g.obraId||"",neto:k.neto,iva:g.porRecibir==="Sí"?0:k.iva,ivaPend:g.porRecibir==="Sí"?k.iva:0,ret:k.ret,total:k.total,pago:k.pago}}).sort(function(a,b){return a.fecha.localeCompare(b.fecha)})}
 function mesesConta(){var ms={};S.cobros.forEach(function(x){var f=fechaVenta(x);if(f)ms[f.slice(0,7)]=1});S.ventas.forEach(function(v){if(v.fecha)ms[v.fecha.slice(0,7)]=1});S.gastos.forEach(function(g){if(g.fecha)ms[g.fecha.slice(0,7)]=1});ms[today().slice(0,7)]=1;return Object.keys(ms).sort()}
 function ivaAj(m){var c=byId("config","iva")||{},a=c.ajustes&&c.ajustes[m];return a&&+a.monto?{monto:Math.round(+a.monto),sii:+a.sii||0,fecha:a.fecha||"",nota:a.nota||""}:null}
 function f29Dec(m){var c=byId("config","f29")||{};return c.periodos&&c.periodos[m]||null}
@@ -879,7 +885,7 @@ function obraFecha(o){return o.termino||o.inicio||((byId("cotizaciones",o.cotiza
 function mesesRes(){
   var M={};function g(m){return M[m]||(M[m]={mes:m,obras:[],neto:0,gastosObras:0,gastosGen:0})}
   S.obras.forEach(function(o){if(o.estado!=="Terminada")return;var m=obraFecha(o).slice(0,7);if(!m)return;var k=obraCalc(o),r=g(m);r.obras.push(o);r.neto+=+o.neto||0;r.gastosObras+=k.gastos});
-  S.gastos.forEach(function(x){if(x.obraId&&byId("obras",x.obraId))return;var m=(x.fecha||"").slice(0,7);if(!m)return;g(m).gastosGen+=+x.monto||0});
+  S.gastos.forEach(function(x){var m=(x.fecha||"").slice(0,7);if(x.documento==="Salida de bodega"&&m&&x.obraId&&byId("obras",x.obraId))g(m).gastosGen-=+x.monto||0;if(x.obraId&&byId("obras",x.obraId))return;if(!m)return;g(m).gastosGen+=+x.monto||0});
   Object.keys(M).forEach(function(m){var r=M[m];r.gastos=r.gastosObras+r.gastosGen;r.ganancia=r.neto-r.gastos;r.margen=r.neto?r.ganancia/r.neto:0});
   return M;
 }
@@ -966,7 +972,7 @@ function vPanel(){
   var porCobrar=sum(pend,function(o){return obraCalc(o).porCobrar});
   var vencido=sum(S.cobros.filter(function(x){return !pagado(x)&&x.vence&&x.vence<=t}),function(x){return x.monto})+sum(S.obras.filter(function(o){return o.estado==="Terminada"&&!S.cobros.some(function(x){return x.obraId===o.id&&!pagado(x)})}),function(o){return obraCalc(o).porCobrar});
   var MR=mesesRes(),RM=MR[mo]||{obras:[],ganancia:0,neto:0};
-  var gasMes=sum(S.gastos.filter(function(g){return (g.fecha||"").slice(0,7)===mo}),function(g){return g.monto});
+  var gasMes=sum(S.gastos.filter(function(g){return (g.fecha||"").slice(0,7)===mo&&!gInterno(g)}),function(g){return g.monto});
   var h='<div class="head"><div><h1>Panel</h1><p>'+esc(fdate(t,true))+'</p></div><div class="row-actions"><button class="btn" data-xlsx="all"'+(downloads?'':' hidden')+'>'+ic("dl")+'Descargar Excel</button><button class="btn" data-new="agenda">'+ic("agenda")+'Agendar</button><button class="btn pri add" data-new="cotizaciones">'+ic("plus")+'Nueva cotización</button></div></div>';
   h+='<div class="kpis">'+
    kpiK("cotmes",mo,"Cotizado este mes",money(cotProy(cotMes).neto),cotProy(cotMes).n+" proyectos · "+cotMes.length+" cotizaciones · neto")+
@@ -1149,7 +1155,7 @@ function hoyCard(){var it=hoyItems();if(!it.length)return '<div class="card hoy"
   return '<div class="card hoy"><div class="ch"><h3>Hoy · pendientes</h3><span class="pill warn">'+it.length+'</span></div>'+it.join("")+'</div>'}
 /* ---------- caja e IVA ---------- */
 function cajaMes(m){var ent=sum(S.cobros.filter(function(x){return pagado(x)&&(x.fecha||"").slice(0,7)===m}),function(x){return x.monto})+sum(S.ventas.filter(function(v){return v.estado!=="Pendiente de pago"&&(v.fecha||"").slice(0,7)===m}),ventaTotal);
-  var sal=sum(S.gastos.filter(function(g){return (g.fecha||"").slice(0,7)===m&&g.documento!=="Saldo de otra obra"}),function(g){return gastoNum(g).total});
+  var sal=sum(S.gastos.filter(function(g){return (g.fecha||"").slice(0,7)===m&&!gInterno(g)}),function(g){return gastoNum(g).total});
   var mv=movMes(m);return {ent:ent,sal:sal,ret:mv.ret,apo:mv.apo,imp:mv.imp,aj:mv.aj,saldo:ent+mv.apo-sal-mv.imp-mv.ret+mv.aj}}
 /* retiros, aportes y pagos de F29: mueven la caja, no son ventas ni gastos */
 function movDe(m,tipo){return S.movcaja.filter(function(x){return (x.fecha||"").slice(0,7)===m&&(!tipo||x.tipo===tipo)})}
@@ -1689,6 +1695,7 @@ function readForm(){
   if(st.c==="ventas"&&out.estado==="Entregada")out.estado="Pagada";
   if(st.c==="gastos"&&out.documento==="Saldo de otra obra"){if(!out.obraId||!out.obraOrigenId){toast("Elige la obra donde usas el saldo y la obra de donde sale");return null}if(out.obraId===out.obraOrigenId){toast("La obra de origen debe ser distinta");return null}out.porRecibir="No";out.folio=null}
   if(st.c==="gastos"&&out.documento!=="Saldo de otra obra")out.obraOrigenId=null;
+  if(st.c==="gastos"&&out.documento==="Salida de bodega"){if(!out.obraId){toast("Elige la obra donde usas el material de bodega");return null}out.porRecibir="No";out.folio=null}
   if(st.c==="gastos"&&out.categoria==="Mano de obra"&&(out.documento==="Factura"||out.documento==="Boleta")){out.documento="Sin documento";out.folio=null;out.porRecibir="No";toast("Mano de obra: se registra sin IVA, sin documento")}
   if(st.c==="gastos"){if(out.documento!=="Factura")out.ivaManual=null;var gk=gastoNum(out);out.monto=gk.neto;out.iva=gk.iva;out.ret=gk.ret}
   return out;
@@ -1729,7 +1736,7 @@ function detailHTML(c,r){
     sb+='<div class="sec">Gastos de la obra <span class="row-actions"><button class="btn" data-new="gastos" data-preset-obra="'+r.id+'">'+ic("plus")+'Registrar gasto</button><button class="btn" data-new="gastos" data-preset-obra="'+r.id+'" data-preset-saldo="1">'+ic("plus")+'Usar saldo de otra obra</button></span></div>'+(gs.length?'<div class="sublist list">'+gs.map(function(x){return rowHTML("gastos",x)}).join("")+'</div>':'<div class="mini">Sin gastos registrados.</div>');
     var gso=S.gastos.filter(function(x){return x.documento==="Saldo de otra obra"&&x.obraOrigenId===r.id&&x.obraId!==r.id});
     if(gso.length)sb+='<div class="sec">Saldos usados en otras obras <span class="mini">se descuentan de esta obra</span></div><div class="sublist list">'+gso.map(function(x){return rowHTML("gastos",x)}).join("")+'</div>';
-    if(OWN)sb+=costoObraHTML(r)+moHTML(r);
+    if(OWN)sb+=costoObraHTML(r)+matUsoHTML(r,true)+moHTML(r);
   }else if(c==="cotizaciones"){
     var ob=obraOf(r.id);
     h='<div class="sh"><div><h2>COT '+esc(r.numero)+'</h2><div class="mini">'+esc(nameOf("clientes",r.clienteId)||"Sin cliente")+'</div></div><button class="x" data-close="1" aria-label="Cerrar">'+ic("x")+'</button></div>';
@@ -1913,6 +1920,7 @@ function vCotizador(){czInit();
   h+='<div class="ch" style="padding-top:4px"><h3>Materiales del sistema</h3><a class="mini" href="#materiales">Editar precios y rendimientos</a></div><div class="cb" style="padding-bottom:8px"><div class="fld" style="max-width:340px"><label for="cz_sistema">Sistema</label><select id="cz_sistema" data-cz="sistema">'+sistList().filter(function(x){return x!=="General"}).map(function(x){return '<option'+(x===cz.sistema?" selected":"")+'>'+esc(x)+'</option>'}).join("")+'</select></div></div>';
   h+=c.rows.length?'<div class="tscroll" id="czmat">'+czTable(c)+'</div>':'<div class="cb mini">Agrega materiales con su precio y rendimiento para que el cotizador los calcule.</div>';
   h+='</div><div class="card" style="position:sticky;top:12px"><div class="ch"><h3>Resultado</h3><span class="mini" id="czm2">'+num(cz.m2)+' m²</span></div><div class="cb" id="czout">'+czRes(c)+'</div></div></div>';
+  if(OWN)h+=costoM2HTML(c);
   return h}
 function czTable(c){return '<table class="mt"><thead><tr><th>Usar</th><th>Producto</th><th class="n h">Necesario</th><th class="n">Compra</th><th class="n">Costo neto</th></tr></thead><tbody>'+c.rows.map(function(r){var m=r.m;return '<tr class="'+(r.on?"":"off")+'"><td><input type="checkbox" data-czm="'+m.id+'" aria-label="Usar '+esc(m.nombre)+'"'+(r.on?" checked":"")+'></td><td><b>'+esc(m.nombre)+'</b><div class="mini">'+((+m.precio||0)>0?money(m.precio)+' c/IVA':'<span class="pill warn">Falta precio</span>')+' · rinde '+num(m.rendimiento)+' '+esc(m.rendUnidad||"m²")+'<span class="sm"> · necesita '+num(Math.round(r.base*10)/10)+' '+esc(m.rendUnidad||"m²")+'</span></div></td><td class="n h">'+num(Math.round(r.base*10)/10)+' '+esc(m.rendUnidad||"m²")+'</td><td class="n">'+r.u+' '+esc(m.unidad||"u")+'</td><td class="n">'+money(r.neto)+'</td></tr>'}).join("")+'</tbody></table>'}
 function czRes(c){return '<div class="res">'+
@@ -1923,7 +1931,7 @@ function czRes(c){return '<div class="res">'+
   '<div><span>Precio mínimo por m² para '+num(cz.margen)+' % de margen</span><b>'+money(c.pmin)+'</b></div></div>'+
   '<div class="fld" style="margin-top:10px;max-width:180px"><label for="cz_margen">Margen objetivo (%)</label><input id="cz_margen" data-cz="margen" inputmode="decimal" value="'+esc(String(cz.margen))+'"></div>'+
   '<p class="mini" style="margin:10px 0 0">Unidades redondeadas hacia arriba. Precios de materiales con IVA; el cálculo los pasa a neto. No incluye gastos generales ni impuesto a la renta.</p>'}
-function czUpdate(){var c=czCalc();var o=document.getElementById("czout");if(o)o.innerHTML=czRes(c);var t=document.getElementById("czmat");if(t)t.innerHTML=czTable(c);var m=document.getElementById("czm2");if(m)m.textContent=num(cz.m2)+" m²"}
+function czUpdate(){var c=czCalc();var o=document.getElementById("czout");if(o)o.innerHTML=czRes(c);var t=document.getElementById("czmat");if(t)t.innerHTML=czTable(c);var m=document.getElementById("czm2");if(m)m.textContent=num(cz.m2)+" m²";var cr=document.getElementById("czreal");if(cr)cr.innerHTML=czRealLine(c)}
 function czDesc(){var c=czCalc();return cz.sistema+": "+c.rows.filter(function(r){return r.on}).map(function(r){return r.m.nombre}).join(" + ")+". Superficie "+num(cz.m2)+" m², encuentros "+num(cz.ml)+" ml, plazo "+num(cz.dias)+" días hábiles."}
 
 
@@ -2257,7 +2265,7 @@ document.addEventListener("click",function(e){
   if(t.dataset.edit){var st=sheetState;openForm(st.c,st.id);return}
   if(t.dataset.del){sheetState.confirm=true;sheetState.rerender=true;keepAndRender();return}
   if(t.dataset.delno){sheetState.confirm=false;sheetState.rerender=true;keepAndRender();return}
-  if(t.dataset.delyes){var s2=sheetState;closeSheet();if(s2.c==="obras"&&db){S.cobros.filter(function(x){return x.obraId===s2.id&&!pagado(x)}).forEach(function(x){db.doc("cobros/"+x.id).delete()});S.agenda.filter(function(a){return a.obraId===s2.id&&!a.hecho}).forEach(function(a){db.doc("agenda/"+a.id).delete()})}remove(s2.c,s2.id);return}
+  if(t.dataset.delyes){var s2=sheetState;closeSheet();if(s2.c==="gastos"&&db){var gd=byId("gastos",s2.id),gm=gd&&gd.documento==="Salida de bodega"&&byId("materiales",gd.materialId);if(gm&&+gd.cantidad>0)patch("materiales",gm.id,{stock:(+gm.stock||0)+(+gd.cantidad)})}if(s2.c==="obras"&&db){S.cobros.filter(function(x){return x.obraId===s2.id&&!pagado(x)}).forEach(function(x){db.doc("cobros/"+x.id).delete()});S.agenda.filter(function(a){return a.obraId===s2.id&&!a.hecho}).forEach(function(a){db.doc("agenda/"+a.id).delete()})}remove(s2.c,s2.id);return}
   if(t.dataset.submit){submit();return}
   if(t.dataset.setest){var r=byId("cotizaciones",sheetState.id);if(r&&t.dataset.setest==="Aceptada"&&r.estado!=="Aceptada"){openAcept(r.id);return}if(r&&r.estado!==t.dataset.setest){var up={estado:t.dataset.setest};if(up.estado!=="Rechazada")up.motivoRechazo=null;Promise.resolve(patch("cotizaciones",r.id,up)).then(function(){if(up.estado==="Aceptada"&&!S.obras.some(function(o){return o.cotizacionId===r.id}))autoObra(byId("cotizaciones",r.id)||r)})}return}
   if(t.dataset.motivo){var rm=byId("cotizaciones",sheetState.id);if(rm)patch("cotizaciones",rm.id,{motivoRechazo:t.dataset.motivo});return}
@@ -2434,6 +2442,53 @@ function costoObraHTML(o){var p=costoPrev(o),r=costoReal(o);
   var pct=p.tot?Math.round(100*r.tot/p.tot):0;
   return '<div class="sec">Costo previsto y real <span class="mini">neto</span></div><div class="bar" style="width:100%;height:8px"><i style="width:'+Math.min(100,pct)+'%;background:'+(pct>100?'var(--bad)':pct>85?'var(--warn)':'var(--ok)')+'"></i></div><div class="mini">'+pct+' % del costo previsto usado'+(pct>100?' · sobre lo previsto':'')+'</div><div class="tw"><table class="mt" style="min-width:0"><thead><tr><th></th><th class="n">Previsto</th><th class="n">Real</th><th class="n">Diferencia</th></tr></thead><tbody>'+rw("Materiales y otros",p.mat,r.mat)+rw("Mano de obra",p.mo,r.mo)+'<tr class="tot"><td><b>Total</b></td><td class="n"><b>'+money(p.tot)+'</b></td><td class="n"><b>'+money(r.tot)+'</b></td><td class="n"><b style="color:'+(r.tot>p.tot?'var(--bad)':'var(--ok)')+'">'+(r.tot>p.tot?'+':'')+money(r.tot-p.tot)+'</b></td></tr></tbody></table></div>'}
 
+/* --- materiales usados en obra: consumo real vs ficha y salida de bodega --- */
+var MUD={};
+function muDraft(id){return MUD[id]||(MUD[id]={mat:"",cant:"",m2:"",bod:null})}
+function uPl(u,n){u=u||"unidad";if(Math.abs(+n)===1)return u;return {"tineta":"tinetas","litro":"litros","galón":"galones","cartucho":"cartuchos","rollo":"rollos","unidad":"unidades"}[u]||u}
+function consumoObra(o){var R={};S.bitacora.filter(function(b){return b.obraId===o.id&&b.materialId&&+b.cantidad>0}).forEach(function(b){var r=R[b.materialId]||(R[b.materialId]={m:byId("materiales",b.materialId),cant:0,m2:0,cantM2:0});r.cant+=+b.cantidad;if(+b.m2>0){r.m2+=+b.m2;r.cantM2+=+b.cantidad}});
+  return Object.keys(R).map(function(k){var r=R[k];if(!r.m)return null;var f=+r.m.rendimiento||0;r.real=r.cantM2?r.m2/r.cantM2:0;r.ficha=f;r.dif=f&&r.real?r.real/f-1:null;return r}).filter(Boolean).sort(function(a,b){return String(a.m.nombre).localeCompare(String(b.m.nombre),"es")})}
+function muBod(d,m){return d.bod===null?!!(m&&(+m.stock||0)>0):d.bod}
+function matUsoHTML(o,own){var d=muDraft(o.id),C=consumoObra(o),M=S.materiales.slice().sort(function(a,b){return String(a.nombre).localeCompare(String(b.nombre),"es")}),m=byId("materiales",d.mat),au=(m&&m.rendUnidad)||"m²";
+  var h='<div class="sec">Materiales usados <span class="mini">consumo real contra la ficha</span></div>';
+  if(C.length){h+='<div class="tw"><table class="mt" style="min-width:0"><thead><tr><th>Material</th><th class="n">Usado</th><th class="n">Rinde real</th><th class="n">Ficha</th><th class="n">Diferencia</th></tr></thead><tbody>'+C.map(function(r){var u=r.m.unidad||"unidad",a=r.m.rendUnidad||"m²",col=r.dif==null?"":r.dif<-0.1?"var(--bad)":r.dif>0.1?"var(--warn)":"var(--ok)";
+    return '<tr><td>'+esc(r.m.nombre)+'</td><td class="n">'+num(r.cant)+' '+esc(uPl(u,r.cant))+(r.m2?'<div class="mini">'+num(r.m2)+' '+esc(a)+'</div>':'')+'</td><td class="n">'+(r.real?num(Math.round(r.real*10)/10)+' '+esc(a):'—')+'</td><td class="n">'+(r.ficha?num(r.ficha)+' '+esc(a):'<span class="mini">sin dato</span>')+'</td><td class="n"'+(col?' style="color:'+col+'"':'')+'>'+(r.dif==null?'—':(r.dif>0?'+':'')+Math.round(r.dif*100)+' %')+'</td></tr>'}).join("")+'</tbody></table></div>';
+    var mal=C.filter(function(r){return r.dif!=null&&r.dif<-0.1}),fino=C.filter(function(r){return r.dif!=null&&r.dif>0.1});
+    h+='<div class="mini">Rinde real: superficie cubierta por cada unidad. '+(mal.length?'<b style="color:var(--bad)">Se usó más material del previsto en '+esc(mal.map(function(r){return r.m.nombre}).join(", "))+'.</b> ':'')+(fino.length?'<b style="color:var(--warn)">Se usó menos material del indicado en '+esc(fino.map(function(r){return r.m.nombre}).join(", "))+': revisa que el espesor cumpla la ficha.</b>':'')+'</div>'}
+  else h+='<div class="mini">Anota lo que se usa en la obra para comparar con el rendimiento de la ficha'+(own?' y descontar lo que sale de bodega':'')+'.</div>';
+  h+='<div class="mopl" data-mu="'+o.id+'"><select data-muf="mat" aria-label="Material" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--surface2);color:var(--ink);font:inherit;font-size:14px"><option value="">'+(M.length?'Elige el material':'Primero agrega materiales en Materiales')+'</option>'+M.map(function(x){return '<option value="'+x.id+'"'+(x.id===d.mat?' selected':'')+'>'+esc(x.nombre)+(own?' · stock '+num(+x.stock||0)+' '+esc(uPl(x.unidad,+x.stock||0)):'')+'</option>'}).join("")+'</select>'+
+   '<div class="morow" style="grid-template-columns:1fr 1fr"><input type="number" min="0" step="0.5" inputmode="decimal" data-muf="cant" aria-label="Cantidad usada" placeholder="Cantidad'+(m?' ('+esc(uPl(m.unidad,2))+')':'')+'" value="'+esc(d.cant)+'"><input type="number" min="0" step="0.5" inputmode="decimal" data-muf="m2" aria-label="Superficie cubierta" placeholder="'+esc(au)+' cubiertos (opcional)" value="'+esc(d.m2)+'"></div>'+
+   (own?'<label class="mini" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-muf="bod"'+(muBod(d,m)?' checked':'')+'><span>Sale de bodega: resta del stock y carga el costo a esta obra</span></label>':'')+
+   '<div class="row-actions"><button class="btn pri" data-z="muadd" data-id="'+o.id+'">'+ic("check")+'Registrar uso</button></div></div>';
+  return h}
+function muAdd(o,own){var d=muDraft(o.id),m=byId("materiales",d.mat),cant=+String(d.cant).replace(",","."),m2=+String(d.m2).replace(",",".")||0;if(!db)return;
+  if(!m){toast("Elige el material");return}if(!(cant>0)){toast("Anota la cantidad usada");return}
+  var bod=own&&muBod(d,m),u=m.unidad||"unidad",au=m.rendUnidad||"m²",pr=+m.precio||0,costo=Math.round(cant*pr/(1+IVA)),st=+m.stock||0;
+  if(bod&&!(pr>0)){toast("Falta el precio de "+m.nombre+" en Materiales para cargar el costo");return}
+  var txt="¿Registrar en «"+o.nombre+"»?\n\n"+m.nombre+": "+num(cant)+" "+uPl(u,cant)+(m2?"\nSuperficie: "+num(m2)+" "+au+" · rinde "+num(Math.round(m2/cant*10)/10)+" "+au+" por "+u+((+m.rendimiento||0)>0?" (ficha "+num(m.rendimiento)+")":""):"");
+  if(bod)txt+="\n\nSale de bodega: stock "+num(st)+" → "+num(Math.max(0,st-cant))+(cant>st?" (había menos de lo registrado)":"")+"\nCosto cargado a la obra: "+money(costo)+" neto. No mueve caja ni IVA.";
+  if(!confirm(txt))return;
+  var ps=[save("bitacora",null,{obraId:o.id,fecha:today(),tipo:"Consumo de material",materialId:m.id,cantidad:cant,m2:m2||null,valor:num(cant)+" "+uPl(u,cant)+(m2?" · "+num(m2)+" "+au:""),nota:bod?"Sale de bodega":""})];
+  if(bod){ps.push(save("gastos",null,{documento:"Salida de bodega",fecha:today(),total:costo,monto:costo,iva:0,ret:0,porRecibir:"No",proveedor:"Bodega",categoria:"Materiales",obraId:o.id,materialId:m.id,cantidad:cant,descripcion:"Bodega · "+num(cant)+" "+uPl(u,cant)+" de "+m.nombre}));ps.push(patch("materiales",m.id,{stock:Math.max(0,st-cant)}))}
+  Promise.all(ps).then(function(){delete MUD[o.id];renderSheet();toast(bod?"Uso registrado y descontado de bodega":"Uso registrado")},function(){})}
+document.addEventListener("input",function(e){var el=e.target,f=el.dataset&&el.dataset.muf;if(!f||f==="mat"||f==="bod")return;var box=el.closest("[data-mu]");if(!box)return;muDraft(box.dataset.mu)[f]=el.value});
+document.addEventListener("change",function(e){var el=e.target,f=el.dataset&&el.dataset.muf;if(f!=="mat"&&f!=="bod")return;var box=el.closest("[data-mu]");if(!box)return;var d=muDraft(box.dataset.mu);if(f==="mat"){d.mat=el.value;d.bod=null;renderSheet()}else d.bod=el.checked});
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest('[data-z="muadd"]');if(!t)return;var o=byId("obras",t.dataset.id);if(o)muAdd(o,OWN)});
+
+/* --- costo real por m² de las obras terminadas, por sistema --- */
+function costoM2Data(){var G={},fuera=0;S.obras.forEach(function(o){if(o.estado!=="Terminada")return;var r=costoReal(o);if(!(+o.m2>0)||!(r.tot>0)){fuera++;return}var k=o.sistema||("Sin sistema · "+(o.servicio||"sin servicio"));var g=G[k]||(G[k]={k:k,sis:!!o.sistema,n:0,m2:0,mat:0,mo:0,tot:0,venta:0});g.n++;g.m2+=+o.m2;g.mat+=r.mat;g.mo+=r.mo;g.tot+=r.tot;g.venta+=+o.neto||0});
+  return {L:Object.keys(G).map(function(k){return G[k]}).sort(function(a,b){return (b.sis-a.sis)||(b.m2-a.m2)}),fuera:fuera}}
+function czRealLine(c){var D=costoM2Data(),g=D.L.filter(function(x){return x.k===cz.sistema})[0],cm=cz.m2?c.costo/cz.m2:0;if(!cm)return "";
+  return 'Con los datos de arriba, el cotizador calcula <b>'+pv(cm)+' por m²</b> para '+esc(cz.sistema)+'.'+(g?' En tus obras terminadas ese sistema costó <b>'+pv(g.tot/g.m2)+' por m²</b>'+(privLocked()?'':' ('+(g.tot/g.m2>cm?'+':'')+Math.round(100*(g.tot/g.m2/cm-1))+' %)')+'.':' Aún no hay obras terminadas con ese sistema.')}
+function costoM2HTML(c){var D=costoM2Data();
+  var h='<div class="card" style="margin-top:14px"><div class="ch"><h3>Costo real de tus obras terminadas</h3><span class="mini">neto, por m²</span></div><div class="cb">';
+  if(!D.L.length)return h+'<div class="mini">Aparecerá cuando tengas obras terminadas con su superficie y sus gastos registrados. Elige el «Sistema aplicado» en cada obra para separarlas por sistema.</div></div></div>';
+  h+='<div class="tw"><table class="mt" style="min-width:0"><thead><tr><th>Sistema</th><th class="n">Obras</th><th class="n">m²</th><th class="n">Materiales</th><th class="n">Mano de obra</th><th class="n">Costo</th><th class="n">Venta</th><th class="n">Margen</th></tr></thead><tbody>'+D.L.map(function(g){var mg=g.venta?(g.venta-g.tot)/g.venta:0,on=g.k===cz.sistema;
+    return '<tr'+(on?' style="background:var(--surface2)"':'')+'><td>'+(on?'<b>':'')+esc(g.k)+(on?'</b>':'')+'</td><td class="n">'+g.n+'</td><td class="n">'+num(Math.round(g.m2))+'</td><td class="n">'+pv(g.mat/g.m2)+'</td><td class="n">'+pv(g.mo/g.m2)+'</td><td class="n"><b>'+pv(g.tot/g.m2)+'</b></td><td class="n">'+pv(g.venta/g.m2)+'</td><td class="n" style="color:'+(mg<0?'var(--bad)':'var(--ok)')+'">'+(privLocked()?'••':Math.round(mg*100)+' %')+'</td></tr>'}).join("")+'</tbody></table></div>';
+  h+='<p class="mini" id="czreal" style="margin:8px 0 0">'+czRealLine(c)+'</p>';
+  h+='<p class="mini" style="margin:6px 0 0">Suma los gastos cargados a cada obra (compras, salidas de bodega, saldos de otras obras y mano de obra), dividido por los m² de la obra.'+(D.fuera?' '+D.fuera+' obra'+(D.fuera===1?' terminada no entra porque le faltan':'s terminadas no entran porque les faltan')+' los m² o los gastos.':'')+(D.L.some(function(g){return !g.sis})?' Elige el «Sistema aplicado» en cada obra para separarlas por sistema.':'')+'</p>';
+  return h+'</div></div>'}
+
 /* --- planilla de mano de obra: jornadas por persona → gastos «Mano de obra» sin documento --- */
 var MOD={};
 function moNames(){var m={};S.equipo.forEach(function(e){if(e.nombre&&e.activo!=="No")m[e.nombre]=+e.valorDia||m[e.nombre]||0});S.gastos.filter(function(g){return g.categoria==="Mano de obra"&&g.proveedor}).sort(function(a,b){return (a.fecha||"").localeCompare(b.fecha||"")}).forEach(function(g){var n=String(g.proveedor).replace(/^pago\s+/i,"").trim();n=n.charAt(0).toUpperCase()+n.slice(1);if(g.valorDia)m[n]=+g.valorDia;else if(!(n in m))m[n]=0});return m}
@@ -2543,6 +2598,7 @@ function teamDetail(c,r){var h='<div class="sh"><div><h2>'+esc(r.nombre)+'</h2><
   else{sb='<div class="row-actions">'+pillFor(r.estado)+'<span class="mini">Avance '+(+r.avance||0)+' %</span></div><dl class="kv">'+kv("Servicio",r.servicio)+kv("Superficie",r.m2?num(r.m2)+" m²":"")+kv("Dirección",[r.direccion,r.comuna].filter(Boolean).join(", "))+kv("Inicio",fdate(r.inicio))+kv("Término",fdate(r.termino))+kv("Equipo",(r.equipo||[]).map(function(x){return nameOf("equipo",x)}).filter(Boolean).join(", "))+'</dl>';
     sb+=fotosHTML(r);var bt=S.bitacora.filter(function(x){return x.obraId===r.id}).sort(function(a,b){return (b.fecha||"").localeCompare(a.fecha||"")});
     sb+='<div class="sec">Bitácora <button class="btn" data-new="bitacora" data-preset-obra="'+r.id+'">'+ic("plus")+'Agregar registro</button></div>'+(bt.length?'<div class="sublist list">'+bt.map(function(x){return rowHTML("bitacora",x)}).join("")+'</div>':'<div class="mini">Sin registros.</div>');
+    sb+=matUsoHTML(r,false);
     var ag=S.agenda.filter(function(a){return a.obraId===r.id&&!a.hecho}).sort(agSort);if(ag.length)sb+='<div class="sec">Agenda de la obra</div><div class="sublist">'+ag.map(function(a){return agRow(a,true)}).join("")+'</div>'}
   return h+'<div class="sb">'+sb+'</div><div class="sf"><button class="btn" data-close="1">Cerrar</button></div>'}
 
