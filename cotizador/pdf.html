@@ -1,0 +1,96 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1630"><meta name="robots" content="noindex">
+<title>Estimación preliminar · DrycoChile</title><link rel="icon" type="image/png" href="../icons/favicon-32.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#14202E;background:#EEF2F8;display:flex;flex-direction:column}
+.top{background:#0B1630;color:#fff;padding:18px 20px 16px;position:relative}
+.top:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#8BE3DE,#5795DC,#4512BC)}
+.wrap{max-width:860px;margin:0 auto;width:100%}
+.top img{height:30px;display:block}
+.top h1{margin:14px 0 2px;font-size:20px;font-weight:600}.top p{margin:0;font-size:13px;color:#C9D3E6}
+.bar{display:flex;gap:10px;flex-wrap:wrap;padding:14px 20px}
+.b{display:inline-flex;align-items:center;gap:8px;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:600;text-decoration:none;font-family:inherit;cursor:pointer;border:0}
+.b1{background:#0B1630;color:#fff}.b2{background:#1EA952;color:#fff}.b3{background:#fff;color:#0B1630;border:1.5px solid #0B1630}
+.pv{flex:1;padding:0 20px 20px;min-height:0}
+.pv iframe{width:100%;height:100%;min-height:70vh;border:1px solid #DCE3EE;border-radius:12px;background:#fff}
+.msg{background:#fff;border:1px solid #DCE3EE;border-radius:12px;padding:16px;font-size:14px;line-height:1.6;color:#5B6B80}
+@media (max-width:640px){.pv iframe{display:none}.b{width:100%;justify-content:center}}
+</style></head><body>
+<div class="top"><div class="wrap"><img src="../icons/logo-blanco.png" alt="DrycoChile"><h1 id="t">Preparando su estimación…</h1><p id="s"></p></div></div>
+<div class="wrap" style="flex:1;display:flex;flex-direction:column;min-height:0">
+<div class="bar" id="bar"></div>
+<div class="pv" id="pv"></div>
+</div>
+<script src="pdfgen.js"></script>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+function clp(n){n=Math.round(+n||0);return "$"+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,".")}
+function rg(a,b){return clp(a)+" – "+clp(b)}
+function dmy(s){var p=String(s||"").split("-");return p.length===3?p[2]+"-"+p[1]+"-"+p[0]:s}
+var E=null;try{var h=location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/");while(h.length%4)h+="=";E=JSON.parse(decodeURIComponent(escape(atob(h))))}catch(x){}
+if(!E||!E.it||!E.lo){$("t").textContent="No encontramos los datos de la estimación";$("pv").innerHTML='<div class="msg">Vuelva al cotizador y presione «Descargar PDF» otra vez.</div>';return}
+
+var EMP={razon:"DRYCO CHILE SPA",rut:"78.517.352-K",dir:"Av. Apoquindo 6410, of. 212, Las Condes, Región Metropolitana",tel:"+56 9 5606 9678",mail:"contacto@drycochile.cl",web:"www.drycochile.cl"};
+function build(E,K){
+ K=K||{pad:8,lh:9.4,ds:7.5,rh:15.5,gap:16};
+ var d=new PDFDoc("Estimación "+E.n+" · Dryco Chile"),W=d.W,H=d.H,M=36,CW=W-2*M,y=0,BOT=H-60;
+ function head(first){d.addPage();if(first){d.rect(0,0,W,98,PC.navy);d.image(LOGO_NAVY,M,26,152,152*LOGO_NAVY.h/LOGO_NAVY.w);
+   d.text("ESTIMACIÓN PRELIMINAR",W-M,38,{f:"B",sz:8.5,c:PC.cyan,ls:2.2,align:"right"});d.text("N° "+E.n,W-M,62,{f:"B",sz:19,c:"#FFFFFF",align:"right"});
+   d.text("Fecha "+dmy(E.f)+"  ·  Válida por 20 días",W-M,80,{sz:8.5,c:PC.sky,align:"right"});d.grad(0,98,W,4,GRAD);y=124}
+  else{d.rect(0,0,W,46,PC.navy);d.image(LOGO_NAVY,M,13,72,72*LOGO_NAVY.h/LOGO_NAVY.w);d.text("Estimación N° "+E.n+"  ·  continuación",W-M,28,{f:"B",sz:9,c:"#FFFFFF",align:"right"});d.grad(0,46,W,3,GRAD);y=70}}
+ function need(h){if(y+h>BOT)head(false)}
+ head(true);
+ d.text(EMP.razon+"  ·  RUT "+EMP.rut+"  ·  IMPERMEABILIZACIÓN",M,y,{f:"B",sz:8.2,c:PC.navy});y+=12;
+ var xx=M;xx+=d.text(EMP.dir+"  ·  "+EMP.tel+"  ·  ",xx,y,{sz:8,c:PC.mut});xx+=d.text(EMP.mail,xx,y,{sz:8,c:PC.mut,link:"mailto:"+EMP.mail});xx+=d.text("  ·  ",xx,y,{sz:8,c:PC.mut});d.text(EMP.web,xx,y,{f:"B",sz:8,c:PC.acc,link:"https://drycochile.cl"});y+=18;
+ // proyecto
+ d.rrect(M,y,CW,30,6,PC.navy);d.grad(M,y,4,30,GRAD);d.text("PROYECTO",M+14,y+18.5,{f:"B",sz:7.4,c:PC.cyan,ls:1.4});
+ var pt=E.sv+"  ·  "+E.A+" m2"+(E.m3?" interiores":"")+(E.rows.length?"  ·  "+E.rows[E.rows.length-1][1]:"");d.text(pt,M+80,y+19,{f:"B",sz:10.5,c:"#FFFFFF"});y+=42;
+ // datos y condiciones
+ var lw=316,rw=CW-lw-12,rx=M+lw+12,top=y,rh=K.rh,L=E.rows,R=[["Pago","60 % al aceptar · 40 % al término"],["Garantía","24 meses por escrito"],["Validez","20 días"],["Medio de pago","Transferencia"]];
+ var bh=20+Math.max(L.length,R.length)*rh+6;
+ d.rrect(M,top,lw,bh,6,"#FFFFFF",PC.line,0.7);d.rrect(rx,top,rw,bh,6,"#FFFFFF",PC.line,0.7);
+ d.rrect(M,top,lw,20,6,PC.soft2);d.rect(M,top+12,lw,8,PC.soft2);d.rrect(rx,top,rw,20,6,PC.soft2);d.rect(rx,top+12,rw,8,PC.soft2);
+ d.text("DATOS DEL PROYECTO",M+10,top+13.5,{f:"B",sz:7.6,c:PC.navy,ls:1.1});d.text("CONDICIONES",rx+10,top+13.5,{f:"B",sz:7.6,c:PC.navy,ls:1.1});
+ L.forEach(function(r,i){var yy=top+20+(i+1)*rh;d.text(r[0],M+10,yy-4,{f:"B",sz:7.8,c:PC.mut});var v=String(r[1]||""),cut=0;while(v&&tw(v+(cut?"…":""),"R",8.4)>lw-128){v=v.slice(0,-1);cut=1}if(cut)v=v.replace(/[\s(]+$/,"")+"…";d.text(v,M+118,yy-4,{sz:8.4,c:PC.ink});if(i<L.length-1)d.line(M+10,yy+0.5,M+lw-10,yy+0.5,"#EEF2F7",0.5)});
+ R.forEach(function(r,i){var yy=top+20+(i+1)*rh;d.text(r[0],rx+10,yy-4,{f:"B",sz:7.8,c:PC.mut});d.text(r[1],rx+rw-10,yy-4,{sz:8.2,c:PC.ink,align:"right"});if(i<R.length-1)d.line(rx+10,yy+0.5,rx+rw-10,yy+0.5,"#EEF2F7",0.5)});
+ y=top+bh+K.gap;
+ // tabla de partidas
+ var c0=24,c2=150,c1=CW-c0-c2,dw=c1-14;
+ function th(){d.rect(M,y,CW,20,PC.navy);d.text("N°",M+c0/2,y+13.3,{f:"B",sz:7.8,c:"#FFFFFF",align:"center"});d.text("Descripción del servicio",M+c0+7,y+13.3,{f:"B",sz:7.8,c:"#FFFFFF"});d.text("Total",W-M-7,y+13.3,{f:"B",sz:7.8,c:"#FFFFFF",align:"right"});y+=20}
+ th();
+ var rows=E.it.map(function(p){return {t:p[0],d:p[1],v:"Incluido",inc:1}});
+ rows.push({t:"VALOR POR M2 DEL SISTEMA",d:E.A+" m2"+(E.m3?" de superficie interior":"")+" × "+rg(E.lo/E.A,E.hi/E.A)+" por m2 neto. Considera todos los alcances para la correcta ejecución del sistema.",v:rg(E.lo,E.hi)});
+ rows.forEach(function(l,i){var tl=wrapText(l.t,"B",7.9,dw),dl=wrapText(l.d,"R",K.ds,dw),h=K.pad+tl.length*10+dl.length*K.lh+K.pad-2;need(h+2);if(y===70)th();
+  if(!l.inc)d.rect(M,y,CW,h,PC.soft2);else if(i%2===1)d.rect(M,y,CW,h,"#F8FAFD");
+  d.text(String(i+1),M+c0/2,y+K.pad+7,{f:"B",sz:8,c:PC.acc,align:"center"});var yy=y+K.pad+7;tl.forEach(function(s){d.text(s,M+c0+7,yy,{f:"B",sz:7.9,c:PC.navy});yy+=10});dl.forEach(function(s){d.text(s,M+c0+7,yy-0.5,{sz:K.ds,c:PC.mut});yy+=K.lh});
+  d.text(l.v,W-M-7,y+K.pad+7,l.inc?{sz:7.6,c:PC.acc,align:"right"}:{f:"B",sz:8.4,c:PC.navy,align:"right"});y+=h;d.line(M,y,W-M,y,PC.line,0.5)});
+ y+=12;
+ // totales + próximos pasos
+ var tw_=236,tx=W-M-tw_,need2=130;need(need2);var ty=y;
+ [["Neto",rg(E.lo,E.hi)],["IVA 19 %",rg(E.lo*0.19,E.hi*0.19)]].forEach(function(r){d.text(r[0],tx+10,ty+11,{sz:8.6,c:PC.mut});d.text(r[1],W-M-10,ty+11,{sz:8.8,c:PC.ink,align:"right",f:r[0]==="Neto"?"B":"R"});ty+=17;d.line(tx,ty-2,W-M,ty-2,"#EEF2F7",0.5)});
+ d.rrect(tx,ty+2,tw_,30,6,PC.navy);d.grad(tx,ty+2,4,30,GRAD);d.text("TOTAL",tx+14,ty+21,{f:"B",sz:8.5,c:PC.cyan,ls:1.4});d.text(rg(E.lo*1.19,E.hi*1.19),W-M-12,ty+21.5,{f:"B",sz:11.5,c:"#FFFFFF",align:"right"});ty+=44;
+ d.text("Pago: 60 % al aceptar y 40 % al término de la obra.",W-M,ty,{sz:7.6,c:PC.mut,align:"right"});ty+=8;
+ var bw=CW-tw_-18,by=y;d.text("PRÓXIMOS PASOS",M,by+8,{f:"B",sz:7.8,c:PC.acc,ls:1.2});by+=22;
+ ["Visita técnica: revisamos el soporte, los encuentros, los desagües y los accesos.","Presupuesto formal por escrito, con las partidas y el valor final.","Ejecución con nuestro equipo y prueba de agua de 24 horas con informe."].forEach(function(t,i){d.circle(M+6,by-3,6,PC.acc);d.text(String(i+1),M+6,by,{f:"B",sz:7.4,c:"#FFFFFF",align:"center"});wrapText(t,"R",8.2,bw-20).forEach(function(s,k){d.text(s,M+18,by+k*10.6,{sz:8.2,c:PC.ink})});by+=wrapText(t,"R",8.2,bw-20).length*10.6+6});
+ y=Math.max(ty,by)+8;
+ // nota y contacto
+ var nl=wrapText("Valores referenciales calculados con los datos ingresados en el cotizador de drycochile.cl. El valor final se confirma por escrito después de la visita técnica. Esta estimación no constituye una oferta.","R",7.9,CW-24),bh2=nl.length*10.6+38;
+ need(bh2+4);d.rrect(M,y,CW,bh2,6,PC.soft,PC.line,0.6);nl.forEach(function(s,i){d.text(s,M+12,y+16+i*10.6,{sz:7.9,c:PC.mut})});
+ var cy=y+16+nl.length*10.6+8;d.line(M+12,cy-9,W-M-12,cy-9,PC.line,0.5);var cx=M+12;cx+=d.text("Agende su visita técnica:  ",cx,cy+3,{f:"B",sz:8.6,c:PC.navy});
+ cx+=d.text("WhatsApp "+EMP.tel,cx,cy+3,{f:"B",sz:8.6,c:PC.acc,link:"https://wa.me/56956069678?text="+encodeURIComponent("Hola DrycoChile, tengo la estimación N° "+E.n+" y quiero agendar una visita técnica.")});d.text("  ·  drycochile.cl/cotizacion-de-impermeabilizacion",cx,cy+3,{sz:8.6,c:PC.mut,link:"https://drycochile.cl/cotizacion-de-impermeabilizacion"});y+=bh2+8;
+ var n=d.pages.length;d.pages.forEach(function(p,i){d.p=p;d.line(M,H-34,W-M,H-34,PC.line,0.6);d.text("Dryco Chile SpA · Profesionales de la impermeabilización industrial y domiciliaria en Chile",M,H-22,{sz:7,c:PC.mut});d.text(EMP.web+"  ·  Página "+(i+1)+" de "+n,W-M,H-22,{sz:7,c:PC.mut,align:"right"})});
+ return K.c||d.pages.length===1?d.output():build(E,{pad:5,lh:8.6,ds:7.1,rh:13.5,gap:10,c:1})}
+
+var bytes=build(E),name="Estimacion_DrycoChile_"+E.n+".pdf",url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+document.title="Estimación "+E.n+" · DrycoChile";
+$("t").textContent="Su estimación N° "+E.n+" está lista";
+$("s").textContent=E.sv+" · "+E.A+" m² · Total con IVA "+rg(E.lo*1.19,E.hi*1.19);
+var wa="https://wa.me/56956069678?text="+encodeURIComponent("Hola DrycoChile, tengo la estimación N° "+E.n+" ("+E.sv+", "+E.A+" m²) y quiero agendar una visita técnica.");
+$("bar").innerHTML='<a class="b b1" id="dl" href="'+url+'" download="'+name+'"><i class="ti ti-download"></i> Descargar PDF</a><a class="b b2" href="'+wa+'" target="_blank" rel="noopener"><i class="ti ti-brand-whatsapp"></i> Agendar por WhatsApp</a><a class="b b3" href="'+url+'" target="_blank" rel="noopener"><i class="ti ti-eye"></i> Ver en pantalla completa</a>';
+$("pv").innerHTML='<iframe src="'+url+'#view=FitH" title="Vista previa de la estimación"></iframe>';
+try{if(!/iPhone|iPad|Android/i.test(navigator.userAgent))$("dl").click()}catch(x){}
+})();
+</script></body></html>

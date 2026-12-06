@@ -85,6 +85,36 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .done{text-align:center;padding:24px 8px}.done .ic{width:56px;height:56px;border-radius:50%;background:#E6F6EC;color:var(--ok);display:inline-flex;align-items:center;justify-content:center;font-size:28px}
 .done h2{font-size:20px;margin:14px 0 6px}.done p{font-size:14px;color:var(--tx2);line-height:1.6;margin:0 0 6px}
 .up{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1.5px dashed #B8C6D8;border-radius:10px;padding:14px;background:#fff;cursor:pointer;text-align:center}.up:hover{border-color:var(--nv);background:#F6F9FD}.phs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}.ph{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;border:1px solid var(--ln);background:#F1F4F8}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph button{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(11,42,74,.85);color:#fff;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}.ph.ld{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--tx2)}
+.det{border:1px solid var(--ln);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.det .dh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:#F5F8FC;border-bottom:1px solid var(--ln)}
+.det .dh b{font-size:14px}.det .dh span{font-size:11px;color:var(--tx2);white-space:nowrap}
+.pt{list-style:none;margin:0;padding:2px 14px;counter-reset:pt}
+.pt li{counter-increment:pt;display:grid;grid-template-columns:20px 1fr auto;gap:2px 8px;padding:9px 0;border-bottom:1px solid #EEF2F6;align-items:baseline}
+.pt li:last-child{border-bottom:0}
+.pt li::before{content:counter(pt);font-size:11px;font-weight:600;color:#3B5FD0}
+.pt li b{font-size:12px;letter-spacing:.2px;color:var(--nv);font-weight:600}.pt li em{font-style:normal;font-size:11px;color:#3B5FD0;white-space:nowrap}
+.pt li span{grid-column:2/4;font-size:12px;color:var(--tx2);line-height:1.4}
+.pt li.gl{background:#F5F8FC;margin:0 -14px;padding:10px 14px}.pt li.gl em{color:var(--nv);font-weight:600;font-size:12px}
+.sum{padding:10px 14px 12px;border-top:1px solid var(--ln)}
+.sum .r{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0;color:var(--tx2)}.sum .r b{color:var(--tx);font-weight:600;text-align:right}
+.sum .tt{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--nv);color:#fff;font-size:12px}.sum .tt span{color:#B9CBE0;letter-spacing:.4px}.sum .tt b{font-size:15px;text-align:right}
+.cnd{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.cnd span{font-size:11.5px;background:#EEF3FA;color:#2E3D4F;padding:4px 10px;border-radius:999px}
+.cnf{font-size:12px;color:var(--tx2);margin:0 0 14px;line-height:1.5}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
+.bout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:#fff;color:var(--nv);border:1.5px solid var(--nv);border-radius:10px;padding:13px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+.bout:hover{background:var(--blt)}
+.ag{border:1px solid var(--ln);border-radius:12px;padding:12px;background:#fff;margin-top:12px}
+.ag h3{margin:0;font-size:14px;display:flex;align-items:center;gap:6px}.ag h3 i{color:var(--nv);font-size:18px}.ag p{margin:4px 0 10px;font-size:12px;color:var(--tx2)}
+.days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.day{flex:none;width:58px;scroll-snap-align:start;border:1px solid #CBD5E1;border-radius:10px;background:#fff;padding:7px 2px;text-align:center;cursor:pointer;font-family:inherit;color:var(--tx)}
+.day:hover{border-color:var(--nv)}
+.day small{display:block;font-size:10.5px;color:var(--tx2);text-transform:uppercase;letter-spacing:.4px}.day b{display:block;font-size:18px;line-height:1.25}.day span{display:block;font-size:10.5px;color:var(--tx2)}
+.day.on{background:var(--nv);border-color:var(--nv);color:#fff}.day.on small,.day.on span{color:#B9CBE0}
+.blks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.blk{border:1px solid #CBD5E1;border-radius:10px;background:#fff;padding:9px 10px;cursor:pointer;font-family:inherit;text-align:left;color:var(--tx);font-size:13px;font-weight:600}
+.blk small{display:block;font-size:11.5px;color:var(--tx2);font-weight:400}.blk.on{border-color:var(--nv);background:var(--blt);box-shadow:inset 0 0 0 1px var(--nv)}
+.agok{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--ok)}.agok button{border:0;background:transparent;color:var(--tx2);font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit;flex:none}
+@media (max-width:520px){.acts{grid-template-columns:1fr}.pt li span{font-size:11.5px}.sum .tt b{font-size:14px}}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 @media (max-width:520px){.svcs{grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.svc{padding:10px}.svc.on{padding:9px}.svc b{font-size:13px;margin:8px 0 2px}.svc small{font-size:11px;line-height:1.35;display:block}.ico{width:32px;height:32px;font-size:17px}.tag{margin-top:6px;font-size:10.5px}.svc .ck{top:8px;right:8px;font-size:16px}.hdr{padding:14px 16px}.main{padding:16px 16px 8px}.nav{padding:10px 16px}.sl{display:none}.sl.c{display:inline}.two,.g2{grid-template-columns:1fr}.res .p{font-size:24px}.qin{width:120px}.trust{display:none}}
 </style></head><body>
@@ -103,10 +133,10 @@ var TIERS=[[10,2],[20,1.75],[40,1.15],[150,1],[1e9,0.9]];
 var SN={pr:"Sistema premium",es:"Sistema estándar"};
 var SYS={pr:["Premium","Nuestra solución de mayor desempeño"],es:["Estándar","Solución eficiente y probada"]};
 var SV={
-terraza:{n:"Terrazas y balcones",d:"Canterías, perímetros y canaletas",ic:"ti-building-cottage",u:"m2",f:"Terrazas y balcones",p:{x:[28000,35000]},
+terraza:{n:"Terrazas y balcones",d:"Canterías, perímetros y canaletas",ic:"ti-building-cottage",u:"m2",f:"Terrazas y balcones",p:{x:[30000,35000]},
  q:[{k:"est",t:"Estado actual",m:[1,2],o:[["Mantención preventiva, sin filtración",{}],["Filtra hacia el nivel inferior",{}],["Cerámicas sueltas o quebradas",{f:1.15}],["Requiere demolición e instalación de nuevo revestimiento",{p:[95000,115000]},"Revestimiento nuevo provisto por el cliente"]]},
  {k:"rev",t:"Revestimiento",o:[["Cerámica o porcelanato",{}],["Piedra o pizarra",{f:1.15}]]}]},
-techo:{n:"Techos y azoteas",d:"Losas, cubiertas planas y metálicas",ic:"ti-home",u:"m2",f:"Cubiertas y techos",p:{pr:[40000,50000],es:[22000,28000]},t:[[10,2],[20,1.75],[40,1.15],[100,1],[200,0.9],[500,0.8]],max:500,
+techo:{n:"Techos y azoteas",d:"Losas, cubiertas planas y metálicas",ic:"ti-home",u:"m2",f:"Cubiertas y techos",sys:{pr:["Poliuretano","Membrana completa de poliuretano con protección UV"],es:["Acrílico","Revestimiento acrílico elastomérico estándar"]},p:{pr:[45000,55000],es:[25000,31000]},t:[[10,2],[20,1.75],[40,1.15],[100,1],[200,0.9],[500,0.8]],max:500,
  q:[{k:"tipo",t:"Superficie del techo",o:[["Losa de hormigón o cubierta plana",{},"Incluye cubiertas con revestimiento metálico (PV4 / PV5)"],["Superficie con membrana asfáltica",{}]]},
  {k:"sys",t:"Sistema",sys:1,o:[["Premium",{s:"pr"}],["Estándar",{s:"es"}]],waMsg:"Hola DrycoChile, necesito orientación para elegir el sistema de impermeabilización de mi techo."},
  {k:"est",t:"Estado actual",o:[["Mantención preventiva",{}],["Filtraciones puntuales",{}],["Membrana existente deteriorada (hay que retirarla)",{a:6000}]]}]},
@@ -131,7 +161,7 @@ function $(id){return document.getElementById(id)}
 function clp(v){return "$"+Math.round(v).toLocaleString("es-CL")}
 function dq(u){return u==="m3"?25:50}
 var st;
-function fresh(){var list=PAGES[page][1],one=list&&list.length===1,sv=one?list[0]:null,unit=sv?SV[sv].u:"m2";return {step:one?2:1,minStep:one?2:1,sv:sv,unit:unit,qty:NaN,ans:{},ac:-1,co:-1,orient:0,coTxt:"",sent:false,f:{n:"",t:"",e:"",c:"",a:false,ph:[]}}}
+function fresh(){var list=PAGES[page][1],one=list&&list.length===1,sv=one?list[0]:null,unit=sv?SV[sv].u:"m2";return {vis:null,eid:"",step:one?2:1,minStep:one?2:1,sv:sv,unit:unit,qty:NaN,ans:{},ac:-1,co:-1,orient:0,coTxt:"",sent:false,f:{n:"",t:"",e:"",c:"",a:false,ph:[]}}}
 st=fresh();
 function U(){return st.sv&&SV[st.sv].both?st.unit:(st.sv?SV[st.sv].u:"m2")}
 var ALL=["Servicio","Proyecto","Ubicación","Resultado"];
@@ -139,14 +169,61 @@ var TIT=[["¿Qué necesita impermeabilizar?","Seleccione el servicio que mejor d
 function ev(name,extra){try{var m={dryco:"cotizador",ev:name,servicio:st.sv||"",pagina:page};for(var k in extra)m[k]=extra[k];parent.postMessage(m,"*")}catch(e){}}
 var started=false;function startEv(){if(!started){started=true;ev("cotizador_inicio")}}
 function ops(arr,sel,key,mm){var S=[].concat(sel);mm=mm||[];return arr.map(function(o,i){var on=S.indexOf(i)>-1,cb=mm.indexOf(i)>-1;return '<div class="op'+(on?' on':'')+'" data-k="'+key+'" data-i="'+i+'" role="'+(cb?'checkbox':'radio')+'" aria-checked="'+on+'" tabindex="0"><span class="dot"></span><span>'+o[0]+(o[2]?'<span class="osub">'+o[2]+'</span>':'')+'</span></div>'}).join("")}
-function sysCards(q,sel){return '<div class="sys">'+q.o.map(function(o,i){var s=SYS[o[1].s];return '<div class="op'+(sel===i?' on':'')+'" data-k="'+q.k+'" data-i="'+i+'" role="radio" aria-checked="'+(sel===i)+'" tabindex="0"><div class="t"><span>'+s[0]+'</span><span class="dot"></span></div><span class="osub">'+s[1]+'</span></div>'}).join("")+'</div><a href="#" class="wa-l" data-wa="'+q.k+'"><i class="ti ti-brand-whatsapp" style="font-size:17px"></i>¿No sabe cuál elegir? Le orientamos por WhatsApp</a>'}
+function sysCards(q,sel){var V=SV[st.sv];return '<div class="sys">'+q.o.map(function(o,i){var s=(V.sys&&V.sys[o[1].s])||SYS[o[1].s];return '<div class="op'+(sel===i?' on':'')+'" data-k="'+q.k+'" data-i="'+i+'" role="radio" aria-checked="'+(sel===i)+'" tabindex="0"><div class="t"><span>'+s[0]+'</span><span class="dot"></span></div><span class="osub">'+s[1]+'</span></div>'}).join("")+'</div><a href="#" class="wa-l" data-wa="'+q.k+'"><i class="ti ti-brand-whatsapp" style="font-size:17px"></i>¿No sabe cuál elegir? Le orientamos por WhatsApp</a>'}
+function sname(v,s){return v&&v.sys&&v.sys[s]?"Sistema "+v.sys[s][0].toLowerCase():SN[s]}
 function lab(t){return '<p class="lab">'+t+'</p>'}
 function comuna(){return st.co<0?"":st.co<REF.length?REF[st.co]:st.coTxt.trim()}
 function coef(A,T){var prev=0;for(var i=0;i<T.length;i++){if(A<=T[i][0])return Math.max(A*T[i][1],prev);prev=T[i][0]*T[i][1]}return A*T[T.length-1][1]}
 function sels(q){var a=st.ans[q.k];return Array.isArray(a)?a:(a==null?[]:[a])} function otx(q){return sels(q).map(function(i){return q.o[i][0]}).join(" + ")} function eff(v){var r={f:1,a:0,v:null,s:"x",pool:0};v.q.forEach(function(q){sels(q).forEach(function(i){var e=q.o[i][1];if(e.f)r.f*=e.f;if(e.a)r.a+=e.a;if(e.v&&!r.v)r.v=e.v;if(e.s)r.s=e.s;if(e.pool)r.pool=1;if(e.p)r.p=e.p})});return r}
 function area(e){if(U()==="m2")return st.qty;var V=st.qty,h,W,L,s;if(e&&e.pool){h=1.4;W=Math.sqrt(V/h/2);L=2*W;return L*W+2*(L+W)*h}h=Math.min(2.5,Math.max(1.2,Math.cbrt(V)));s=Math.sqrt(V/h);return 2*s*s+4*s*h}
-function range(p,v,e){var A=area(e),mid=(p[0]+p[1])/2,tot=(coef(A,v.t||TIERS)*mid+A*e.a)*e.f*AC[st.ac][1],lo=tot/Math.sqrt(SPREAD);if(lo<MIN)lo=MIN;return [Math.round(lo/10000)*10000,Math.round(lo*SPREAD/10000)*10000]}
+function range(p,v,e){var A=area(e),k=e.f*AC[st.ac][1],mid=(p[0]+p[1])/2,tot=(coef(A,v.t||TIERS)*mid+A*e.a)*k,lo=tot/Math.sqrt(SPREAD),fl=(A*p[0]+A*e.a)*k;if(lo<fl)lo=fl;if(lo<MIN)lo=MIN;var L=Math.round(lo/10000)*10000;if(L<fl)L=Math.ceil(fl/10000)*10000;return [L,Math.max(Math.round(lo*SPREAD/10000)*10000,L+10000)]}
 function wa(t){window.open("https://wa.me/"+WAN+(t?"?text="+encodeURIComponent(t):""),"_blank","noopener")}
+
+/* Partidas del catálogo DrycoChile, en el mismo estilo de las COT */
+var MO=["MANO DE OBRA Y GASTOS OPERACIONALES","Mano de obra, supervisión y gastos generales para la ejecución completa del proyecto."];
+var S3M=["SELLOS PERIMETRALES 3M 550 PU","Sellador de poliuretano en perímetros, encuentros, pasadas y descargas."];
+var PART={
+ terraza:function(e){return e.p?[["RETIRO DE REVESTIMIENTO Y PREPARACIÓN","Retiro del revestimiento existente, limpieza de la losa y retiro de escombros."],["IMPRIMANTE EPÓXICO","Base acuosa, asegura la adherencia de la membrana a la losa."],["MEMBRANA LÍQUIDA DE POLIURETANO","Capa continua sin juntas ni traslapos, con retorno en muros y desagües."],["GEOTEXTIL","Refuerzo en encuentros, esquinas y descargas."],S3M,["PRUEBA DE AGUA","Prueba de 24 horas con informe, antes de instalar el revestimiento."],["INSTALACIÓN Y FRAGÜE EPÓXICO STARLIKE","Instalación del revestimiento nuevo, provisto por el cliente, y fragüe epóxico."],MO]
+  :[["PROTECCIÓN Y RETIRO DE FRAGÜE CEMENTICIO","Protección de superficies y retiro del fragüe de piso y guardapolvos, con aspiración HEPA."],["LIMPIEZA Y SECADO DE JUNTAS","Juntas limpias y secas antes de aplicar."],["FRAGÜE EPÓXICO STARLIKE","En piso y guardapolvos: impermeable, resistente a manchas, hongos y rayos UV."],S3M,["LIMPIEZA FINAL Y PRUEBA DE AGUA","Limpieza de la terraza y prueba de agua de 24 horas con informe."],MO]},
+ techo:function(e){var prep=["PREPARACIÓN DE SUPERFICIE","Limpieza y retiro de material suelto e impurezas"+(e.a?", incluido el retiro de la membrana existente":"")+"."],sel=["SELLO ELASTOMÉRICO 3M 550 PU","En encuentros, pasadas, ductos y descargas."],geo=["GEOTEXTIL","Refuerzo en encuentros, esquinas y desagües."],fin=["LIMPIEZA FINAL Y PRUEBA DE AGUA","Prueba de agua de 24 horas con informe, cuando la superficie lo permite."];
+  return e.s==="es"?[prep,sel,geo,["MEMBRANA ACRÍLICA ELASTOMÉRICA","Dos manos de revestimiento acrílico continuo, resistente a rayos UV."],fin,MO]
+  :[prep,["IMPRIMANTE EPÓXICO","Base acuosa, asegura la adherencia de la membrana."],sel,geo,["MEMBRANA LÍQUIDA DE POLIURETANO","Dos manos: capa continua y elástica, sin juntas ni traslapos."],["CAPA DE CIERRE Y PROTECCIÓN UV","Terminación alifática que protege la membrana del sol."],fin,MO]},
+ sala:function(e){var jn=["TRATAMIENTO DE JUNTAS 3M 550 PU","Sello de medias cañas y perímetros."],im=["IMPRIMACIÓN","Resina epóxica como puente de adherencia."];
+  return e.s==="pr"?[["PREPARACIÓN ESTRUCTURAL","Desbaste y cortes de anclaje con disco diamantado en perímetro y canaletas, con aspiración HEPA."],im,jn,["MORTERO DE POLIURETANO-CEMENTO","Aplicado a llana: resiste impacto, calor y derrames."],["TERMINACIÓN","Sello lavable de alta resistencia."],MO]
+  :[["PREPARACIÓN DE SUPERFICIE","Desbaste mecánico con aspiración HEPA y limpieza."],im,jn,["REVESTIMIENTO MULTICAPA","Dos manos de resina epóxica: piso duro, liso y sin juntas."],["TERMINACIÓN SELLO","Sello de color, lavable y resistente a productos de limpieza."],MO]},
+ estanque:function(e){var L=[["PREPARACIÓN DE SUPERFICIE","Vaciado, limpieza e hidrolavado del interior."]];if(st.ans.est===1)L.push(["REPARACIÓN DE HORMIGÓN","Saneamiento de fisuras y fierros expuestos con mortero de reparación."]);
+  L.push(["REVESTIMIENTO IMPERMEABILIZANTE CEMENTICIO",e.pool?"Revestimiento flexible, impermeable bajo presión de agua.":"Revestimiento flexible apto para contacto con agua potable."],["SELLOS 3M 550 PU","En pasadas y encuentros."],["PRUEBA DE ESTANQUEIDAD","Llenado y prueba de 24 horas con informe."],MO);return L}};
+var COND={pago:"60 % al aceptar y 40 % al término",gar:"Garantía por escrito de 24 meses",val:"Validez 20 días"};
+function eid(){if(!st.eid){st.eid="E-"+hoy().replace(/-/g,"").slice(2)+"-"+String(Math.floor(1000+Math.random()*9000))}return st.eid}
+function detalle(v,e,rng){var A=Math.round(area(e)),it=PART[st.sv](e),uu=U()==="m3";
+ return '<div class="det"><div class="dh"><b>Detalle de la estimación</b><span>N° '+eid()+'</span></div><ol class="pt">'+it.map(function(p){return '<li><b>'+p[0]+'</b><em>Incluido</em><span>'+p[1]+'</span></li>'}).join("")+
+ '<li class="gl"><b>VALOR POR M² DEL SISTEMA</b><em>'+clp(rng[0])+' – '+clp(rng[1])+'</em><span>'+A+' m²'+(uu?' de superficie interior':'')+' × '+clp(rng[0]/A)+' – '+clp(rng[1]/A)+' por m² neto</span></li></ol>'+
+ '<div class="sum"><div class="r"><span>Neto</span><b>'+clp(rng[0])+' – '+clp(rng[1])+'</b></div><div class="r"><span>IVA 19 %</span><b>'+clp(rng[0]*.19)+' – '+clp(rng[1]*.19)+'</b></div><div class="tt"><span>TOTAL CON IVA</span><b>'+clp(rng[0]*1.19)+' – '+clp(rng[1]*1.19)+'</b></div>'+
+ '<div class="cnd"><span>Pago: '+COND.pago+'</span><span>'+COND.gar+'</span><span>'+COND.val+'</span></div></div></div>'}
+/* PDF: se arma en una pestaña nueva del mismo sitio, sin datos personales */
+function b64u(o){var t=unescape(encodeURIComponent(JSON.stringify(o)));return btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+function cap(t){return t.charAt(0).toUpperCase()+t.slice(1)}
+function pdfData(v,e,rng){var A=Math.round(area(e)),m3=U()==="m3",rows=[["Servicio",v.n],[m3?"Capacidad":"Superficie",st.qty+(m3?" m³ ("+A+" m² interiores aprox.)":" m²")]];
+ v.q.forEach(function(q){var o=q.o[st.ans[q.k]||0];rows.push([q.t,q.sys?cap(sname(v,o[1].s).replace("Sistema ","")):otx(q)])});rows.push(["Acceso",AC[st.ac][0]],["Comuna",comuna()]);
+ return {n:eid(),f:hoy(),sv:v.n,A:A,m3:m3?1:0,lo:rng[0],hi:rng[1],rows:rows,it:PART[st.sv](e)}}
+function openPdf(){if(!st.rng)return;var v=SV[st.sv],url="pdf.html#"+b64u(pdfData(v,eff(v),st.rng)),w=null;try{w=window.open(url,"_blank")}catch(x){}if(!w)location.href=url;ev("cotizador_pdf")}
+/* Agenda de visita técnica: el cliente elige día y bloque; la oficina confirma por WhatsApp */
+var FER=["2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01"];
+var BLQ=[["Mañana","09:00 a 13:00"],["Tarde","14:00 a 18:00"]];
+function hoy(){try{return new Date().toLocaleDateString("en-CA",{timeZone:"America/Santiago"})}catch(x){return new Date().toISOString().slice(0,10)}}
+function addD(iso,n){var d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function dow(iso){return new Date(iso+"T12:00:00Z").getUTCDay()}
+var DS=["dom","lun","mar","mié","jue","vie","sáb"],DL=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"],MS=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"],ML=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function dias(){var out=[],d=hoy(),k=0;while(out.length<14&&k<40){d=addD(d,1);k++;if(dow(d)===0||FER.indexOf(d)>-1)continue;out.push(d)}return out}
+function visTxt(){var V=st.vis;if(!V||!V.d||V.b==null)return "";var p=V.d.split("-");return DL[dow(V.d)]+" "+(+p[2])+" de "+ML[+p[1]-1]+", "+BLQ[V.b][0].toLowerCase()+" ("+BLQ[V.b][1]+")"}
+function agenda(){var V=st.vis||{},sab=V.d&&dow(V.d)===6;return '<div class="ag" id="agbox"><h3><i class="ti ti-calendar-event"></i>Agende su visita técnica</h3><p>Elija el día y el horario que le acomodan. Le confirmamos la visita por WhatsApp.</p><div class="days" role="group" aria-label="Días disponibles">'+
+ dias().map(function(d){var p=d.split("-"),on=V.d===d;return '<button type="button" class="day'+(on?' on':'')+'" data-day="'+d+'" aria-pressed="'+on+'"><small>'+DS[dow(d)]+'</small><b>'+(+p[2])+'</b><span>'+MS[+p[1]-1]+'</span></button>'}).join("")+'</div>'+
+ (V.d?'<div class="blks">'+BLQ.map(function(b,i){var on=V.b===i;return (sab&&i===1)?'':'<button type="button" class="blk'+(on?' on':'')+'" data-blk="'+i+'" aria-pressed="'+on+'">'+b[0]+'<small>'+b[1]+'</small></button>'}).join("")+'</div>':'')+
+ (visTxt()?'<div class="agok"><span><i class="ti ti-circle-check"></i> Visita solicitada para el '+visTxt()+'</span><button type="button" id="agx">Quitar</button></div>':'')+'</div>'}
+function refreshAg(){var b=$("agbox");if(!b)return;var y=$("main").scrollTop,sx=(b.querySelector(".days")||{}).scrollLeft||0;b.outerHTML=agenda();bindAg();$("main").scrollTop=y;var dd=$("agbox").querySelector(".days");if(dd){dd.scrollLeft=sx;var on=dd.querySelector(".on");if(on){var r=on.offsetLeft+on.offsetWidth-dd.clientWidth+4;if(dd.scrollLeft<r)dd.scrollLeft=r;if(on.offsetLeft<dd.scrollLeft)dd.scrollLeft=on.offsetLeft-2}}}
+function bindAg(){[].forEach.call(document.querySelectorAll("[data-day]"),function(b){b.onclick=function(){var d=b.getAttribute("data-day"),keep=st.vis&&st.vis.d===d?st.vis.b:null;st.vis={d:d,b:dow(d)===6?0:keep};startEv();refreshAg()}});
+ [].forEach.call(document.querySelectorAll("[data-blk]"),function(b){b.onclick=function(){st.vis.b=+b.getAttribute("data-blk");refreshAg()}});
+ if($("agx"))$("agx").onclick=function(){st.vis=null;refreshAg()}}
 var MAXF=5,busy=0;
 function photos(){var ph=st.f.ph;return '<label class="fl">Fotos del área (opcional, hasta '+MAXF+')</label>'+(ph.length<MAXF?'<label class="up" for="fp"><i class="ti ti-camera-plus" style="font-size:24px;color:var(--nv)"></i><span style="font-size:13px;font-weight:600">Agregar fotos</span><span style="font-size:11px;color:#8A97A6">Desde su celular o computador</span></label><input type="file" id="fp" accept="image/*" multiple style="display:none">':'')+(ph.length||busy?'<div class="phs">'+ph.map(function(p,i){return '<div class="ph"><img src="'+p.thumb+'" alt="Foto '+(i+1)+' del área"><button type="button" data-rm="'+i+'" aria-label="Quitar foto"><i class="ti ti-x"></i></button></div>'}).join("")+(busy?'<div class="ph ld">Cargando…</div>':'')+'</div>':'')+'<p style="margin:6px 0 0;font-size:11px;color:#8A97A6">Las fotos nos ayudan a preparar mejor la visita técnica.</p>'}
 function shrink(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){try{var M=1600,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,M/Math.max(w,h)),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);var d=c.toDataURL("image/jpeg",0.8);var t=document.createElement("canvas"),tk=Math.min(1,200/Math.max(w,h));t.width=Math.round(w*tk);t.height=Math.round(h*tk);t.getContext("2d").drawImage(im,0,0,t.width,t.height);URL.revokeObjectURL(u);ok({type:"image/jpeg",data:d.split(",")[1],thumb:t.toDataURL("image/jpeg",0.7)})}catch(e){URL.revokeObjectURL(u);ko(e)}};im.onerror=function(){URL.revokeObjectURL(u);ko(new Error("read"))};im.src=u})}
@@ -154,26 +231,28 @@ function refreshPh(){if($("phbox")){$("phbox").innerHTML=photos();bindPh()}}
 function bindPh(){var inp=$("fp");if(inp)inp.onchange=function(x){var files=[].slice.call(x.target.files||[]),room=MAXF-st.f.ph.length,bad=0;if(files.length>room)$("ferr").textContent="Puede adjuntar hasta "+MAXF+" fotos.";files=files.slice(0,room);if(!files.length)return;busy=files.length;refreshPh();
   files.reduce(function(pr,f){return pr.then(function(){return shrink(f).then(function(r){st.f.ph.push(r)},function(){bad++}).then(function(){busy--;refreshPh()})})},Promise.resolve()).then(function(){if(bad)$("ferr").textContent="No pudimos leer "+(bad>1?bad+" fotos":"una foto")+". Pruebe con una foto en formato JPG o PNG."})};
  [].forEach.call(document.querySelectorAll("[data-rm]"),function(b){b.onclick=function(x){x.preventDefault();st.f.ph.splice(+b.getAttribute("data-rm"),1);refreshPh()}})}
-function contactForm(){var f=st.f;return '<div class="frm"><h2>Reciba su estimación y solicite una visita técnica</h2><p class="lead">Le enviamos el detalle y lo contactamos dentro de 24 horas hábiles.</p>'+
+function contactForm(){var f=st.f;return '<div class="frm"><h2>Solicite su visita técnica</h2><p class="lead">Le enviamos el detalle y lo contactamos dentro de 24 horas hábiles.</p>'+
 '<label class="fl" for="fn">Nombre <i>*</i></label><input type="text" id="fn" value="'+esc(f.n)+'" autocomplete="name" placeholder="Nombre y apellido">'+
 '<div class="g2"><div><label class="fl" for="ft">Teléfono <i>*</i></label><input type="tel" id="ft" value="'+esc(f.t)+'" autocomplete="tel" placeholder="+56 9 1234 5678"></div><div><label class="fl" for="fe">Correo</label><input type="email" id="fe" value="'+esc(f.e)+'" autocomplete="email" placeholder="nombre@correo.cl"></div></div>'+
 '<label class="fl" for="fc">Comentario (opcional)</label><textarea id="fc" placeholder="Ej: filtra en el dormitorio del nivel inferior">'+esc(f.c)+'</textarea>'+
 '<div class="hp" aria-hidden="true"><input type="text" id="web" tabindex="-1" autocomplete="off"></div>'+
-'<div id="phbox">'+photos()+'</div>'+
+agenda()+'<div id="phbox">'+photos()+'</div>'+
 '<label class="chk"><input type="checkbox" id="fa"'+(f.a?' checked':'')+'>Acepto recibir información y recomendaciones de mantención de DrycoChile. Puedo darme de baja cuando quiera.</label>'+
 '<button class="bnv" id="send" type="button"><i class="ti ti-send"></i> Enviar solicitud</button><p class="err" id="ferr" role="alert"></p></div>'}
 function buildData(){var v=SV[st.sv],D=v.diag||st.orient,e=D?null:eff(v),L=[],m2="";
  L.push("COTIZADOR WEB");L.push("Estimación mostrada al cliente: "+st.est);
  if(!D){var A=Math.round(area(e));m2=String(A);
   if(U()==="m3")L.push("Capacidad informada: "+st.qty+" m³ = "+A+" m² de superficie interior estimada ("+(e.pool?"piscina rectangular de 1,4 m de profundidad":"estanque de hasta 2,5 m de alto con fondo, muros y losa superior")+")");
-  v.q.forEach(function(q){var o=q.o[st.ans[q.k]||0];L.push(q.t+": "+(q.sys?SN[o[1].s]:otx(q)))});L.push("Acceso: "+AC[st.ac][0])}
- else{L.push(v.n+": "+(v.diag?"requiere diagnóstico en terreno":"el cliente pide orientación (no conoce los m²)"));if(!v.diag&&st.qty>0)L.push("Cantidad informada: "+st.qty+" "+(U()==="m2"?"m²":"m³"));(v.q||[]).forEach(function(q){if(st.ans[q.k]!=null)L.push(q.t+": "+(q.sys?SN[q.o[st.ans[q.k]][1].s]:otx(q)))})}
+  v.q.forEach(function(q){var o=q.o[st.ans[q.k]||0];L.push(q.t+": "+(q.sys?sname(v,o[1].s):otx(q)))});L.push("Acceso: "+AC[st.ac][0])}
+ else{L.push(v.n+": "+(v.diag?"requiere diagnóstico en terreno":"el cliente pide orientación (no conoce los m²)"));if(!v.diag&&st.qty>0)L.push("Cantidad informada: "+st.qty+" "+(U()==="m2"?"m²":"m³"));(v.q||[]).forEach(function(q){if(st.ans[q.k]!=null)L.push(q.t+": "+(q.sys?sname(v,q.o[st.ans[q.k]][1].s):otx(q)))})}
  if(st.f.c.trim())L.push((D?"Qué está pasando: ":"Comentario del cliente: ")+st.f.c.trim());
  if(st.f.ph.length)L.push("Fotos enviadas: "+st.f.ph.length);
- return {nombre:st.f.n.trim(),telefono:st.f.t.trim(),email:st.f.e.trim(),tipoCliente:"",servicios:[v.f],comuna:comuna(),m2:m2,urgencia:"",mensaje:L.join(" · "),autoriza:st.f.a,web:($("web")||{}).value||"",origen:"drycochile.cl · cotizador · página "+PAGES[page][0],precot:precot(v,e,m2),fotos:st.f.ph.map(function(p){return {type:p.type,data:p.data}})}}
+ if(visTxt())L.push("Visita técnica solicitada: "+visTxt()+" (por confirmar)");
+ if(st.eid&&!D)L.push("N° de estimación: "+st.eid);
+ return {nombre:st.f.n.trim(),telefono:st.f.t.trim(),email:st.f.e.trim(),tipoCliente:"",servicios:[v.f],comuna:comuna(),m2:m2,urgencia:"",mensaje:L.join(" · "),autoriza:st.f.a,web:($("web")||{}).value||"",origen:"drycochile.cl · cotizador · página "+PAGES[page][0],precot:precot(v,e,m2),visita:visTxt(),fotos:st.f.ph.map(function(p){return {type:p.type,data:p.data}})}}
 function precot(v,e,m2){var R=[],D=v.diag||st.orient;if(!D)v.q.forEach(function(q){if(q.sys)return;R.push([q.t,otx(q)])});else R.push([v.n,v.diag?"Requiere diagnóstico en terreno":"Pide orientación; no conoce los m²"]);
  var rg=(!D&&st.rng)?st.rng:[0,0];
- return {estimado:st.est,desde:rg[0],hasta:rg[1],servicio:v.n,m2:m2,cantidad:(!D&&U()==="m3")?st.qty+" m³":"",sistema:(e&&e.s&&e.s!=="x")?SN[e.s]:"",acceso:D?"":AC[st.ac][0],comentario:st.f.c.trim(),pagina:PAGES[page][0],respuestas:R}}
+ return {estimado:st.est,desde:rg[0],hasta:rg[1],servicio:v.n,m2:m2,cantidad:(!D&&U()==="m3")?st.qty+" m³":"",sistema:(e&&e.s&&e.s!=="x")?sname(v,e.s):"",acceso:D?"":AC[st.ac][0],comentario:st.f.c.trim(),pagina:PAGES[page][0],respuestas:R}}
 function call(fn,args){return fetch(EXEC,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn:fn,args:args}),redirect:"follow"}).then(function(r){return r.json()}).then(function(o){if(o&&o.ok)return o.r;throw new Error(o&&o.e||"ERR")})}
 function render(){
  var s=st.step;$("err").textContent="";
@@ -193,18 +272,18 @@ function render(){
  if(s===3){h=(v.diag?"":lab("Acceso al área")+ops(AC,st.ac,"ac"))+lab("Comuna de la obra")+'<select id="co" aria-label="Comuna"><option value="-1" disabled'+(st.co<0?" selected":"")+'>Seleccione su comuna</option>'+REF.map(function(c,i){return '<option value="'+i+'"'+(st.co===i?" selected":"")+'>'+c+'</option>'}).join("")+'<option value="'+REF.length+'"'+(st.co===REF.length?" selected":"")+'>Otra comuna (escribir)</option></select>';
   if(st.co===REF.length)h+='<input type="text" id="cot" list="rmlist" placeholder="Maipú" value="'+esc(st.coTxt)+'" style="margin-top:8px" aria-label="Escriba su comuna"><p style="margin:6px 0 0;font-size:12px;color:var(--tx2)">Escriba su comuna; le sugerimos las de la Región Metropolitana.</p>'}
  if(D&&!st.sent)h=diagView(v);
- if(st.sent){h='<div class="done"><div class="ic"><i class="ti ti-check"></i></div><h2>Solicitud recibida</h2><p>Registramos su solicitud'+(st.f.ph.length?' y sus '+(st.f.ph.length>1?st.f.ph.length+' fotos':'foto'):'')+'. Lo contactaremos dentro de las próximas 24 horas hábiles.</p><p>Para agilizar su presupuesto, le recomendamos enviarnos por WhatsApp imágenes de las superficies y sus medidas, si es posible. Con esa información podemos generar una pre-cotización, y también podemos coordinar una visita técnica.</p>'+(st.f.e?'<p>Le enviamos una confirmación a su correo.</p>':'')+'<p style="margin-top:14px"><a href="#" class="bwa" id="wa2" style="display:inline-flex;width:auto;padding:12px 18px"><i class="ti ti-brand-whatsapp"></i> ¿Es urgente? Escríbanos por WhatsApp</a></p></div>'}
+ if(st.sent){h='<div class="done"><div class="ic"><i class="ti ti-check"></i></div><h2>Solicitud recibida</h2><p>Registramos su solicitud'+(st.f.ph.length?' y sus '+(st.f.ph.length>1?st.f.ph.length+' fotos':'foto'):'')+'. '+(visTxt()?'Le confirmaremos por WhatsApp la visita del '+visTxt()+'.':'Lo contactaremos dentro de las próximas 24 horas hábiles.')+'</p><p>Para agilizar su presupuesto, le recomendamos enviarnos por WhatsApp imágenes de las superficies y sus medidas, si es posible. Con esa información podemos generar una pre-cotización, y también podemos coordinar una visita técnica.</p>'+(st.f.e?'<p>Le enviamos una confirmación a su correo.</p>':'')+'<p style="margin-top:14px"><a href="#" class="bwa" id="wa2" style="display:inline-flex;width:auto;padding:12px 18px"><i class="ti ti-brand-whatsapp"></i> ¿Es urgente? Escríbanos por WhatsApp</a></p></div>'}
  else if(s===4){var e=v.diag?null:eff(v),cn=comuna(),out=!isRM(cn),big=v.max&&st.qty>v.max;
   var why=v.diag||e.v||(big?"Para superficies sobre "+v.max+" m² preparamos una propuesta a medida.":null)||(out?"Para obras en "+cn+" coordinamos la visita según la ubicación y el proyecto.":null);
   var qtxt=v.diag?"":st.qty+" "+(U()==="m2"?"m²":"m³");
-  var tags=[v.n].concat(v.diag?[]:[qtxt].concat(v.q.map(function(q){var o=q.o[st.ans[q.k]||0];return q.sys?SN[o[1].s]:otx(q)}),[AC[st.ac][0]]),[cn]);
+  var tags=[v.n].concat(v.diag?[]:[qtxt].concat(v.q.map(function(q){var o=q.o[st.ans[q.k]||0];return q.sys?sname(v,o[1].s):otx(q)}),[AC[st.ac][0]]),[cn]);
   st.msg="Hola DrycoChile, quiero cotizar: "+tags.join(", ").toLowerCase()+(!v.diag&&U()==="m3"?" (aprox. "+Math.round(area(e))+" m² interiores)":"")+".";
   var rng=why?null:range(e.p||v.p[e.s],v,e);
   st.rng=rng;st.est=rng?clp(rng[0])+" – "+clp(rng[1])+" + IVA (total con IVA "+clp(rng[0]*1.19)+" – "+clp(rng[1]*1.19)+")":"No se mostró precio (requiere evaluación en terreno)";
   h='<div class="tags">'+tags.map(function(t){return '<span>'+esc(t)+'</span>'}).join("")+'</div>';
   if(why)h+='<div class="res"><small>Su proyecto requiere evaluación en terreno</small><p class="t">'+esc(why)+' En la visita revisamos el soporte, los encuentros y los desagües, y le entregamos una propuesta con el sistema adecuado.</p></div>';
-  else h+='<div class="res"><small>Estimación preliminar'+(e.s==="x"?"":" · "+SN[e.s].toLowerCase())+'</small><p class="p">'+clp(rng[0])+' – '+clp(rng[1])+'</p><small>Valores + IVA · Total con IVA: '+clp(rng[0]*1.19)+' – '+clp(rng[1]*1.19)+'</small></div><div class="two"><div><h3>Incluye</h3>'+["Materiales","Mano de obra","Retiro de escombros","Garantía"].map(function(t){return '<p><i class="ti ti-check" style="color:var(--ok)"></i> '+t+'</p>'}).join("")+'</div><div><h3>Se confirma en terreno</h3>'+["Estado del soporte y humedad","Encuentros y desagües","Accesos y preparación"].map(function(t){return '<p><i class="ti ti-point" style="color:var(--tx2)"></i> '+t+'</p>'}).join("")+'</div></div>';
-  h+='<button class="bwa" id="wa" type="button"><i class="ti ti-brand-whatsapp"></i> Cotizar por WhatsApp</button><div id="wap"></div>'+contactForm()+'<p class="note">Esta estimación no constituye una oferta.</p><div class="links"><button class="lnk" id="b4" type="button"><i class="ti ti-arrow-left"></i> Modificar datos</button><button class="lnk b" id="rs" type="button"><i class="ti ti-refresh"></i> Calcular otro proyecto</button></div><a class="adm-l" href="https://drycochile.cl/administradores-de-edificios" target="_top"><i class="ti ti-building"></i> ¿Administra un edificio o comunidad? Vea qué entregamos a la administración</a>';
+  else h+='<div class="res"><small>Estimación preliminar'+(e.s==="x"?"":" · "+sname(v,e.s).toLowerCase())+'</small><p class="p">'+clp(rng[0])+' – '+clp(rng[1])+'</p><small>Valores + IVA · Total con IVA: '+clp(rng[0]*1.19)+' – '+clp(rng[1]*1.19)+'</small></div>'+detalle(v,e,rng)+'<p class="cnf">En la visita técnica confirmamos el estado del soporte, los encuentros, los desagües y los accesos, y le entregamos el presupuesto formal por escrito.</p>';
+  h+='<div class="acts">'+(rng?'<button class="bout" id="pdf" type="button"><i class="ti ti-file-type-pdf"></i> Descargar PDF</button>':'')+'<button class="bwa" id="wa" type="button"'+(rng?'':' style="grid-column:1/-1"')+'><i class="ti ti-brand-whatsapp"></i> Cotizar por WhatsApp</button></div><div id="wap"></div>'+contactForm()+'<p class="note">Esta estimación no constituye una oferta.</p><div class="links"><button class="lnk" id="b4" type="button"><i class="ti ti-arrow-left"></i> Modificar datos</button><button class="lnk b" id="rs" type="button"><i class="ti ti-refresh"></i> Calcular otro proyecto</button></div><a class="adm-l" href="https://drycochile.cl/administradores-de-edificios" target="_top"><i class="ti ti-building"></i> ¿Administra un edificio o comunidad? Vea qué entregamos a la administración</a>';
   if(!st.evRes){st.evRes=1;ev("cotizador_resultado",{precio:rng?1:0})}}
  $("body").innerHTML=h;$("main").scrollTop=0;bind()}
 function sel(el){var k=el.getAttribute("data-k"),i=+el.getAttribute("data-i");if(k==="ac")st.ac=i;else{var q=(SV[st.sv].q||[]).filter(function(z){return z.k===k})[0],mm=q&&q.m;if(mm&&mm.indexOf(i)>-1){var cur=sels(q).filter(function(j){return mm.indexOf(j)>-1}),at=cur.indexOf(i);if(at>-1){if(cur.length>1)cur.splice(at,1)}else cur.push(i);cur.sort();st.ans[k]=cur.length>1?cur:cur[0]}else st.ans[k]=i}startEv();render()}
@@ -219,7 +298,8 @@ function bind(){
  if($("cot"))$("cot").oninput=function(x){st.coTxt=x.target.value;$("err").textContent=""};
  [["fn","n"],["ft","t"],["fe","e"],["fc","c"]].forEach(function(p){if($(p[0]))$(p[0]).oninput=function(x){st.f[p[1]]=x.target.value;$("ferr").textContent="";startEv()}});
  if($("fa"))$("fa").onchange=function(x){st.f.a=x.target.checked};
- bindPh();
+ bindPh();bindAg();
+ if($("pdf"))$("pdf").onclick=openPdf;
  if($("send"))$("send").onclick=send;
  if($("wa"))$("wa").onclick=waClick;
  if($("wa2"))$("wa2").onclick=function(x){x.preventDefault();ev("cotizador_whatsapp");wa("")};
@@ -228,7 +308,7 @@ function bind(){
  if($("dco"))$("dco").oninput=function(x){st.co=REF.length;st.coTxt=x.target.value;$("ferr").textContent=""};
  if($("dsend"))$("dsend").onclick=dsend;
  if($("dwa"))$("dwa").onclick=function(x){x.preventDefault();ev("cotizador_whatsapp");wa("Hola DrycoChile, necesito "+(SV[st.sv].diag?"un diagnóstico de ":"orientación para ")+SV[st.sv].n.toLowerCase()+".")};
- if($("b4"))$("b4").onclick=function(){st.step=3;st.evRes=0;render()}}
+ if($("b4"))$("b4").onclick=function(){st.step=3;st.evRes=0;st.eid="";render()}}
 /* WhatsApp desde el cotizador: pide nombre y teléfono, deja la solicitud registrada en la app y abre WhatsApp con las respuestas */
 function waOk(){return st.f.n.trim()&&st.f.t.replace(/\D/g,"").length>=8}
 function waClick(){if(waOk()){waGo();return}var f=st.f;$("wap").innerHTML='<div class="frm" style="margin:10px 0 4px"><p class="lead" style="margin-bottom:8px">Para atenderle por WhatsApp, indíquenos su nombre y teléfono.</p>'+
@@ -250,7 +330,7 @@ function diagView(v){var f=st.f,dg=!!v.diag;return '<div class="info"><i class="
 '<div class="g2"><div><label class="fl" for="ft">WhatsApp <i>*</i></label><input type="tel" id="ft" value="'+esc(f.t)+'" autocomplete="tel" placeholder="+56 9 1234 5678"></div><div><label class="fl" for="dco">Comuna <i>*</i></label><input type="text" id="dco" list="rmlist" value="'+esc(comuna())+'" autocomplete="address-level2" placeholder="Ej: Ñuñoa"></div></div>'+
 '<label class="fl" for="fc">¿Qué está pasando? <i>*</i></label><textarea id="fc" placeholder="'+(dg?'Ej: aparece humedad en el muro del subterráneo cuando llueve':'Ej: terraza de departamento, filtra hacia el piso de abajo')+'">'+esc(f.c)+'</textarea>'+
 '<div class="hp" aria-hidden="true"><input type="text" id="web" tabindex="-1" autocomplete="off"></div>'+
-'<div id="phbox">'+photos()+'</div>'+
+agenda()+'<div id="phbox">'+photos()+'</div>'+
 '<label class="chk"><input type="checkbox" id="fa"'+(f.a?' checked':'')+'>Acepto recibir información y recomendaciones de mantención de DrycoChile. Puedo darme de baja cuando quiera.</label>'+
 '<button class="bnv" id="dsend" type="button"><i class="ti ti-send"></i> '+(dg?'Solicitar diagnóstico':'Solicitar orientación')+'</button><p class="err" id="ferr" role="alert"></p></div>'+
 '<p style="margin:12px 0 0"><a href="#" class="wa-l" id="dwa"><i class="ti ti-brand-whatsapp" style="font-size:17px"></i>Prefiero escribir por WhatsApp</a></p>'}
