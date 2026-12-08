@@ -134,5 +134,5 @@ function splitIva(t,d){t=Math.round(+t||0);if(d==="Sin documento")return {neto:t
 function sum(a,f){return a.reduce(function(t,x){return t+(+f(x)||0)},0)}
 function ventaNum(v){var d=v.documento||"Boleta",r=splitIva(ventaTotal(v),d);r.doc=d;return r}
 function ventaTotal(v){return Math.round((+v.cantidad||0)*(+v.precioUnit||0)+(+v.despacho||0))}
-  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado, cierreEst, revAnual, misAnio, flowPend, flowRate, idpcRate, fijosEst, fijoNum, fijoGastos, fijoAplica, fijoAnual, mesLabel, ksCost, embudo };
+  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado, cierreEst, revAnual, misAnio, flowPend, flowRate, idpcRate, fijosEst, fijoNum, fijoGastos, fijoAplica, fijoAnual, mesLabel, ksCost, embudo, cajaMes, cajaAcum, f29Dec };
 }

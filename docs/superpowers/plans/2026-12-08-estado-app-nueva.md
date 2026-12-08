@@ -11,7 +11,7 @@ Publicada en app.drycochile.cl/nueva/ con SANDBOX=true (modo prueba). Luz verde 
 - Etapa 4 Comercial (#comercial, desde Más): solicitudes con embudo, clientes con ficha e historial, cotizaciones (seguimiento, aceptar → obra/cobros/tareas, rechazar). «Crear cotización (PDF)» aún abre la app actual (../#cotpdf).
 
 ## Falta antes de la luz verde
-- Etapa 5 SII: importar CSV del Registro de Compras y Ventas y cuadrar; registrar F29 presentado; editar PPM y ajustes (hoy en la app actual).
+- (hecho) Etapa 5 SII y caja: cuadre del RCV, F29 presentado con pago en caja, tasa de PPM, cuadratura con el banco, movimientos de caja. Falta: ajustes de IVA para cuadrar con el SII (config iva.ajustes), poco usado.
 - Etapa 6 Más: catálogo de precios y materiales, servicios y biblioteca, Acrimper (productos y ventas), equipo, marketing, tarjeta, usuarios y respaldo, registro de cambios, simulador de caja.
 - Etapa 7 Cotizadores: cotizador rápido con PDF, Costos y margen, Impelast, plantillas (hoy enlazan a la app actual).
 - Inteligencia restante: costo y valor por m² de obras parecidas al cotizar; revisar datos (duplicados); rentabilidad por servicio/comuna/origen.

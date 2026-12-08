@@ -15,7 +15,7 @@ function fieldHTML(f, v) {
   else if (f.t === "file") inp = `<input id="${id}" name="${f.k}" type="file" accept="image/*" capture="environment">`;
   else if (f.t === "area") inp = `<textarea id="${id}" name="${f.k}" rows="3">${esc(v ?? "")}</textarea>`;
   else if (f.t === "money") inp = `<input id="${id}" name="${f.k}" inputmode="numeric" value="${v != null && v !== "" ? esc(money(v)) : ""}"${req}>`;
-  else inp = `<input id="${id}" name="${f.k}" type="${f.t || "text"}" value="${esc(v ?? "")}"${req}>`;
+  else inp = `<input id="${id}" name="${f.k}" type="${f.t === "money" ? "text" : f.t || "text"}" value="${esc(v ?? "")}"${req}>`;
   return `<div class="field${f.full ? " full" : ""}"><label for="${id}">${esc(f.l)}</label>${inp}${f.hint ? `<small>${esc(f.hint)}</small>` : ""}</div>`;
 }
 

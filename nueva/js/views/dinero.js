@@ -1,9 +1,10 @@
 /* Dinero: Mis números, cobros, gastos, fijos, caja y contabilidad. Todas las cifras salen del motor (reglas de la app actual). */
 import { esc, fdate, money } from "../util.js";
 import { renta, comisionFlow, pagoFijo, MESES_DINERO } from "../calc/dinero.js";
+import { parseRCV, cuadrar, gastoDesdeSII } from "../calc/sii.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
-import { formGasto, formCobro, openForm } from "./forms.js";
+import { formGasto, formCobro, openForm, parseMoney } from "./forms.js";
 
 const TABS = [["resumen", "Mis números"], ["cobros", "Cobros"], ["gastos", "Gastos"], ["fijos", "Fijos"], ["caja", "Caja"], ["conta", "Contabilidad"]];
 const pct = x => Math.round((+x || 0) * 100) + " %";
@@ -82,12 +83,19 @@ function fijos(ctx, $m) {
   }).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos fijos registrados.</div></div></div>`}</div></div>`;
 }
 
-function caja(ctx, $m) {
-  const P = ctx.motor.proyCaja(), dias = [30, 60, 90];
+function caja(ctx, m, $m) {
+  const P = ctx.motor.proyCaja(), dias = [30, 60, 90], M = ctx.motor, S = ctx.S;
+  const q = (S.cuadraturas || []).find(x => x.id === m), acc = M.cajaAcum(m), diff = q ? (+q.saldo || 0) - acc : null;
+  const mov = (S.movcaja || []).filter(x => String(x.fecha || "").startsWith(m)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const cuadre = `<div class="sec">Cuadratura con el banco, cierre de ${esc(M.mesLabel(m, true))}</div>
+  <div class="card pad">${ctx.ro ? "" : `<div class="inline"><input name="saldobanco" inputmode="numeric" placeholder="Saldo del banco, en pesos" aria-label="Saldo real del banco al cierre del mes" value="${q ? esc(money(+q.saldo)) : ""}"><button class="btn btn-pri" data-cuadsave>Guardar</button></div>`}
+    ${q ? `<p class="meta" data-cuadre>Banco ${$m(+q.saldo)}, caja de la app ${$m(acc)}: <b style="color:var(${Math.abs(diff) < 1000 ? "--ok" : "--warn"})">${Math.abs(diff) < 1000 ? "cuadra" : "diferencia " + (diff > 0 ? "+" : "−") + $m(Math.abs(diff))}</b>${Math.abs(diff) >= 1000 ? (diff > 0 ? ". El banco tiene más: puede faltar registrar un cobro o un aporte, o el saldo con que partió la cuenta." : ". El banco tiene menos: puede faltar registrar un gasto, un retiro o un pago de F29.") : ""}</p>` : `<p class="meta">Anota el saldo de la cuenta de la empresa al cierre del mes: la app lo compara con su caja y te muestra si falta registrar algo.</p>`}</div>
+  <div class="sec">Retiros y movimientos de caja</div>${ctx.ro ? "" : `<div class="actgrid"><button class="btn" data-nuevomov>+ Movimiento</button></div>`}
+  <div class="list">${mov.length ? mov.map(x => `<div class="item"><div class="mark" style="background:var(${/Aporte|suma/.test(x.tipo) ? "--ok" : "--bad"})"></div><div class="body"><div class="t">${esc(x.tipo)}</div><div class="d">${esc([fdate(x.fecha), x.medio, x.periodo ? "F29 de " + M.mesLabel(x.periodo, true) : "", x.nota].filter(Boolean).join(", ").slice(0, 140))}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin retiros, aportes ni pagos de F29 este mes.</div></div></div>`}</div>`;
   return `<div class="ledger"><div class="row main"><span>Caja disponible hoy</span><b class="num" data-k="caja">${$m(P.caja)}</b></div></div>
   ${(P.B || []).map((b, i) => `<div class="sec">Próximos ${dias[i] || (i + 1) * 30} días</div><div class="ledger" data-tramocaja="${i}">${fila("Entradas esperadas", "ent", b.ent, $m)}${fila("Salidas esperadas", "sal", b.sal, $m)}<div class="row main"><span>Caja al final</span><b class="num" data-k="fin" style="color:var(${ctx.privado ? "--muted" : b.fin >= 0 ? "--ok" : "--bad"})">${$m(b.fin)}</b></div></div>
     ${(b.L || []).length ? `<details class="card pad detalle"><summary>Ver ${b.L.length} movimientos</summary><div class="list flat">${b.L.map(x => `<div class="item"><div class="mark" style="background:var(${x.tipo === "ent" ? "--ok" : "--bad"})"></div><div class="body"><div class="t">${esc(String(x.q).split(" · ")[0])}</div><div class="d">${esc(fdate(x.f))}</div></div><b class="act num">${x.tipo === "ent" ? "" : "−"}${$m(x.m)}</b></div>`).join("")}</div></details>` : ""}`).join("")}
-  <p class="hint">Considera cobros pendientes, facturas por pagar, gastos fijos e impuestos del F29. Las fechas son las registradas en cada documento.</p>`;
+  <p class="hint">Considera cobros pendientes, facturas por pagar, gastos fijos e impuestos del F29. Las fechas son las registradas en cada documento.</p>` + cuadre;
 }
 
 function conta(ctx, m, $m) {
@@ -109,7 +117,77 @@ function conta(ctx, m, $m) {
     ${k.remSig ? fila("Remanente para el mes siguiente", "remSig", k.remSig, $m) : ""}
   </div>
   ${k.dec ? `<div class="okbox" style="margin:12px 16px"><span>F29 presentado en el SII el ${esc(fdate(k.dec.fecha))}.</span></div>` : ""}
-  <p class="hint">Registrar el F29 presentado y cuadrar con el Registro de Compras y Ventas del SII llega en la etapa del SII.</p>`;
+  ${ctx.ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-f29>${k.dec ? "Editar F29 presentado" : "Registrar F29 presentado"}</button><button class="btn" data-ppm>Tasa de PPM</button></div>`}
+  <div class="sec">Cuadrar con el SII</div>
+  <div class="card pad"><p class="meta" style="margin-top:0">En el SII entra a Registro de Compras y Ventas, elige el mes y descarga el detalle (compras o ventas). Súbelo aquí y la app lo compara con lo registrado.</p>
+    <input type="file" accept=".csv,text/csv" data-rcv aria-label="Archivo del Registro de Compras y Ventas">
+    <div data-rcvzona></div></div>`;
+}
+function rcvHTML(R, tipo, $m) {
+  const n = (k, v) => `<b class="num" data-k="${k}">${v}</b>`;
+  const li = (L, f) => L.length ? `<div class="list flat">${L.map(f).join("")}</div>` : "";
+  return `<div data-rcvres><div class="ledger" style="margin:12px 0">
+    <div class="row"><span>Cuadran</span>${n("ok", R.ok.length)}</div>
+    <div class="row"><span>Con diferencia de monto</span>${n("dif", R.diferencias.length)}</div>
+    <div class="row"><span>En el SII y no en la app</span>${n("faltaApp", R.faltanEnApp.length)}</div>
+    <div class="row"><span>En la app y no en el SII</span>${n("faltaSII", R.faltanEnSII.length)}</div></div>
+    ${R.diferencias.length ? `<div class="t" style="font-weight:700">Diferencias</div>` + li(R.diferencias, x => `<div class="item"><div class="body"><div class="t">Folio ${esc(x.sii.folio)}, ${esc(x.sii.razon || x.app.quien || "")}</div><div class="d">SII ${$m(x.sii.total)}, app ${$m(x.app.total)}</div></div></div>`) : ""}
+    ${R.faltanEnApp.length ? `<div class="t" style="font-weight:700;margin-top:10px">En el SII y no en la app</div>` + li(R.faltanEnApp, d => `<div class="item"><div class="body"><div class="t">Folio ${esc(d.folio)}, ${esc(d.razon)}</div><div class="d">${esc(fdate(d.fecha))}, ${$m(d.total)}</div></div>${tipo === "compras" ? `<button class="btn act" data-agregarsii="${esc(d.folio)}">Agregar</button>` : ""}</div>`) : ""}
+    ${R.faltanEnSII.length ? `<div class="t" style="font-weight:700;margin-top:10px">En la app y no en el SII</div>` + li(R.faltanEnSII, a => `<div class="item"><div class="body"><div class="t">Folio ${esc(a.folio)}, ${esc(String(a.quien || "").split(" · ")[0])}</div><div class="d">${esc(fdate(a.fecha))}, ${$m(a.total)}. Revisa que el folio esté bien escrito o que el documento sea de este mes.</div></div></div>`) : ""}</div>`;
+}
+function formF29(ctx, m) {
+  const k = ctx.motor.contaMes(m), d = ctx.motor.f29Dec(m) || {};
+  openForm(ctx, {
+    titulo: `F29 de ${ctx.motor.mesLabel(m, true)}`, values: { ...d, fecha: d.fecha }, fields: [
+      { k: "folio", l: "Folio del F29", t: "text" },
+      { k: "fecha", l: "Fecha de presentación", t: "date", d: "today", req: 1 },
+      { k: "c502", l: "Débito por facturas emitidas (cód. 502)", t: "money" },
+      { k: "c511", l: "Crédito por facturas recibidas (cód. 511)", t: "money" },
+      { k: "c537", l: "Total de créditos (cód. 537)", t: "money" },
+      { k: "c77", l: "Remanente para el mes siguiente (cód. 77)", t: "money" },
+      { k: "c563", l: "Base imponible del PPM (cód. 563)", t: "money" },
+      { k: "c91", l: "Total pagado (cód. 91)", t: "money", req: 1, hint: `La app calcula ${money(k.f29)}. Escribe 0 si no hubo pago` },
+      { k: "pagoCaja", l: "Registrar el pago en la caja", t: "select", o: ["Sí", "No"], d: "Sí" },
+      { k: "nota", l: "Nota", t: "area", full: 1 },
+    ],
+    onSave: async out => {
+      const cf = ctx.store.byId("config", "f29") || {}, per = { ...(cf.periodos || {}) };
+      per[m] = { ...out, periodo: m };
+      await ctx.store.set("config", "f29", { periodos: per });
+      const ya = (ctx.S.movcaja || []).some(x => x.tipo === "Pago de impuestos (F29)" && x.periodo === m);
+      if (out.pagoCaja === "Sí" && +out.c91 > 0 && !ya) await ctx.store.add("movcaja", { tipo: "Pago de impuestos (F29)", fecha: out.fecha || ctx.today, monto: Math.round(+out.c91), medio: "Otro", periodo: m, nota: "F29 presentado en el SII" + (out.folio ? ", folio " + out.folio : "") });
+    },
+  });
+}
+function formPPM(ctx) {
+  const c = ctx.store.byId("config", "contabilidad") || {};
+  openForm(ctx, {
+    titulo: "Tasa de PPM", values: { ppm: c.ppm != null ? String(c.ppm).replace(".", ",") : "" }, fields: [
+      { k: "ppm", l: "PPM (% de las ventas netas)", t: "text", req: 1, hint: "Pro Pyme General: 0,125 % en 2025 a 2027 para el año de inicio o ingresos hasta 50.000 UF; confirma con tu contador" },
+    ],
+    onSave: async out => {
+      const v = parseFloat(String(out.ppm).replace(",", "."));
+      if (!(v >= 0 && v < 10)) return "Escribe un porcentaje válido, por ejemplo 0,125";
+      await ctx.store.set("config", "contabilidad", { ppm: v });
+    },
+  });
+}
+function formMov(ctx) {
+  openForm(ctx, {
+    titulo: "Movimiento de caja", values: {}, fields: [
+      { k: "tipo", l: "Tipo", t: "select", o: ["Retiro de utilidades", "Aporte del dueño", "Pago de impuestos (F29)", "Ajuste de caja (suma)", "Ajuste de caja (resta)"], d: "Retiro de utilidades" },
+      { k: "fecha", l: "Fecha", t: "date", d: "today", req: 1 },
+      { k: "monto", l: "Monto", t: "money", req: 1 },
+      { k: "medio", l: "Medio", t: "select", o: ["Transferencia", "Efectivo", "Otro"], d: "Transferencia" },
+      { k: "periodo", l: "Mes del F29 que pagas (solo pago de F29)", t: "month" },
+      { k: "nota", l: "Nota", t: "area", full: 1 },
+    ],
+    onSave: async out => {
+      if (!(out.monto > 0)) return "El monto debe ser mayor que cero";
+      if (out.tipo !== "Pago de impuestos (F29)") out.periodo = null;
+      await ctx.store.add("movcaja", out);
+    },
+  });
 }
 
 function formFijo(ctx) {
@@ -130,10 +208,10 @@ export function vDinero(root, ctx, sub) {
   const [t, mm] = String(sub || "").split("/");
   const tab = TABS.some(([k]) => k === t) ? t : "resumen", m = /^\d{4}-\d{2}$/.test(mm || "") ? mm : ctx.today.slice(0, 7);
   const $m = n => ctx.privado ? OCULTO : money(n), conMes = ["resumen", "gastos", "conta"].includes(tab);
-  const cuerpo = { resumen: () => resumen(ctx, m, $m), cobros: () => cobros(ctx, $m), gastos: () => gastos(ctx, m, $m), fijos: () => fijos(ctx, $m), caja: () => caja(ctx, $m), conta: () => conta(ctx, m, $m) }[tab]();
+  const cuerpo = { resumen: () => resumen(ctx, m, $m), cobros: () => cobros(ctx, $m), gastos: () => gastos(ctx, m, $m), fijos: () => fijos(ctx, $m), caja: () => caja(ctx, m, $m), conta: () => conta(ctx, m, $m) }[tab]();
   root.innerHTML = cabecera(ctx, tab, m, conMes) + `<div data-dtab="${tab}">${cuerpo}</div>`;
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
-  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => ctx.go(`#dinero/${b.dataset.tab}${["resumen", "gastos", "conta"].includes(b.dataset.tab) ? "/" + m : ""}`));
+  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => ctx.go(`#dinero/${b.dataset.tab}${["resumen", "gastos", "conta", "caja"].includes(b.dataset.tab) ? "/" + m : ""}`));
   const sm = root.querySelector("[data-mes]"); if (sm) sm.onchange = () => ctx.go(`#dinero/${tab}/${sm.value}`);
   const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
   root.querySelectorAll("[data-nuevo]").forEach(b => b.onclick = () => ({ cobro: () => formCobro(ctx), gasto: () => formGasto(ctx), fijo: () => formFijo(ctx) })[b.dataset.nuevo]());
@@ -144,5 +222,22 @@ export function vDinero(root, ctx, sub) {
     const g = pagoFijo(ctx.motor, f, ctx.today.slice(0, 7), ctx.today);
     formGasto(ctx, g, true);
   });
+  const f29 = root.querySelector("[data-f29]"); if (f29) f29.onclick = () => formF29(ctx, m);
+  const ppm = root.querySelector("[data-ppm]"); if (ppm) ppm.onclick = () => formPPM(ctx);
+  const nm = root.querySelector("[data-nuevomov]"); if (nm) nm.onclick = () => formMov(ctx);
+  const cs = root.querySelector("[data-cuadsave]"); if (cs) cs.onclick = () => {
+    const v = parseMoney(root.querySelector("[name=saldobanco]").value);
+    if (v == null) { ctx.toast("Escribe el saldo del banco"); return; }
+    ctx.store.set("cuadraturas", m, { mes: m, saldo: v, fecha: ctx.today }).then(() => ctx.toast("Saldo del banco guardado")).catch(nog);
+  };
+  const rcv = root.querySelector("[data-rcv]"); if (rcv) rcv.onchange = async () => {
+    const f = rcv.files && rcv.files[0]; if (!f) return;
+    const txt = await f.text(), P = parseRCV(txt), zona = root.querySelector("[data-rcvzona]");
+    if (!P.docs.length) { zona.innerHTML = `<p class="err">El archivo no parece ser el detalle del Registro de Compras y Ventas.</p>`; return; }
+    const k = ctx.motor.contaMes(m), tipo = P.tipo || (/venta/i.test(f.name) ? "ventas" : "compras");
+    const R = cuadrar(P.docs, tipo === "ventas" ? k.V : k.C);
+    zona.innerHTML = `<p class="meta">${tipo === "ventas" ? "Ventas" : "Compras"}: ${P.docs.length} documentos en el archivo.</p>` + rcvHTML(R, tipo, $m);
+    zona.querySelectorAll("[data-agregarsii]").forEach(b => b.onclick = () => { const d = R.faltanEnApp.find(x => x.folio === b.dataset.agregarsii); if (d) formGasto(ctx, gastoDesdeSII(d)); });
+  };
   root.querySelectorAll("[data-verfoto]").forEach(a => a.onclick = e => { e.preventDefault(); ctx.store.img(a.dataset.verfoto).then(u => ctx.openSheet(u ? `<img class="fullimg" src="${u}" alt="Boleta">` : `<p class="meta">No se pudo cargar la imagen.</p>`)); });
 }
