@@ -237,3 +237,9 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 .form .danger{grid-column:span 2}
 .multi{display:flex;flex-wrap:wrap;gap:8px 14px}
 .multi label{font-weight:500;font-size:var(--fs-sm)}
+
+/* cotizador: ítems adicionales con precio */
+.qpx{display:grid;grid-template-columns:1fr 1fr 1.4fr 44px;gap:6px;margin-bottom:8px}
+.qpx input,.qpx select{min-height:var(--tap);border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--surface);color:var(--text);font:inherit;min-width:0}
+.qpx input:first-child{grid-column:1/-1}
+@media (min-width:620px){.qpx{grid-template-columns:2.4fr .8fr .8fr 1.2fr 44px}.qpx input:first-child{grid-column:auto}}

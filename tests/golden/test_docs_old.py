@@ -10,7 +10,7 @@ CZ = [{}, {"m2": 120, "ml": 35, "pm2": 32000, "tec": 3, "dias": 4}, {"m2": 15, "
 IP = [{"tipo": t, "estado": e, "alcance": a, "planta": pl, "comuna": c, "acceso": ac}
       for t in ("Techo metálico o de zinc", "Losa o cubierta plana", "Manto asfáltico", "Terraza o balcón", "Baño o ducha", "Fundación o sobrecimiento") for e in ("buena", "dano", "activa") for a in ("completo", "criticos")
       for pl, c, ac in ((100, "Las Condes", False), (240, "Viña del Mar", True), (8, "Ñuñoa", False))]
-Q = [{"cliente": {"nombre": "Cliente Prueba Ana", "empresa": "Edificio Prueba", "rut": "11.111.111-1", "direccion": "Calle Falsa 123", "comuna": "Ñuñoa", "telefono": "+56 9 1111 2222", "email": "ana@prueba.cl"}, "m2": 85, "valorM2": 27500, "dcto": 5, "extras": [{"t": "Canaleta", "ud": "ml", "cant": 12, "precio": 18000}]},
+Q = [{"cliente": {"nombre": "Cliente Prueba Ana", "empresa": "Edificio Prueba", "rut": "78.517.352-K", "direccion": "Calle Falsa 123", "comuna": "Ñuñoa", "telefono": "+56 9 1111 2222", "email": "ana@prueba.cl"}, "m2": 85, "valorM2": 27500, "dcto": 5, "extras": [{"t": "Canaleta", "ud": "ml", "cant": 12, "precio": 18000}]},
      {"cliente": {"nombre": "Beto Prueba", "direccion": "Av. Libertad 1200", "comuna": "Viña del Mar"}, "m2": 12.5, "valorM2": 41000, "iva": "No", "anticipo": 50, "plazo": "3 días hábiles"},
      {"cliente": {"nombre": "Carla Prueba", "empresa": "Comunidad Prueba", "direccion": "Pasaje Uno 45", "comuna": "Providencia"}, "m2": 1, "moUd": "Gl", "valorM2": 650000, "garantia": 48}]
 KS = [(10000000, 5000000, 1000000, {"pagos": 3, "a1": 50, "a2": 25, "tramos": 2, "compra": "tramo", "iva": "post"}),
