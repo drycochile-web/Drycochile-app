@@ -17,7 +17,9 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
   const write = (k, v) => { try { storage.setItem(k, JSON.stringify(v)); return true } catch { return false } };
   const isNet = e => String(e && e.message) === "NET";
   const col = c => (st.state[c] = st.state[c] || []);
-  const cache = () => write(CK, { user: st.user, data: st.state });
+  /* copia en el equipo; si no cabe entera, va sin el historial (registro de cambios e importaciones), que no se necesita sin señal */
+  const cache = () => write(CK, { user: st.user, data: st.state }) || write(CK, { user: st.user, data: { ...st.state, cambios: [], importaciones: [] } });
+  const huella = () => JSON.stringify([st.user, st.state]);
   st.queue = read(QK, []);
 
   st.on = fn => (subs.add(fn), () => subs.delete(fn));
@@ -43,18 +45,22 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     if (c && !st.loaded) { st.user = c.user; st.state = c.data || {}; reaplicar(); st.loaded = true; emit(); }
     let timer;
     const limite = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("NET")), timeoutMs); });
+    /* si ya había datos en pantalla y nada cambió (ni la señal), no se avisa: la pantalla no se redibuja cada 90 s */
+    const antes = st.loaded ? huella() : null, sinSenal = st.offline;
     try {
       if (!sandbox && st.queue.length) await st.flush();
       const r = await Promise.race([api.getAll(st.tok), limite]);
       st.user = r.user; st.state = r.data || {};
       st.offline = !sandbox && st.queue.length > 0;  /* quedan cambios por enviar: la barra sigue hasta que salgan */
-      reaplicar(); cache();
+      reaplicar();
+      if (antes === null || antes !== huella()) cache();
       if (st.offline) st.flush().catch(() => {});
     } catch (e) {
       if (/AUTH/.test(String(e && e.message))) throw e;
       st.offline = true;
     } finally { clearTimeout(timer); }
-    st.loaded = true; emit();
+    st.loaded = true;
+    if (antes === null || sinSenal !== st.offline || antes !== huella()) emit();
   };
 
   /* Envía una operación. Sin señal: a la cola. Otro error: se informa a quien llamó. */
@@ -142,7 +148,15 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
   st.img = path => {
     if (!path) return Promise.resolve("");
     if (imgs[path]) return imgs[path];
-    return (imgs[path] = api.img(st.tok, String(path).split("/").pop()).then(b => b ? "data:image/jpeg;base64," + b : "").catch(() => { delete imgs[path]; return ""; }));
+    /* cada foto se trae una sola vez: queda guardada en el teléfono (también sirve sin señal) */
+    const name = String(path).split("/").pop(), clave = "/__foto/" + encodeURIComponent(name);
+    return (imgs[path] = (async () => {
+      let c = null;
+      try { c = globalThis.caches ? await caches.open("dryco-fotos") : null; const hit = c && await c.match(clave); if (hit) return await hit.text(); } catch { c = null; }
+      const b = await api.img(st.tok, name), u = b ? "data:image/jpeg;base64," + b : "";
+      if (u && c) c.put(clave, new Response(u)).catch(() => {});
+      return u;
+    })().catch(() => { delete imgs[path]; return ""; }));
   };
   st.saveImage = async b64 => {
     const name = "foto-" + uid() + ".jpg";

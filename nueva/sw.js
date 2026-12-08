@@ -1,19 +1,59 @@
-/* DrycoChile app nueva: funciona sin señal; siempre busca la versión nueva primero. */
-const C = "dn-v22";
-const CORE = ["./", "index.html", "manifest.webmanifest", "css/tokens.css", "css/app.css",
-  "js/shell.js", "js/router.js", "js/priv.js", "js/foto.js", "js/config.js", "js/util.js", "js/api.js", "js/store.js",
-  "js/calc/motor.js", "js/calc/alertas.js", "js/calc/agenda.js",
-  "js/views/hoy.js", "js/views/agenda.js", "js/views/forms.js", "js/views/otros.js", "js/views/obras.js", "js/views/pin.js", "js/calc/obras.js", "js/calc/dinero.js", "js/views/dinero.js", "js/views/comercial.js", "js/calc/comercial.js", "js/calc/sii.js", "js/views/coleccion.js", "js/sch.js", "js/calc/analisis.js", "js/views/analisis.js", "js/calc/docs.js", "js/views/cotizador.js", "js/pdf.js", "js/views/simulador.js", "js/views/biblioteca.js", "js/views/usuarios.js", "js/views/marketing.js", "js/xlsx-mini.js",
-  "../icons/icon-192.png", "../icons/icon-512.png"];
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => null))))); });
-self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("dn-") && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+/* DrycoChile app nueva. Generado por tools/build_sw.py: no editar a mano.
+   Abre al instante desde la copia guardada en el teléfono, con o sin señal.
+   Cada versión nueva se descarga completa en segundo plano y solo reemplaza a la anterior si llegó entera. */
+const V = "978d06024c", C = "dn-" + V;
+const CORE = ["./",
+  "css/app.css",
+  "css/tokens.css",
+  "index.html",
+  "js/api.js",
+  "js/calc/agenda.js",
+  "js/calc/alertas.js",
+  "js/calc/analisis.js",
+  "js/calc/comercial.js",
+  "js/calc/dinero.js",
+  "js/calc/docs.js",
+  "js/calc/motor.js",
+  "js/calc/obras.js",
+  "js/calc/sii.js",
+  "js/config.js",
+  "js/foto.js",
+  "js/pdf.js",
+  "js/priv.js",
+  "js/router.js",
+  "js/sch.js",
+  "js/shell.js",
+  "js/store.js",
+  "js/util.js",
+  "js/views/agenda.js",
+  "js/views/analisis.js",
+  "js/views/biblioteca.js",
+  "js/views/coleccion.js",
+  "js/views/comercial.js",
+  "js/views/cotizador.js",
+  "js/views/dinero.js",
+  "js/views/forms.js",
+  "js/views/hoy.js",
+  "js/views/marketing.js",
+  "js/views/obras.js",
+  "js/views/otros.js",
+  "js/views/pin.js",
+  "js/views/simulador.js",
+  "js/views/usuarios.js",
+  "js/xlsx-mini.js",
+  "manifest.webmanifest"];
+const EXTRA = ["../icons/icon-192.png", "../icons/icon-512.png", "../favicon.ico"];   /* si faltan, no bloquean */
+const bajar = (c, u) => fetch(new Request(u, { cache: "reload", credentials: "same-origin" })).then(r => { if (!r.ok) throw new Error("no llegó " + u); return c.put(u, r); });
+self.addEventListener("install", e => e.waitUntil(caches.open(C)
+  .then(c => Promise.all(CORE.map(u => bajar(c, u))).then(() => Promise.all(EXTRA.map(u => bajar(c, u).catch(() => null)))))
+  .then(() => self.skipWaiting())));
+self.addEventListener("activate", e => e.waitUntil(caches.keys()
+  .then(k => Promise.all(k.filter(x => x.startsWith("dn-") && x !== C).map(x => caches.delete(x))))
+  .then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
-  e.respondWith(fetch(new Request(e.request.url, { cache: "no-cache", credentials: "same-origin" }))
-    .then(r => {
-      if (!r.ok) return caches.match(e.request, { ignoreSearch: true }).then(c => c || r);  /* un error no pisa la copia buena */
-      const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r;
-    })
-    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === "navigate" ? caches.match("index.html") : Response.error()))));
+  e.respondWith(caches.open(C).then(c => c.match(e.request, { ignoreSearch: true })).then(hit => hit || fetch(e.request)
+    .catch(() => e.request.mode === "navigate" ? caches.open(C).then(c => c.match("index.html")) : Response.error())));
 });
+self.addEventListener("message", e => { if (e.data === "version" && e.source) e.source.postMessage({ dnVersion: V }); });

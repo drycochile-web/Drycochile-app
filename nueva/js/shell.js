@@ -27,7 +27,7 @@ function setTheme(t) {
 
 /* ---------- capas: hoja inferior y aviso ---------- */
 let onCloseCb = null;
-function closeLayer() { $("#layer").innerHTML = ""; document.body.classList.remove("has-layer"); const f = onCloseCb; onCloseCb = null; f && f(); }
+function closeLayer() { $("#layer").innerHTML = ""; document.body.classList.remove("has-layer"); const f = onCloseCb; onCloseCb = null; f && f(); setTimeout(aplicarVersion, 0); }
 function openSheet(html, onMount, onClose) {
   onCloseCb = null;
   const L = $("#layer");
@@ -92,16 +92,17 @@ function ctx() {
   return { limitado, sandbox: SANDBOX, run: (fn, ...a) => api.run(fn, store.tok, ...a), store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
     ro, privado: bloqueado(store.state), desbloquear: pin => desbloquear(store.state, pin), redraw: draw };
 }
+let diaDibujado = "";
 function draw() {
   if (store && store.error) { toast(store.error); store.error = ""; }
-  bars(); const c = ctx();
+  bars(); const c = ctx(); diaDibujado = c.today;
   $("#fab").hidden = c.ro || c.limitado;
   document.querySelectorAll(".tabbar a").forEach(a => { a.hidden = c.limitado && !["#agenda", "#mas"].includes(a.getAttribute("href")); });
   render(c);
 }
 
 /* ---------- acceso ---------- */
-function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dryco_tok"); localStorage.removeItem("dn_cache"); } catch {} location.reload(); }
+function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dryco_tok"); localStorage.removeItem("dn_cache"); if (globalThis.caches) caches.delete("dryco-fotos"); } catch {} location.reload(); }
 async function start(tok) {
   store = createStore({ api, sandbox: SANDBOX, tok });
   window.__dn = store;
@@ -132,13 +133,35 @@ registerView("comercial", (root, c, sub) => vComercial(root, c, sub));
 window.addEventListener("hashchange", () => { if (!store) return; onCloseCb = null; closeLayer(); draw(); });
 window.addEventListener("online", () => store && store.load().catch(() => {}));
 /* como la app actual: al volver a la app y cada 90 s se trae lo nuevo (solicitudes de la web, cambios desde otro equipo) */
-const refrescar = () => { if (store && store.loaded && document.visibilityState === "visible" && !document.body.classList.contains("has-layer")) store.load().catch(() => {}); };
+const refrescar = () => {
+  if (!(store && store.loaded && document.visibilityState === "visible" && !document.body.classList.contains("has-layer"))) return;
+  if (today() !== diaDibujado) draw();   /* la app quedó abierta de un día para otro: la pantalla pasa al día de hoy aunque no haya datos nuevos */
+  store.load().catch(() => {});
+};
 document.addEventListener("visibilitychange", refrescar);
 setInterval(refrescar, 90000);
 setInterval(() => { if (store && store.queue.length && navigator.onLine !== false) store.flush().then(() => store.load()).catch(() => {}); }, 45000);
 $("#btn-buscar").onclick = () => store && openSearch();
 $("#fab").onclick = () => store && openQuick(ctx());
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+/* ---------- versión nueva ----------
+   El service worker descarga la versión nueva completa en segundo plano y toma el control; ahí la app se recarga sola.
+   Nunca interrumpe: con un formulario abierto, texto a medio escribir o una cotización en curso, espera a que termines. */
+let hayVersion = false;
+const ocupado = () => document.body.classList.contains("has-layer") || /^#comercial\/(cotizar|costos|impelast)/.test(location.hash)
+  || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.id !== "pin");
+function aplicarVersion() {
+  if (!hayVersion || ocupado()) return;
+  try { const k = "dn_recarga", t = +sessionStorage.getItem(k) || 0; if (Date.now() - t < 8000) return; sessionStorage.setItem(k, String(Date.now())); } catch {}
+  location.reload();
+}
+if ("serviceWorker" in navigator) {
+  const tenia = !!navigator.serviceWorker.controller;   /* la primera instalación no recarga */
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!tenia) return; hayVersion = true; aplicarVersion(); });
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });   /* la app instalada queda abierta días: al volver busca versión */
+  }).catch(() => {});
+  setInterval(aplicarVersion, 3000);
+}
 
 /* misma sesión que la app anterior: si ya entraste ahí, no se vuelve a pedir el PIN */
 const tok = (() => { try { return localStorage.getItem("dn_tok") || localStorage.getItem("dryco_tok") } catch { return null } })();

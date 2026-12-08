@@ -24,3 +24,7 @@ LUZ VERDE (08-12-2026): la app nueva está en uso real en app.drycochile.cl/nuev
 - Cotización: resumen de propuestas del paquete (PDF y copiar). Usuarios y respaldo: descargar respaldo al teléfono.
 - Agenda → Google Calendar cada hora con una tarea programada (no toca el Apps Script).
 - La app anterior queda de respaldo en /#panel.
+- Visita técnica cobrada: cotización con soloVisita «Sí» (no es obra, no avisa «sin obra»); gastos y cobros con cotizacionId; se llega también desde la actividad de la agenda.
+- Arranque: service worker «primero la copia» con versión atómica (tools/build_sw.py genera nueva/sw.js con la lista de archivos y el hash; tests/test_sw_version.py falla si no está al día). La app se recarga sola al llegar una versión, salvo con formulario abierto o cotización en curso. Medido con 1,5 s de latencia por archivo: de 12,2 s a 0,2 s.
+- Datos: sin cambios en la planilla no se redibuja ni se reescribe la copia local; guardar tiene tope de 25 s y pasa a la cola; fotos guardadas en el teléfono (caché «dryco-fotos»); si la copia local no cabe, va sin historial.
+- ANTES DE CADA COMMIT: python3 tools/build_sw.py (y correr tests/test_sw_version.py).

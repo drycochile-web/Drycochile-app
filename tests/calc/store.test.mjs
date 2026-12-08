@@ -159,3 +159,48 @@ test("fotos: sin señal se encolan y en modo prueba no se envían", async () => 
   const sb = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: true, tok: "T" });
   const n = f.calls.length; await sb.saveImage("QUJD"); assert.equal(f.calls.length, n);
 });
+
+/* ---------- optimización ---------- */
+test("actualizar sin cambios en la planilla no avisa ni reescribe la copia del equipo", async () => {
+  const f = fakeFetch(okAll), storage = memStorage(); let escrituras = 0; const set = storage.setItem; storage.setItem = (k, v) => { if (k === "dn_cache") escrituras++; set(k, v); };
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage, sandbox: false, tok: "T" });
+  let avisos = 0; st.on(() => avisos++);
+  await st.load(); const a1 = avisos, e1 = escrituras;
+  await st.load(); await st.load();
+  assert.equal(avisos, a1, "sin cambios no se redibuja");
+  assert.equal(escrituras, e1);
+});
+test("actualizar con un cambio hecho desde otro equipo sí avisa", async () => {
+  let datos = DATA; const f = fakeFetch(b => b.fn === "getAll" ? { ok: true, r: JSON.stringify({ user: { nombre: "N", rol: "Administrador" }, data: datos }) } : { ok: true, r: "ok" });
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); let avisos = 0; st.on(() => avisos++);
+  datos = { ...DATA, agenda: [...DATA.agenda, { id: "a2", titulo: "Otra", fecha: "2026-12-12" }] };
+  await st.load();
+  assert.equal(avisos, 1); assert.ok(st.byId("agenda", "a2"));
+});
+test("al volver la señal después de un corte, avisa aunque los datos sean los mismos", async () => {
+  let down = false; const f = fakeFetch(b => down ? "NET" : okAll(b));
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); down = true; await st.load(); assert.equal(st.offline, true);
+  let avisos = 0; st.on(() => avisos++); down = false; await st.load();
+  assert.equal(st.offline, false); assert.equal(avisos, 1);
+});
+test("si no cabe la copia completa en el teléfono, guarda una sin el historial", async () => {
+  const storage = memStorage(), set = storage.setItem;
+  storage.setItem = (k, v) => { if (k === "dn_cache" && v.includes("historial-largo")) throw new Error("QuotaExceeded"); set(k, v); };
+  const datos = { ...DATA, cambios: [{ id: "c1", det: "historial-largo" }], importaciones: [{ id: "i1", x: "historial-largo" }] };
+  const f = fakeFetch(b => b.fn === "getAll" ? { ok: true, r: JSON.stringify({ user: { nombre: "N" }, data: datos }) } : { ok: true, r: "ok" });
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage, sandbox: false, tok: "T" });
+  await st.load();
+  const c = JSON.parse(storage.getItem("dn_cache"));
+  assert.equal(c.data.agenda.length, 1); assert.deepEqual(c.data.cambios, []);
+});
+test("guardar con señal colgada no espera para siempre: pasa a la cola", async () => {
+  let colgado = false;
+  const f = (url, opt) => { const b = JSON.parse(opt.body); if (colgado && b.fn === "put") return new Promise((_, rej) => { if (opt.signal) opt.signal.addEventListener("abort", () => rej(new DOMException("abort", "AbortError"))); }); const r = okAll(b); return Promise.resolve({ ok: true, json: async () => r }); };
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f, writeTimeoutMs: 40 }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); colgado = true;
+  const t = Date.now(); await Promise.race([st.set("agenda", "a1", { fecha: "2026-12-20" }), new Promise((_, rej) => setTimeout(() => rej(new Error("se quedó esperando")), 1500))]);
+  assert.ok(Date.now() - t < 2000); assert.equal(st.offline, true); assert.ok(st.queue.length >= 1);
+  assert.equal(st.byId("agenda", "a1").fecha, "2026-12-20");
+});
