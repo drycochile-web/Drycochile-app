@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DrycoChile · maquetas de la app nueva</title>
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/app.css">
+<style>
+body{background:#DCE2EA}
+.board{display:flex;flex-wrap:wrap;gap:28px;padding:24px;justify-content:center;align-items:flex-start}
+.phone{width:390px;background:var(--bg);border-radius:34px;overflow:hidden;box-shadow:0 20px 50px rgba(11,22,48,.25);display:flex;flex-direction:column;position:relative}
+.phone .scr{flex:1}
+.cap{width:100%;text-align:center;font-weight:700;color:#36435C;margin:8px 0 -14px}
+.wide{width:820px;background:var(--bg);border-radius:20px;overflow:hidden;box-shadow:0 20px 50px rgba(11,22,48,.25)}
+@media (max-width:860px){.board{padding:0;gap:16px}.phone,.wide{width:100%;border-radius:0}.wide .cal-week{overflow-x:auto}}
+.dim{position:absolute;inset:0;background:rgba(11,22,48,.45)}
+.over{position:relative}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-hoy" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-ag" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-obra" viewBox="0 0 24 24"><path d="M3 20h18M5 20V10l7-5 7 5v10M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-din" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-mas" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="i-tel" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-wa" viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M9 14h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-chk" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<div class="board">
+
+<!-- ================= HOY ================= -->
+<div style="display:flex;flex-direction:column;gap:22px"><div class="cap">Hoy</div>
+<section class="phone" id="m-hoy"><div class="scr">
+  <header class="dayhead">
+    <h1>Martes 8</h1>
+    <p>3 actividades, la primera a las 9:30</p>
+    <div class="ruler" aria-label="Actividades del día entre las 7 y las 19 horas">
+      <div class="blk" style="left:20.8%;width:12%;background:var(--t-visita)">9:30</div>
+      <div class="blk" style="left:45.8%;width:16%;background:var(--t-trabajo)">12:00 Obra</div>
+      <div class="blk" style="left:70.8%;width:12%;background:var(--t-seguimiento)">16:00</div>
+      <div class="now" style="left:31%"></div>
+      <div class="ticks"></div>
+      <div class="hrs"><span>7</span><span>10</span><span>13</span><span>16</span><span>19</span></div>
+    </div>
+  </header>
+
+  <div class="ledger" aria-label="Tus números">
+    <div class="row main"><span>Caja disponible</span><b class="num">$4.812.400</b></div>
+    <div class="row"><span>Te deben</span><div><b class="num">$3.598.000</b><small>$289.000 con más de 30 días</small></div></div>
+    <div class="row"><span>Debes</span><b class="num">$612.300</b></div>
+    <div class="row"><span>Ganancia de diciembre</span><b class="num" style="color:var(--ok)">$1.940.150</b></div>
+  </div>
+
+  <div class="sec">Atención</div>
+  <div class="list">
+    <div class="item"><div class="mark bad"></div><div class="body"><div class="t">Obra Peñalolén va en 104 % del costo previsto</div><div class="d">Materiales se pasaron en $96.000</div></div></div>
+    <div class="item"><div class="mark warn"></div><div class="body"><div class="t">Cliente C debe $289.000 hace 41 días</div><div class="d">Recordatorio de WhatsApp listo para enviar</div></div><a class="btn act" href="#">Revisar</a></div>
+    <div class="item"><div class="mark info"></div><div class="body"><div class="t">Cotización 1398 lleva 9 días sin respuesta</div><div class="d">Terraza 42 m², $1.260.000 neto</div></div><a class="btn act" href="#">Seguir</a></div>
+    <div class="item"><div class="mark info"></div><div class="body"><div class="t">¿Cobraste la visita de ayer?</div><div class="d">Casa Lo Barnechea</div></div><span class="act" style="display:flex;gap:6px"><a class="btn" href="#">Sí</a><a class="btn" href="#">No</a></span></div>
+  </div>
+
+  <div class="sec">Próximo</div>
+  <div class="list">
+    <div class="item"><div class="mark" style="background:var(--t-visita)"></div><span class="time">9:30</span><div class="body"><div class="t">Visita técnica, Edificio Los Robles</div><div class="d">Av. Los Robles 1240, Ñuñoa</div></div></div>
+    <div class="item"><div class="mark" style="background:var(--t-trabajo)"></div><span class="time">12:00</span><div class="body"><div class="t">Trabajo en obra, Casa Peñalolén</div><div class="d">Segunda mano de membrana</div></div></div>
+    <div class="item"><div class="mark" style="background:var(--t-visita)"></div><span class="time" style="color:var(--muted)">Mié</span><div class="body"><div class="t">Visita técnica, Viña del Mar</div><div class="d">15:30, salir de Santiago con tiempo</div></div></div>
+  </div>
+  <div style="height:24px"></div>
+</div>
+<button class="fab" aria-label="Agregar gasto, cobro, visita o cliente"><svg><use href="#i-plus"/></svg></button>
+<nav class="tabbar" aria-label="Secciones">
+  <a class="on" href="#"><svg><use href="#i-hoy"/></svg>Hoy</a>
+  <a href="#"><svg><use href="#i-ag"/></svg>Agenda</a>
+  <a href="#"><svg><use href="#i-obra"/></svg>Obras</a>
+  <a href="#"><svg><use href="#i-din"/></svg>Dinero</a>
+  <a href="#"><svg><use href="#i-mas"/></svg>Más</a>
+</nav>
+</section></div>
+
+<!-- ================= AGENDA DÍA ================= -->
+<div style="display:flex;flex-direction:column;gap:22px"><div class="cap">Agenda, día</div>
+<section class="phone" id="m-agenda-dia"><div class="scr">
+  <div class="ag-head"><h2>Miércoles 9</h2><div class="seg"><button class="on">Día</button><button>Semana</button><button>Mes</button><button>Lista</button></div></div>
+  <div class="cal-day">
+    <div class="slot"><div class="h">9:00</div><div class="c"></div></div>
+    <div class="slot"><div class="h">10:00</div><div class="c"><div class="ev" data-tipo="Seguimiento">Escribir a cliente E<small>Cotización de cubierta</small></div></div></div>
+    <div class="slot"><div class="h">11:00</div><div class="c"><div class="ev" data-tipo="Revisión de obra">Revisión Edificio Centro<small>11:00 a 12:30, Santiago</small></div></div></div>
+    <div class="slot"><div class="h">12:00</div><div class="c"></div></div>
+    <div class="slot"><div class="h">13:00</div><div class="c"><div class="travel">Traslado a Viña del Mar, cerca de 1 h 30</div></div></div>
+    <div class="slot"><div class="h">14:00</div><div class="c"></div></div>
+    <div class="slot"><div class="h">15:00</div><div class="c"><div class="ev" data-tipo="Visita técnica">Visita técnica, Casa Viña del Mar<small>15:30, Viña del Mar</small></div></div></div>
+    <div class="slot"><div class="h">16:00</div><div class="c"></div></div>
+  </div>
+  <div style="height:24px"></div>
+</div>
+<button class="fab" aria-label="Agregar gasto, cobro, visita o cliente"><svg><use href="#i-plus"/></svg></button>
+<nav class="tabbar"><a href="#"><svg><use href="#i-hoy"/></svg>Hoy</a><a class="on" href="#"><svg><use href="#i-ag"/></svg>Agenda</a><a href="#"><svg><use href="#i-obra"/></svg>Obras</a><a href="#"><svg><use href="#i-din"/></svg>Dinero</a><a href="#"><svg><use href="#i-mas"/></svg>Más</a></nav>
+</section></div>
+
+<!-- ================= FICHA DE ACTIVIDAD ================= -->
+<div style="display:flex;flex-direction:column;gap:22px"><div class="cap">Ficha de una actividad</div>
+<section class="phone over" id="m-actividad" style="min-height:780px">
+  <div class="scr" style="opacity:.5;padding-top:12px"><div class="ag-head"><h2>Miércoles 9</h2></div></div>
+  <div class="dim"></div>
+  <div class="sheet" style="position:absolute;left:0;right:0;bottom:0">
+    <div class="grab"></div>
+    <span class="pill" style="background:var(--blue-soft);color:var(--blue)">Visita técnica</span>
+    <h3 style="margin-top:8px">Visita técnica, Casa Viña del Mar</h3>
+    <div class="meta">Miércoles 9 de diciembre, 15:30 a 16:30<br>Av. Libertad 1200, Viña del Mar</div>
+    <div class="okbox" style="margin-top:12px"><svg width="20" height="20"><use href="#i-ag"/></svg><span>Termina la revisión de Santiago a las 12:30. Quedan 3 horas, alcanza para el traslado.</span></div>
+    <div class="actions">
+      <a href="#"><svg><use href="#i-tel"/></svg>Llamar</a>
+      <a href="#"><svg><use href="#i-map"/></svg>Cómo llegar</a>
+      <a href="#"><svg><use href="#i-wa"/></svg>Confirmar</a>
+      <a href="#"><svg><use href="#i-cal"/></svg>Calendario</a>
+    </div>
+    <div style="font-weight:700">En terreno</div>
+    <ul class="check">
+      <li><span class="box on"><svg width="14" height="14" style="color:#fff"><use href="#i-chk"/></svg></span>Medir m²</li>
+      <li><span class="box"></span>Fotos del estado</li>
+      <li><span class="box"></span>Revisar pendientes y desagües</li>
+      <li><span class="box"></span>Identificar sistema a cotizar</li>
+    </ul>
+    <a class="btn btn-pri btn-big" href="#">Marcar como hecha</a>
+  </div>
+</section></div>
+
+<!-- ================= AGENDA SEMANA (escritorio) ================= -->
+<div style="display:flex;flex-direction:column;gap:22px"><div class="cap">Agenda, semana (computador)</div>
+<section class="wide" id="m-agenda-semana">
+  <div class="ag-head"><h2>Diciembre, semana del 7 al 13</h2><div class="seg"><button>Día</button><button class="on">Semana</button><button>Mes</button><button>Lista</button></div></div>
+  <div class="cal-week">
+    <div></div>
+    <div class="dh">lun<b>7</b></div><div class="dh today">mar<b>8</b></div><div class="dh">mié<b>9</b></div><div class="dh">jue<b>10</b></div><div class="dh">vie<b>11</b></div><div class="dh">sáb<b>12</b></div><div class="dh">dom<b>13</b></div>
+    <div class="hr">9</div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Visita técnica">9:30 Los Robles</div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="hr">10</div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Seguimiento">10:00 Escribir a E</div></div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Visita técnica">10:30 Cliente F</div></div><div class="cell"></div><div class="cell"></div>
+    <div class="hr">11</div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Revisión de obra">11:00 Ed. Centro</div></div><div class="cell"><div class="ev" data-tipo="Inicio de obra">Inicio Las Condes</div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="hr">12</div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Trabajo en obra">12:00 Peñalolén</div></div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Trabajo en obra">Las Condes, día 1</div></div><div class="cell"><div class="ev" data-tipo="Trabajo en obra">Las Condes, día 2</div></div><div class="cell"></div><div class="cell"></div>
+    <div class="hr">15</div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Seguimiento">16:00 Llamar</div></div><div class="cell"><div class="ev" data-tipo="Visita técnica">15:30 Viña</div></div><div class="cell"></div><div class="cell"></div><div class="cell"><div class="ev" data-tipo="Compra de materiales">Compra Sodimac</div></div><div class="cell"></div>
+  </div>
+  <p style="margin:12px 16px 18px;color:var(--muted);font-size:var(--fs-sm)">Arrastra una actividad a otro día u hora para moverla. En el celular, mantén presionado y arrastra.</p>
+</section></div>
+
+<!-- ================= AGENDA MES ================= -->
+<div style="display:flex;flex-direction:column;gap:22px"><div class="cap">Agenda, mes</div>
+<section class="phone" id="m-agenda-mes"><div class="scr">
+  <div class="ag-head"><h2>Diciembre</h2><div class="seg"><button>Día</button><button>Semana</button><button class="on">Mes</button><button>Lista</button></div></div>
+  <div class="cal-month">
+    <div class="wd">L</div><div class="wd">M</div><div class="wd">M</div><div class="wd">J</div><div class="wd">V</div><div class="wd">S</div><div class="wd">D</div>
+    <div class="d out"><span class="n">30</span></div><div class="d"><span class="n">1</span><div class="ev" data-tipo="Visita técnica">Ñuñoa</div></div><div class="d"><span class="n">2</span></div><div class="d"><span class="n">3</span><div class="ev" data-tipo="Entrega">Entrega</div></div><div class="d"><span class="n">4</span></div><div class="d"><span class="n">5</span><div class="ev" data-tipo="Visita técnica">Cliente F</div></div><div class="d"><span class="n">6</span></div>
+    <div class="d"><span class="n">7</span></div><div class="d today"><span class="n">8</span><div class="ev" data-tipo="Visita técnica">Los Robles</div><div class="ev" data-tipo="Trabajo en obra">Peñalolén</div></div><div class="d"><span class="n">9</span><div class="ev" data-tipo="Revisión de obra">Ed. Centro</div><div class="ev" data-tipo="Visita técnica">Viña</div></div><div class="d"><span class="n">10</span><div class="ev" data-tipo="Inicio de obra">Las Condes</div></div><div class="d"><span class="n">11</span><div class="ev cont" data-tipo="Trabajo en obra">Las Condes</div></div><div class="d"><span class="n">12</span><div class="ev cont" data-tipo="Trabajo en obra">Las Condes</div></div><div class="d"><span class="n">13</span></div>
+    <div class="d"><span class="n">14</span></div><div class="d"><span class="n">15</span><div class="ev" data-tipo="Seguimiento">Llamar</div></div><div class="d"><span class="n">16</span></div><div class="d"><span class="n">17</span></div><div class="d"><span class="n">18</span><div class="ev" data-tipo="Entrega">Entrega</div></div><div class="d"><span class="n">19</span></div><div class="d"><span class="n">20</span></div>
+  </div>
+  <div style="height:24px"></div>
+</div>
+<button class="fab" aria-label="Agregar gasto, cobro, visita o cliente"><svg><use href="#i-plus"/></svg></button>
+<nav class="tabbar"><a href="#"><svg><use href="#i-hoy"/></svg>Hoy</a><a class="on" href="#"><svg><use href="#i-ag"/></svg>Agenda</a><a href="#"><svg><use href="#i-obra"/></svg>Obras</a><a href="#"><svg><use href="#i-din"/></svg>Dinero</a><a href="#"><svg><use href="#i-mas"/></svg>Más</a></nav>
+</section></div>
+
+<!-- ================= «+» Y MÁS ================= -->
+<div style="display:flex;flex-direction:column;gap:22px"><div class="cap">Botón «+» y menú Más</div>
+<section class="phone over" id="m-mas-menu" style="min-height:780px">
+  <div class="scr" style="padding:16px">
+    <div class="sec" style="margin:8px 0 12px">Más</div>
+    <div class="list morelist" style="margin:0">
+      <div class="item"><span class="ic"><svg width="20" height="20"><use href="#i-din"/></svg></span><div class="body"><div class="t">Catálogo de precios</div><div class="d">Precios por m² y materiales</div></div></div>
+      <div class="item"><span class="ic"><svg width="20" height="20"><use href="#i-obra"/></svg></span><div class="body"><div class="t">Servicios y biblioteca técnica</div><div class="d">Fichas para el cliente</div></div></div>
+      <div class="item"><span class="ic"><svg width="20" height="20"><use href="#i-obra"/></svg></span><div class="body"><div class="t">Acrimper</div><div class="d">Productos y ventas</div></div></div>
+      <div class="item"><span class="ic"><svg width="20" height="20"><use href="#i-hoy"/></svg></span><div class="body"><div class="t">Marketing</div><div class="d">Google, reseñas y redes</div></div></div>
+      <div class="item"><span class="ic"><svg width="20" height="20"><use href="#i-hoy"/></svg></span><div class="body"><div class="t">Apariencia</div><div class="d" style="margin-top:6px"><span class="theme" role="group" aria-label="Tema"><button aria-pressed="true">Claro</button><button aria-pressed="false">Oscuro</button><button aria-pressed="false">Automático</button></span></div></div></div>
+      <div class="item"><span class="ic"><svg width="20" height="20"><use href="#i-mas"/></svg></span><div class="body"><div class="t">Usuarios y respaldo</div><div class="d">Solo tú das acceso</div></div></div>
+    </div>
+  </div>
+  <div class="dim"></div>
+  <div class="sheet" style="position:absolute;left:0;right:0;bottom:0">
+    <div class="grab"></div>
+    <h3 style="margin-bottom:16px">Agregar</h3>
+    <div class="quick">
+      <a href="#"><i><svg width="20" height="20"><use href="#i-din"/></svg></i>Gasto</a>
+      <a href="#"><i><svg width="20" height="20"><use href="#i-din"/></svg></i>Cobro</a>
+      <a href="#"><i><svg width="20" height="20"><use href="#i-ag"/></svg></i>Visita</a>
+      <a href="#"><i><svg width="20" height="20"><use href="#i-mas"/></svg></i>Cliente</a>
+    </div>
+  </div>
+</section></div>
+
+</div></body></html>

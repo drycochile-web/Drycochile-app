@@ -1,0 +1,124 @@
+/* Arranque de la app nueva: acceso con PIN, tema, datos, navegación, búsqueda y hojas. */
+import { EXEC, SANDBOX } from "./config.js";
+import { createApi } from "./api.js";
+import { createStore } from "./store.js";
+import { registerView, render, current } from "./router.js";
+import { today, esc, fold } from "./util.js";
+import { makeMotor } from "./calc/motor.js";
+import { vHoy } from "./views/hoy.js";
+import { vAgenda } from "./views/agenda.js";
+import { openQuick } from "./views/forms.js";
+import { seccionPendiente, vMas } from "./views/otros.js";
+
+const $ = s => document.querySelector(s);
+const api = createApi({ exec: EXEC });
+let store = null;
+
+/* ---------- tema ---------- */
+function theme() { try { return localStorage.getItem("dn_theme") || "auto" } catch { return "auto" } }
+function setTheme(t) {
+  try { localStorage.setItem("dn_theme", t) } catch {}
+  if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+}
+
+/* ---------- capas: hoja inferior y aviso ---------- */
+let onCloseCb = null;
+function closeLayer() { $("#layer").innerHTML = ""; document.body.classList.remove("has-layer"); const f = onCloseCb; onCloseCb = null; f && f(); }
+function openSheet(html, onMount, onClose) {
+  onCloseCb = null;
+  const L = $("#layer");
+  L.innerHTML = `<div class="dim" data-close></div><div class="sheet sheet-fixed" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
+  document.body.classList.add("has-layer");
+  L.querySelector("[data-close]").onclick = closeLayer;
+  const sh = L.querySelector(".sheet");
+  onCloseCb = onClose || null;
+  onMount && onMount(sh, closeLayer);
+  const f = sh.querySelector("input,select,textarea,button"); f && f.focus({ preventScroll: true });
+  return sh;
+}
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLayer(); });
+
+/* ---------- búsqueda global ---------- */
+const BUSCA = [
+  ["agenda", "Agenda", a => [a.titulo, a.direccion], a => a.titulo, a => "#agenda/a/" + a.id],
+  ["clientes", "Cliente", c => [c.nombre, c.empresa, c.telefono, c.comuna], c => c.nombre, c => "../#clientes"],
+  ["obras", "Obra", o => [o.nombre, o.cliente, o.direccion], o => o.nombre, o => "../#obras"],
+  ["cotizaciones", "Cotización", c => [c.numero, c.cliente, c.proyecto, c.servicio], c => `COT ${c.numero || ""} ${c.cliente || ""}`, c => "../#cotizaciones"],
+  ["gastos", "Gasto", g => [g.proveedor, g.descripcion, g.folio], g => [g.proveedor, g.descripcion].filter(Boolean).join(", "), g => "../#gastos"],
+];
+export function buscar(S, q) {
+  const k = fold(q).trim(); if (k.length < 2) return [];
+  const out = [];
+  for (const [c, tipo, campos, titulo, ruta] of BUSCA) for (const x of S[c] || []) {
+    if (campos(x).some(v => fold(v).includes(k))) out.push({ tipo, titulo: titulo(x) || "(sin nombre)", ruta: ruta(x) });
+    if (out.length >= 20) return out;
+  }
+  return out;
+}
+function openSearch() {
+  openSheet(`<input id="q" class="search" type="search" placeholder="Buscar cliente, obra, cotización, gasto o actividad" autocomplete="off"><div class="res list"></div>`, sh => {
+    const q = sh.querySelector("#q"), res = sh.querySelector(".res");
+    q.oninput = () => {
+      const R = buscar(store.state, q.value);
+      res.innerHTML = R.length ? R.map(r => `<a class="item linkrow" href="${esc(r.ruta)}"><div class="body"><div class="t">${esc(r.titulo)}</div><div class="d">${esc(r.tipo)}</div></div></a>`).join("")
+        : (q.value.trim().length >= 2 ? `<div class="item"><div class="body"><div class="d">Sin resultados para «${esc(q.value)}»</div></div></div>` : "");
+      res.querySelectorAll("a").forEach(a => a.addEventListener("click", closeLayer));
+    };
+  });
+}
+
+/* ---------- barras de estado ---------- */
+function bars() {
+  $("#sandbox").hidden = !SANDBOX;
+  const nb = $("#netbar");
+  if (store && store.offline) { nb.hidden = false; nb.textContent = store.queue.length ? `Sin señal: ${store.queue.length} cambios por enviar` : "Sin señal: mostrando lo último guardado en este equipo"; }
+  else nb.hidden = true;
+}
+
+/* ---------- contexto para las vistas ---------- */
+function ctx() {
+  const t = today();
+  return { store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout };
+}
+function draw() { bars(); render(ctx()); }
+
+/* ---------- acceso ---------- */
+function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dn_cache"); } catch {} location.reload(); }
+async function start(tok) {
+  store = createStore({ api, sandbox: SANDBOX, tok });
+  window.__dn = store;
+  store.on(() => draw());
+  try { await store.load(); }
+  catch (e) { if (/AUTH/.test(e.message)) { logout(); return; } toast("No se pudieron cargar los datos"); }
+  $("#login").hidden = true; $("#app").hidden = false;
+}
+function showLogin() {
+  $("#app").hidden = true; $("#login").hidden = false;
+  $("#login-form").onsubmit = async e => {
+    e.preventDefault(); const err = $("#login-err"); err.textContent = "";
+    try {
+      const r = await api.login($("#pin").value.trim());
+      try { localStorage.setItem("dn_tok", r.tok) } catch {}
+      await start(r.tok);
+    } catch (x) { err.textContent = /NET/.test(x.message) ? "Sin conexión. Para entrar la primera vez necesitas señal." : "PIN incorrecto"; }
+  };
+}
+
+registerView("hoy", (root, c) => vHoy(root, c));
+registerView("agenda", (root, c, sub) => vAgenda(root, c, sub));
+registerView("obras", (root, c) => seccionPendiente(root, c, "obras"));
+registerView("dinero", (root, c) => seccionPendiente(root, c, "dinero"));
+registerView("mas", (root, c) => vMas(root, c));
+/* cambiar de pantalla (también con el botón Atrás) cierra la hoja abierta */
+window.addEventListener("hashchange", () => { if (!store) return; onCloseCb = null; closeLayer(); draw(); });
+window.addEventListener("online", () => store && store.load().catch(() => {}));
+$("#btn-buscar").onclick = () => store && openSearch();
+$("#fab").onclick = () => store && openQuick(ctx());
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+const tok = (() => { try { return localStorage.getItem("dn_tok") } catch { return null } })();
+if (tok) start(tok); else showLogin();

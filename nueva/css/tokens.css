@@ -1,0 +1,48 @@
+/* DrycoChile · tokens de diseño
+   Materia prima: membrana, hormigón y cinta métrica. Azul marino de la marca para el marco,
+   azul de la marca solo para acciones. Estados con los colores de una obra: sellado, atención, filtración. */
+:root{
+  --navy:#0B1630;        /* marca: marco, cabeceras */
+  --navy-2:#16244A;      /* marca, un tono arriba */
+  --blue:#1f3bff;        /* marca: acciones */
+  --blue-soft:#ECEFFF;
+  --ink-action:#1f3bff;  /* texto de botones suaves */
+  --bg:#F6F7F9;          /* claro y limpio */
+  --surface:#FFFFFF;
+  --line:#E3E7EE;
+  --text:#0E1726;
+  --muted:#5B6678;
+  --ok:#11905E;          /* sellado */
+  --ok-soft:#E3F4EC;
+  --warn:#B97806;        /* atención */
+  --warn-soft:#FBF0D9;
+  --bad:#C93A3A;         /* filtración */
+  --bad-soft:#FBE6E6;
+  --tape:#C9D2FF;        /* regla del día */
+  --head-bg:#FFFFFF; --head-ink:#0B1630; --head-sub:#5B6678; --ruler-bg:#EEF1F6; --ruler-now:#0B1630;
+  --card-border:transparent; --card-shadow:0 1px 2px rgba(11,22,48,.06),0 4px 14px rgba(11,22,48,.05); --bar-bg:#FFFFFF;
+
+  /* tipos de actividad */
+  --t-visita:#1f3bff; --t-inicio:#11905E; --t-trabajo:#5BAE8A; --t-revision:#7A4FD6;
+  --t-entrega:#E0702A; --t-seguimiento:#4F6D8F; --t-compra:#8A6440; --t-otro:#8792A2;
+
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --fs-xs:12px; --fs-sm:14px; --fs-md:16px; --fs-lg:19px; --fs-xl:24px; --fs-xxl:32px;
+  --r-sm:8px; --r-md:14px; --r-lg:22px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
+  --tap:48px;
+  --shadow-sheet:0 -8px 30px rgba(11,22,48,.18);
+}
+/* modo oscuro: automático según el celular, o elegido a mano (data-theme) */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#0A1122; --surface:#121C33; --line:#22304F; --text:#E8ECF4; --muted:#9AA6BC;
+  --blue:#4D6BFF; --blue-soft:#1C2A66; --ink-action:#B4C2FF; --ok:#2BC48A; --ok-soft:#0F2E24; --warn:#E3A62F; --warn-soft:#33270C; --bad:#F06464; --bad-soft:#3A1A1E;
+  --tape:#F2C230; --head-bg:linear-gradient(160deg,#16244A,#0B1630); --head-ink:#FFFFFF; --head-sub:#B7C2DA; --ruler-bg:#16244A; --ruler-now:#FFFFFF;
+  --card-border:#22304F; --card-shadow:none; --bar-bg:#0E1730;
+}}
+:root[data-theme=dark]{
+  --bg:#0A1122; --surface:#121C33; --line:#22304F; --text:#E8ECF4; --muted:#9AA6BC;
+  --blue:#4D6BFF; --blue-soft:#1C2A66; --ink-action:#B4C2FF; --ok:#2BC48A; --ok-soft:#0F2E24; --warn:#E3A62F; --warn-soft:#33270C; --bad:#F06464; --bad-soft:#3A1A1E;
+  --tape:#F2C230; --head-bg:linear-gradient(160deg,#16244A,#0B1630); --head-ink:#FFFFFF; --head-sub:#B7C2DA; --ruler-bg:#16244A; --ruler-now:#FFFFFF;
+  --card-border:#22304F; --card-shadow:none; --bar-bg:#0E1730;
+}
