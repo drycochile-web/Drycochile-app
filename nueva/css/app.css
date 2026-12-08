@@ -184,6 +184,7 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 .notas p{white-space:pre-wrap}
 .seg button[aria-selected=true]{background:var(--navy);color:#fff}
 :root[data-theme=dark] .seg button[aria-selected=true]{background:var(--blue)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button[aria-selected=true]{background:var(--blue)}}
 .masev{font-size:11px;font-weight:700;color:var(--muted);padding-left:4px}
 .cal-month .d{cursor:pointer}
 .ledger .unlock{width:100%;background:var(--blue-soft);border:0;cursor:pointer;color:var(--ink-action);border-radius:var(--r-md) var(--r-md) 0 0}
@@ -193,6 +194,7 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:650;font-size:var(--fs-sm);cursor:pointer;color:var(--text);min-height:36px}
 .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 :root[data-theme=dark] .chip.on{background:var(--blue);border-color:var(--blue)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .chip.on{background:var(--blue);border-color:var(--blue)}}
 .card{background:var(--surface);border-radius:var(--r-md);margin:0 var(--sp-4);border:1px solid var(--card-border);box-shadow:var(--card-shadow)}
 .card.pad{padding:var(--sp-4)}
 .pbar{margin:6px 0 12px}
