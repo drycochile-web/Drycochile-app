@@ -16,12 +16,13 @@ const LINKS = [
 let PER = "todo";
 const pc = (a, b) => b ? ` <span class="mini">(${Math.round(100 * a / b)} %)</span>` : "";
 
+const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 function embudo(D, tit, keyFn, L) {
   const G = {};
   L.forEach(r => { const k = keyFn(r), g = G[k] = G[k] || { n: 0, con: 0, vis: 0, cot: 0, des: 0, A: [] }, x = D.solEtapas(r); g.n++; if (x.con) g.con++; if (x.vis) g.vis++; if (x.cot) g.cot++; if (x.des) g.des++; g.A = g.A.concat(x.ac); });
   const K = Object.keys(G).sort((a, b) => G[b].n - G[a].n);
-  return `<div class="tscroll"><table class="mt"><thead><tr><th>${esc(tit)}</th><th class="n">Solicitudes</th><th class="n">Contactadas</th><th class="n">Visita</th><th class="n">Cotizadas</th><th class="n">Aceptadas</th><th class="n">Neto aceptado</th><th class="n">Descartadas</th></tr></thead><tbody>${K.map(k => { const g = G[k], ac = D.cotProy(g.A);
-    return `<tr><td><b>${esc(k)}</b></td><td class="n">${g.n}</td><td class="n">${g.con}${pc(g.con, g.n)}</td><td class="n">${g.vis}${pc(g.vis, g.n)}</td><td class="n">${g.cot}${pc(g.cot, g.n)}</td><td class="n">${ac.n}</td><td class="n">${D.money(ac.neto)}</td><td class="n">${g.des}</td></tr>`; }).join("")}</tbody></table></div>`;
+  return `<div class="list" data-emb="${esc(tit)}">${K.map(k => { const g = G[k], ac = D.cotProy(g.A);
+    return `<div class="item"><div class="body"><div class="t">${esc(k)}</div><div class="d">${pl(g.n, "solicitud", "solicitudes")}, ${pl(g.con, "contactada", "contactadas")}${pc(g.con, g.n)}, ${g.vis} con visita, ${pl(g.cot, "cotizada", "cotizadas")}${g.des ? `, ${pl(g.des, "descartada", "descartadas")}` : ""}</div></div><div class="act" style="text-align:right"><b class="num">${ac.n ? D.money(ac.neto) : "—"}</b><div class="mini">${pl(ac.n, "aceptada", "aceptadas")}</div></div></div>`; }).join("")}</div>`;
 }
 function origen(D, S) {
   const G = {};
@@ -29,9 +30,9 @@ function origen(D, S) {
   const sumA = g => g.A.reduce((s, c) => s + (+c.neto || 0), 0);
   const K = Object.keys(G).sort((a, b) => sumA(G[b]) - sumA(G[a]) || G[b].L.length - G[a].L.length);
   if (!K.length) return "";
-  return `<div class="sec">Origen de los clientes</div><div class="card" style="margin:0 var(--sp-4)"><div class="tscroll"><table class="mt"><thead><tr><th>Canal</th><th class="n">Clientes</th><th class="n">Proyectos</th><th class="n">Aceptados</th><th class="n">Neto aceptado</th></tr></thead><tbody>${K.map(k => { const g = G[k], pr = D.cotProy(g.L), ac = D.cotProy(g.A), dec = g.L.filter(c => c.estado === "Aceptada" || c.estado === "Rechazada").length;
-    return `<tr><td><b>${esc(k)}</b></td><td class="n">${Object.keys(g.cli).length}</td><td class="n">${pr.n}</td><td class="n">${ac.n}${dec ? ` <span class="mini">(${Math.round(100 * g.A.length / dec)} %)</span>` : ""}</td><td class="n">${D.money(ac.neto)}</td></tr>`; }).join("")}</tbody></table></div>
-    <p class="mini mpad">El canal sale de la solicitud del cliente o del campo «Origen» de su ficha. Para medir Google Ads, anota «Google Ads» en el canal de cada solicitud que llegue por anuncio.</p></div>`;
+  return `<div class="sec">Origen de los clientes</div><div class="list">${K.map(k => { const g = G[k], pr = D.cotProy(g.L), ac = D.cotProy(g.A), dec = g.L.filter(c => c.estado === "Aceptada" || c.estado === "Rechazada").length;
+    return `<div class="item"><div class="body"><div class="t">${esc(k)}</div><div class="d">${pl(Object.keys(g.cli).length, "cliente", "clientes")}, ${pl(pr.n, "proyecto cotizado", "proyectos cotizados")}, ${pl(ac.n, "aceptado", "aceptados")}${dec ? ` (${Math.round(100 * g.A.length / dec)} % de los decididos)` : ""}</div></div><b class="act num">${D.money(ac.neto)}</b></div>`; }).join("")}</div>
+    <p class="mini" style="margin:var(--sp-2) var(--sp-4)">El canal sale de la solicitud del cliente o del campo «Origen» de su ficha. Para medir Google Ads, anota «Google Ads» en el canal de cada solicitud que llegue por anuncio.</p>`;
 }
 export function vMarketing(root, ctx) {
   const S = ctx.S, D = makeDocs({ today: ctx.today, S }), r = (S.marketing || []).find(x => x.id === "resumen");
@@ -40,9 +41,9 @@ export function vMarketing(root, ctx) {
   const grupos = {}; ((r && r.metricas) || []).forEach(m => (grupos[m.canal] = grupos[m.canal] || []).push(m));
   root.innerHTML = `<div class="pagehead"><a class="back" href="#mas">‹ Más</a><h1>Marketing</h1><p>De dónde llegan los clientes, accesos a tus canales y el último resumen de resultados.</p></div>
   <div class="sec">De la búsqueda a la obra</div>
-  <div class="chips" style="margin:0 var(--sp-4) var(--sp-2)">${[["todo", "Todo"], ["365", "12 meses"], ["90", "90 días"]].map(p => `<button class="chip${PER === p[0] ? " on" : ""}" data-per="${p[0]}">${p[1]}</button>`).join("")}</div>
-  <div class="card" data-embudo style="margin:0 var(--sp-4)">${L.length ? `<p class="mini mpad">Por página del sitio</p>${embudo(D, "Página", D.solPagina, L)}<p class="mini mpad">Por canal</p>${embudo(D, "Canal", x => D.canalNorm([x.canal, x.origen].filter(Boolean).join(" ")), L)}
-    <p class="mini mpad">Cada solicitud cuenta según hasta dónde llegó: contactada, con visita técnica, cotizada y aceptada. Es exacto si cada solicitud se mueve de estado y se asocia a su cliente.</p>` : `<p class="mini mpad">No hay solicitudes en este período.</p>`}</div>
+  <div class="chips">${[["todo", "Todo"], ["365", "12 meses"], ["90", "90 días"]].map(p => `<button class="chip${PER === p[0] ? " on" : ""}" data-per="${p[0]}">${p[1]}</button>`).join("")}</div>
+  <div data-embudo>${L.length ? `<p class="mini" style="margin:var(--sp-2) var(--sp-4)">Por página del sitio</p>${embudo(D, "Página", D.solPagina, L)}<p class="mini" style="margin:var(--sp-3) var(--sp-4) var(--sp-2)">Por canal</p>${embudo(D, "Canal", x => D.canalNorm([x.canal, x.origen].filter(Boolean).join(" ")), L)}
+    <p class="mini" style="margin:var(--sp-2) var(--sp-4)">Cada solicitud cuenta según hasta dónde llegó. Es exacto si cada solicitud se mueve de estado y se asocia a su cliente.</p>` : `<div class="list"><div class="item"><div class="body"><div class="d">No hay solicitudes en este período.</div></div></div></div>`}</div>
   ${origen(D, S)}
   <div class="sec">Tus canales</div>
   <div class="list">${LINKS.map(l => `<a class="item linkrow" href="${esc(l[2])}" target="_blank" rel="noopener"><div class="body"><div class="t">${esc(l[0])}</div><div class="d">${esc(l[1])}</div></div><div class="act mini">Abrir</div></a>`).join("")}</div>

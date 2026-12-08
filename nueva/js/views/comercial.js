@@ -7,6 +7,7 @@ import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js
 import { formActividad, formCliente, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
 const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
+const m2txt = v => String(v).replace(/\s*m(2|²|t2|ts2)?\.?\s*$/i, "").trim() + " m²";
 const EST_SOL = ["Nueva", "Por cotizar", "En contacto", "Visita agendada", "Cotizada", "Descartada"];
 const EST_COT = [["Enviada", "Enviadas"], ["Aceptada", "Aceptadas"], ["Borrador", "Borradores"], ["Rechazada", "Rechazadas"], ["Vencida", "Vencidas"], ["todas", "Todas"]];
 const PILL = { "Aceptada": "ok", "Enviada": "", "Rechazada": "bad", "Vencida": "warn", "Borrador": "" };
@@ -21,7 +22,7 @@ function solicitudes(ctx) {
   const L = (S.solicitudes || []).filter(s => s.estado !== "Descartada").sort((a, b) => EST_SOL.indexOf(a.estado) - EST_SOL.indexOf(b.estado) || String(b.fecha || "").localeCompare(String(a.fecha || "")));
   return `<div class="card pad" data-embudo><div class="t" style="font-weight:700;margin-bottom:6px">Últimos 90 días</div>
     <div class="funnel">${[["Solicitudes", E.sol], ["Visitas hechas", E.vis], ["Cotizaciones", E.cot != null ? E.cot : E.cotN], ["Aceptadas", E.ac != null ? E.ac : E.acN]].map(([n, v]) => `<div><b class="num">${+v || 0}</b><span>${n}</span></div>`).join("")}</div></div>
-  <div class="sec">Por atender</div><div class="list">${L.length ? L.map(s => `<a class="item linkrow" href="#comercial/solicitudes/${esc(s.id)}" data-sol="${esc(s.id)}"><div class="body"><div class="t">${esc(s.nombre || "Sin nombre")}</div><div class="d">${esc([s.comuna, [].concat(s.servicios || []).join(", "), s.m2 ? s.m2 + " m²" : "", s.fecha ? fdate(s.fecha) : ""].filter(Boolean).join(", "))}</div></div><span class="pill ${s.estado === "Nueva" ? "warn" : ""}">${esc(s.estado || "Nueva")}</span></a>`).join("") : `<div class="item"><div class="body"><div class="d">No hay solicitudes por atender.</div></div></div>`}</div>`;
+  <div class="sec">Por atender</div><div class="list">${L.length ? L.map(s => `<a class="item linkrow" href="#comercial/solicitudes/${esc(s.id)}" data-sol="${esc(s.id)}"><div class="body"><div class="t">${esc(s.nombre || "Sin nombre")}</div><div class="d">${esc([s.comuna, [].concat(s.servicios || []).join(", "), s.m2 ? m2txt(s.m2) : "", s.fecha ? fdate(s.fecha) : ""].filter(Boolean).join(", "))}</div></div><span class="pill ${s.estado === "Nueva" ? "warn" : ""}">${esc(s.estado || "Nueva")}</span></a>`).join("") : `<div class="item"><div class="body"><div class="d">No hay solicitudes por atender.</div></div></div>`}</div>`;
 }
 function solFicha(root, ctx, s) {
   const tel = telWa(s.telefono), cl = s.clienteId && ctx.store.byId("clientes", s.clienteId);
@@ -86,7 +87,7 @@ function cotizaciones(ctx, est) {
   const L = (S.cotizaciones || []).filter(c => est === "todas" || c.estado === est).sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || String(b.numero).localeCompare(String(a.numero)));
   return `<div class="chips">${EST_COT.map(([k, n]) => `<button class="chip${k === est ? " on" : ""}" data-cest="${k}">${n} <span class="mini">${k === "todas" ? (S.cotizaciones || []).length : (S.cotizaciones || []).filter(c => c.estado === k).length}</span></button>`).join("")}</div>
   <div class="actgrid"><a class="btn btn-pri" href="#comercial/cotizar/nueva">Nueva cotización</a><a class="btn" href="#comercial/costos">Costos y margen</a><a class="btn" href="#comercial/impelast">Impelast</a></div>
-  <div class="list">${L.map(c => `<a class="item linkrow" href="#comercial/cotizaciones/${esc(c.id)}" data-cot="${esc(c.id)}"><div class="body"><div class="t">COT ${esc(c.numero || "")}, ${esc(nom(c.clienteId) || c.cliente || "")}</div><div class="d">${esc([c.servicio, c.m2 ? c.m2 + " m²" : "", fdate(c.fecha)].filter(Boolean).join(", "))}</div></div><div class="act" style="text-align:right"><b class="num">${$m(c.neto)}</b><br><span class="pill ${PILL[c.estado] || ""}">${esc(c.estado || "")}</span></div></a>`).join("") || `<div class="item"><div class="body"><div class="d">No hay cotizaciones en este estado.</div></div></div>`}</div>`;
+  <div class="list">${L.map(c => `<a class="item linkrow" href="#comercial/cotizaciones/${esc(c.id)}" data-cot="${esc(c.id)}"><div class="body"><div class="t">COT ${esc(c.numero || "")}, ${esc(nom(c.clienteId) || c.cliente || "")}</div><div class="d">${esc([c.servicio, c.m2 ? m2txt(c.m2) : "", fdate(c.fecha)].filter(Boolean).join(", "))}</div></div><div class="act" style="text-align:right"><b class="num">${$m(c.neto)}</b><br><span class="pill ${PILL[c.estado] || ""}">${esc(c.estado || "")}</span></div></a>`).join("") || `<div class="item"><div class="body"><div class="d">No hay cotizaciones en este estado.</div></div></div>`}</div>`;
 }
 function cotFicha(root, ctx, c) {
   const S = ctx.S, $m = n => ctx.privado ? OCULTO : money(n), cl = (S.clientes || []).find(x => x.id === c.clienteId) || {}, tel = telWa(cl.telefono), o = obraDe(S, c.id);
@@ -94,7 +95,7 @@ function cotFicha(root, ctx, c) {
   const d = c.fecha ? dias(c.fecha, ctx.today) : null, who = String(cl.contacto || cl.nombre || "").split(/\s+/)[0];
   const seg = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(`Hola${who ? " " + who : ""}, ¿cómo estás? Te escribe Nicolás Vergara de Drycochile. ¿Pudiste revisar la cotización ${c.numero || ""}? Quedo atento a tus dudas.`)}` : "";
   root.innerHTML = `<div class="pagehead"><a class="back" href="#comercial/cotizaciones">‹ Cotizaciones</a><h1>COT ${esc(c.numero || "")}</h1>
-    <p>${esc([cl.nombre || c.cliente, c.servicio, c.m2 ? c.m2 + " m²" : ""].filter(Boolean).join(", "))}</p><p><span class="pill ${PILL[c.estado] || ""}">${esc(c.estado || "")}</span>${c.fecha ? ` ${esc(fdate(c.fecha))}` : ""}${c.estado === "Enviada" && d != null ? `, ${d} días sin respuesta` : ""}</p></div>
+    <p>${esc([cl.nombre || c.cliente, c.servicio, c.m2 ? m2txt(c.m2) : ""].filter(Boolean).join(", "))}</p><p><span class="pill ${PILL[c.estado] || ""}">${esc(c.estado || "")}</span>${c.fecha ? ` ${esc(fdate(c.fecha))}` : ""}${c.estado === "Enviada" && d != null ? `, ${d} días sin respuesta` : ""}</p></div>
   <div class="ledger" data-cotficha>
     <div class="row main"><span>Valor neto</span><b class="num">${$m(c.neto)}</b></div>
     <div class="row"><span>${sinIva ? "Total (sin IVA)" : "Total con IVA"}</span><b class="num">${$m(total)}</b></div>

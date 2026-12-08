@@ -18,7 +18,7 @@ export function vAnalisis(root, ctx) {
   <div class="chips"><button class="chip${todas ? "" : " on"}" data-terminadas>Obras terminadas</button><button class="chip${todas ? " on" : ""}" data-todas>Todas las obras</button></div>
   <div data-rent data-dim-on="${dim}" data-alcance="${todas ? "todas" : "terminadas"}">
     <div class="list">${L.map(fila).join("") || `<div class="item"><div class="body"><div class="d">Aún no hay obras ${todas ? "" : "terminadas "}para comparar.</div></div></div>`}</div>
-    ${R.total.n ? `<p class="meta" style="margin:10px 4px 0">Total: ${R.total.n} ${R.total.n === 1 ? "obra" : "obras"}, ganancia ${$m(R.total.ganancia)}, margen ${pct(R.total.margen)}.</p>` : ""}
+    ${R.total.n ? `<p class="meta" style="margin:10px var(--sp-4) 0">Total: ${R.total.n} ${R.total.n === 1 ? "obra" : "obras"}, ganancia ${$m(R.total.ganancia)}, margen ${pct(R.total.margen)}.</p>` : ""}
   </div>
   <div data-dups><div class="pagehead" style="margin-top:18px"><h2>Posibles duplicados</h2><p>Mismo teléfono, correo o nombre. Revísalos y deja uno solo.</p></div>
     ${dups("Clientes", D.clientes, "#comercial/clientes/")}${dups("Solicitudes", D.solicitudes, "#comercial/solicitudes/")}

@@ -61,7 +61,7 @@ export function alertas(M, today) {
     add("warn", "fijo", `Gasto fijo por registrar: ${f.nombre || "Gasto fijo"}`, money(f.monto) + (f.dia ? ", se paga el día " + f.dia : ""), "#dinero/fijos", f.id); });
   M.flowPend().forEach(x => add("info", "flow", "Comisión de Flow por registrar", `Cobro de ${money(x.monto)} pagado con Flow`, "#dinero/cobros", x.id));
   S.obras.filter(o => o.estado === "Terminada" && o.termino && o.termino >= addDays(today, -60) && M.cierreEst(o).falta.length).sort((a, b) => (b.termino || "").localeCompare(a.termino || "")).forEach(o => { const e = M.cierreEst(o);
-    add("info", "cierre", `Cierre de obra: ${o.nombre} (${e.n} de ${e.tot})`, "Falta: " + e.falta.map(x => x.l.toLowerCase()).join(", "), "#obras/" + o.id, o.id); });
+    add("info", "cierre", `Cierre de obra: ${o.nombre} (${e.n} de ${e.tot})`, "Falta: " + e.falta.map(x => x.l.charAt(0).toLowerCase() + x.l.slice(1)).join(", "), "#obras/" + o.id, o.id); });
 
   const cots = S.cotizaciones.slice().sort((x, y) => (+y.neto || 0) - (+x.neto || 0));
   for (const c of cots) {

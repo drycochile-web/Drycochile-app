@@ -11,7 +11,7 @@ def main():
         ctx, pg, errs = open_app(b, base, D, calls)
         pg.goto(base + "/nueva/#mas"); pg.wait_for_selector("a[href='#mas/marketing']")
         pg.goto(base + "/nueva/#mas/marketing"); pg.wait_for_selector("[data-embudo]")
-        n_todo = pg.locator("[data-embudo] tbody tr").count()
+        n_todo = pg.locator("[data-embudo] .item").count()
         assert n_todo > 0, "embudo vacío"
         pg.click("[data-per='90']"); pg.wait_for_selector("[data-per='90'].on")
         assert "Nota de prueba" in pg.inner_text("#view") and "123" in pg.inner_text("#view")

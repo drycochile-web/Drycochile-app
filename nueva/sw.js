@@ -1,5 +1,5 @@
 /* DrycoChile app nueva: funciona sin señal; siempre busca la versión nueva primero. */
-const C = "dn-v21";
+const C = "dn-v22";
 const CORE = ["./", "index.html", "manifest.webmanifest", "css/tokens.css", "css/app.css",
   "js/shell.js", "js/router.js", "js/priv.js", "js/foto.js", "js/config.js", "js/util.js", "js/api.js", "js/store.js",
   "js/calc/motor.js", "js/calc/alertas.js", "js/calc/agenda.js",

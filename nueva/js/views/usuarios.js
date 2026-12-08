@@ -27,7 +27,7 @@ export function vUsuarios(root, ctx) {
   <p class="mini" style="margin:var(--sp-3) var(--sp-4)">${RO.map(r => `<b>${r}:</b> ${RDESC[r]}`).join("<br>")}<br>Si alguien deja de trabajar contigo, desactívalo y su acceso se corta de inmediato.</p>
   <div class="sec">Respaldo de datos</div><div class="card pad">
     <p class="d">Respaldo automático: todos los domingos a las 22:00 se guarda una copia completa en tu Drive (carpeta Respaldos, se conservan las últimas 12). Antes de un cambio grande puedes hacer una copia adicional.</p>
-    <div class="actgrid" style="margin:var(--sp-3) 0 0;grid-template-columns:1fr 1fr"><button class="btn" data-backup>Respaldar en Drive</button><button class="btn" data-bkdl>Descargar al teléfono</button><label class="btn">Cargar un respaldo<input type="file" id="impfile" accept=".json,application/json" hidden></label></div>
+    <div class="actgrid" style="grid-template-columns:1fr"><button class="btn" data-backup>Respaldar en Drive</button><button class="btn" data-bkdl>Descargar al teléfono</button><label class="btn">Cargar un respaldo<input type="file" id="impfile" accept=".json,application/json" hidden></label></div>
     <p class="mini" data-impmsg style="margin-top:8px">${impMsg}</p>${IMP ? `<button class="btn btn-pri btn-big" data-impgo>Cargar respaldo</button>` : ""}</div>
   <div style="height:var(--sp-6)"></div>`;
   const otra = () => vUsuarios(root, ctx), $ = s => root.querySelector(s), err = t => { const e = $("[data-uerr]"); if (e) e.textContent = t; };

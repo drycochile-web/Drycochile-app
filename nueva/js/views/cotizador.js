@@ -201,7 +201,7 @@ export function vCostos(root, ctx) {
   const f = (k, l, u) => `<div class="field"><label for="cz_${k}">${esc(l)}</label><input id="cz_${k}" data-cz="${k}" inputmode="decimal" value="${esc(cz[k] == null ? "" : String(cz[k]))}"><small>${esc(u)}</small></div>`;
   const real = D.costoM2Data(), rs = real.L.find(g => g.k === cz.sistema);
   root.innerHTML = `<div class="pagehead"><a class="back" href="#comercial/cotizar">‹ Cotización</a><h1>Costos y margen</h1><p>Materiales, mano de obra y ganancia de un sistema.</p></div>
-  <div class="actgrid"><button class="btn" data-czsave>Guardar como valores por defecto</button><button class="btn" data-ksgocz>Simular caja</button><button class="btn btn-pri" data-czmk>Crear cotización</button></div>
+  <div class="actgrid"><button class="btn" data-czsave>Guardar valores</button><button class="btn" data-ksgocz>Simular caja</button><button class="btn btn-pri" data-czmk>Crear cotización</button></div>
   <div class="sec">Datos de la obra</div><div class="card pad"><div class="form" style="margin-top:0">
     <div class="field"><label for="cz_servicio">Servicio</label><select id="cz_servicio" data-czs="servicio">${opts(D.SERV, cz.servicio)}</select></div>
     <div class="field"><label for="cz_sistema">Sistema</label><select id="cz_sistema" data-czs="sistema">${opts(D.sistList().filter(x => x !== "General"), cz.sistema)}</select></div>
