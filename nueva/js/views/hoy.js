@@ -34,12 +34,13 @@ function accion(ctx, a) {
   if (a.tipo === "cobro") { const u = waCobro(S, M, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""; }
   if (a.tipo === "cotFria") { const u = waCot(S, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : `<a class="btn act" href="#comercial/cotizaciones/${esc(a.id)}">Ver</a>`; }
   if (a.tipo === "obraCosto" || a.tipo === "faltaPrevisto") return `<a class="btn act" href="#obras/${esc(a.id)}">Ver</a>`;
+  if (a.tipo === "solicitud") return `<a class="btn act" href="#comercial/solicitudes/${esc(a.id)}">Atender</a>`;
   if (a.tipo === "gastoSinObra") return `<a class="btn act" href="#dinero/gastos">Revisar</a>`;
   return "";
 }
 
 const MAXG = 3;
-const NOMBRE = { cotFria: "cotizaciones más", cobroVisita: "visitas más", cobro: "cobros más", obraCosto: "obras más", faltaPrevisto: "obras más" };
+const NOMBRE = { solicitud: "solicitudes más", cotFria: "cotizaciones más", cobroVisita: "visitas más", cobro: "cobros más", obraCosto: "obras más", faltaPrevisto: "obras más" };
 /* Agrupa por tipo en el orden de gravedad; dentro de cada tipo, lo más importante primero. */
 function grupos(A) {
   const G = [], idx = {};

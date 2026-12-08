@@ -60,3 +60,17 @@ test("obra con costo previsto y sin nombre no muestra undefined", () => {
   const A = alertas(makeMotor(S, { today: T }), T);
   assert.ok(A.length && A.every(a => !/undefined/.test(a.titulo + a.detalle)), JSON.stringify(A));
 });
+test("solicitudes nuevas: garantía y filtración activa primero, como la app actual", () => {
+  const S = base();
+  S.solicitudes = [
+    { id: "s1", nombre: "Normal", estado: "Nueva", fecha: "2026-12-07" },
+    { id: "s2", nombre: "Filtra", estado: "Nueva", urgencia: "Tengo una filtración activa", fecha: "2026-12-06" },
+    { id: "s3", nombre: "Garantía", estado: "Por cotizar", mensaje: "REPORTE EN GARANTÍA", fecha: "2026-12-05" },
+    { id: "s4", nombre: "Ya contactada", estado: "En contacto", fecha: "2026-12-04" },
+    { id: "s5", nombre: "Sin estado", fecha: "2026-12-08" },
+  ];
+  const A = alertas(makeMotor(S, { today: T }), T).filter(a => a.tipo === "solicitud");
+  assert.deepEqual(A.map(a => a.id), ["s3", "s2", "s5", "s1"]);
+  assert.equal(A[0].nivel, "bad"); assert.equal(A[1].nivel, "bad"); assert.equal(A[2].nivel, "warn");
+  assert.match(A[0].titulo, /Garantía/);
+});

@@ -5,9 +5,20 @@ const ORD = { bad: 0, warn: 1, info: 2 };
 const dias = (desde, hasta) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5);
 const ACTIVA = { "Programada": 1, "En curso": 1 };
 
+/* mismo criterio que la app actual (solTipo / solPrio) */
+export const solTipo = r => r.tipoCaso || (/REPORTE EN GARANT/i.test((r.mensaje || "") + " " + (r.origen || "")) ? "Garantía (postventa)" : (/activa/i.test(r.urgencia || "") ? "Filtración activa" : ""));
+const solPrio = r => { const t = solTipo(r); return t === "Garantía (postventa)" ? 2 : t === "Filtración activa" ? 1 : 0; };
+
 export function alertas(M, today) {
   const S = M.S, out = [];
   const add = (nivel, tipo, titulo, detalle, ruta, id) => out.push({ nivel, tipo, titulo, detalle: detalle || "", ruta: ruta || "", id: id || "" });
+
+  const nuevas = (S.solicitudes || []).filter(x => !x.estado || x.estado === "Nueva" || x.estado === "Por cotizar")
+    .sort((a, b) => solPrio(b) - solPrio(a) || ((b.fecha || "") + (b.hora || "")).localeCompare((a.fecha || "") + (a.hora || "")));
+  for (const s of nuevas) {
+    const t = solTipo(s);
+    add(t ? "bad" : "warn", "solicitud", (t ? t + ": " : "Solicitud nueva: ") + (s.nombre || "sin nombre"), [s.comuna, [].concat(s.servicios || []).join(", "), s.canal || s.origen, s.fecha ? s.fecha.split("-").reverse().join("-") : ""].filter(Boolean).join(", "), "#comercial/solicitudes/" + s.id, s.id);
+  }
 
   for (const o of S.obras) {
     if (o.estado === "Terminada") continue;

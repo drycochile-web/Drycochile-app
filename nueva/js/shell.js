@@ -125,6 +125,10 @@ registerView("comercial", (root, c, sub) => vComercial(root, c, sub));
 /* cambiar de pantalla (también con el botón Atrás) cierra la hoja abierta */
 window.addEventListener("hashchange", () => { if (!store) return; onCloseCb = null; closeLayer(); draw(); });
 window.addEventListener("online", () => store && store.load().catch(() => {}));
+/* como la app actual: al volver a la app y cada 90 s se trae lo nuevo (solicitudes de la web, cambios desde otro equipo) */
+const refrescar = () => { if (store && store.loaded && document.visibilityState === "visible" && !document.body.classList.contains("has-layer")) store.load().catch(() => {}); };
+document.addEventListener("visibilitychange", refrescar);
+setInterval(refrescar, 90000);
 setInterval(() => { if (store && store.queue.length && navigator.onLine !== false) store.flush().then(() => store.load()).catch(() => {}); }, 45000);
 $("#btn-buscar").onclick = () => store && openSearch();
 $("#fab").onclick = () => store && openQuick(ctx());

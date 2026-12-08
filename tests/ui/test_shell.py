@@ -22,6 +22,12 @@ def main():
         assert 1 <= res.count() <= 20, res.count()
         assert any("Edificio Prueba" in r.inner_text() for r in res.all())
         pg.keyboard.press("Escape")
+        # lo que llega desde la web aparece al volver a la app (como la app actual)
+        D["solicitudes"].append({"id": "t-web", "nombre": "Solicitud Web Prueba", "estado": "Nueva", "urgencia": "Tengo una filtración activa", "fecha": "2026-12-08"})
+        pg.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(800)
+        assert pg.evaluate("() => !!window.__dn.byId('solicitudes','t-web')"), "no se trajo la solicitud nueva"
+        pg.goto(base + "/nueva/#hoy"); pg.wait_for_selector("#atencion")
+        assert "Filtración activa: Solicitud Web Prueba" in pg.locator("#atencion").inner_text()
         # navegación
         pg.click(".tabbar a[href='#agenda']"); pg.wait_for_selector("#view[data-route=agenda]")
         pg.click(".tabbar a[href='#hoy']"); pg.wait_for_selector("#view[data-route=hoy]")
