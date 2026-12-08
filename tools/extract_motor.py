@@ -4,7 +4,7 @@ import re, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 s = (ROOT / "index.html").read_text(encoding="utf-8")
 body = s[s.find("})();") + 5:]
-ROOTS = ["obraCalc", "obraRes", "porCobrarRes", "cobTramos", "contaMes", "misMes", "proyCaja", "gastoNum", "costoPrev", "costoReal", "pagado", "cierreEst", "revAnual"]
+ROOTS = ["obraCalc", "obraRes", "porCobrarRes", "cobTramos", "contaMes", "misMes", "proyCaja", "gastoNum", "costoPrev", "costoReal", "pagado", "cierreEst", "revAnual", "misAnio", "flowPend", "flowRate", "idpcRate", "fijosEst", "fijoNum", "fijoGastos", "fijoAplica", "fijoAnual", "mesLabel"]
 SKIP = {"today"}
 defs = {}
 for m in re.finditer(r'(?m)^\s*function ([A-Za-z_$][\w$]*)\s*\(', body): defs.setdefault(m.group(1), m.start())

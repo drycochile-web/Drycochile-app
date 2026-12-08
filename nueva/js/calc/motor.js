@@ -50,6 +50,8 @@ function fijoDesde(f){return f.desde||(f.creado?iso(new Date(+f.creado)).slice(0
 function fijoGastos(f,m){var lo=fijoAnual(f)?addMonths(m+"-01",-11).slice(0,7):m;return S.gastos.filter(function(g){var gm=(g.fecha||"").slice(0,7);return g.fijoId===f.id&&gm>=lo&&gm<=m})}
 function fijoNum(f,m){return gastoNum({documento:f.documento||"Sin documento",total:Math.round((+f.monto||0)/(fijoAnual(f)?12:1)),fecha:(m||today().slice(0,7))+"-01"})}
 function fijosEst(m){return S.fijos.filter(function(f){return fijoAplica(f,m)&&!fijoGastos(f,m).length}).map(function(f){var k=fijoNum(f,m);return {id:f.id,nombre:f.nombre||"Gasto fijo",cat:f.categoria||"",doc:f.documento||"",neto:k.neto,total:k.total}})}
+function flowPend(){return S.cobros.filter(function(x){return pagado(x)&&/^Flow/.test(x.medio||"")&&!S.gastos.some(function(g){return g.comisionDe===x.id})&&!x.sinComision})}
+function flowRate(){var c=byId("config","renta")||{};return +c.flowPct>0?+c.flowPct:3.19}
 function gInterno(g){return g.documento==="Saldo de otra obra"||g.documento==="Salida de bodega"}
 function gItem(g){var k=gastoNum(g);return {c:"gastos",id:g.id,fecha:g.fecha||"",doc:k.doc,folio:g.folio||"",quien:g.proveedor||g.descripcion||g.categoria||"Gasto",det:[g.categoria,g.proveedor&&g.descripcion?String(g.descripcion).split("\n")[0].slice(0,90):""].filter(Boolean).join(" · "),cat:g.categoria||"Otros",desc:String(g.descripcion||"").split("\n")[0].split(/[.(]/)[0].slice(0,70),obra:g.obraId||"",neto:k.neto,iva:k.iva,total:k.total}}
 function gastoIva(g){if(g.iva!=null&&g.iva!=="")return +g.iva||0;return g.documento==="Factura"?Math.round((+g.monto||0)*IVA):0}
@@ -60,6 +62,7 @@ function gastoNum(g){var d=g.documento||"Sin documento";
     if(d==="Boleta de honorarios"){var r=Math.round(t*retRate(g.fecha));return {doc:d,neto:t,iva:0,ret:r,total:t,pago:t-r}}
     return {doc:d,neto:t,iva:0,ret:0,total:t,pago:t}}
   var n=Math.round(+g.monto||0),i=gastoIva(g);return {doc:d,neto:n,iva:i,ret:0,total:n+i,pago:n+i}}
+function idpcRate(y){var c=byId("config","renta")||{};if(c.idpc!=null&&c.idpc!=="")return +c.idpc;y=+y||+today().slice(0,4);return y<=2027?12.5:y===2028?15:25}
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
 function ivaAj(m){var c=byId("config","iva")||{},a=c.ajustes&&c.ajustes[m];return a&&+a.monto?{monto:Math.round(+a.monto),sii:+a.sii||0,fecha:a.fecha||"",nota:a.nota||""}:null}
 function ksCost(c){var p=KS_PRE[String(c.numero||"").replace(/\D/g,"")];return {mat:c.simMat!=null?+c.simMat:(p?p[0]:null),mo:c.simMo!=null?+c.simMo:(p?p[1]:null)}}
@@ -72,6 +75,7 @@ function mesLabel(m,long){return pdate(m+"-01").toLocaleDateString("es-CL",long?
 function mesNext(m){var d=pdate(m+"-01");d.setMonth(d.getMonth()+1);return iso(d).slice(0,7)}
 function mesPrev(m){var d=pdate(m+"-01");d.setMonth(d.getMonth()-1);return iso(d).slice(0,7)}
 function mesesConta(){var ms={};S.cobros.forEach(function(x){var f=fechaVenta(x);if(f)ms[f.slice(0,7)]=1});S.ventas.forEach(function(v){if(v.fecha)ms[v.fecha.slice(0,7)]=1});S.gastos.forEach(function(g){if(g.fecha)ms[g.fecha.slice(0,7)]=1});ms[today().slice(0,7)]=1;return Object.keys(ms).sort()}
+function misAnio(y,hasta){var out=[],acc=0;for(var i=1;i<=12;i++){var m=y+"-"+pad(i);if(m>hasta)break;var r=misMes(m);acc+=r.gan;r.acc=acc;out.push(r)}return out}
 function misMes(m){var k=contaMes(m);
   var OB=S.obras.filter(function(o){return o.estado==="Terminada"&&obraFecha(o).slice(0,7)===m}).map(obraRes).sort(function(a,b){return a.fin.localeCompare(b.fin)});
   var OV=[];S.cobros.forEach(function(x){if(x.obraId&&byId("obras",x.obraId))return;var f=fechaVenta(x)||(pagado(x)?x.fecha||"":"");if(f.slice(0,7)!==m)return;var n=cobroNum(x);OV.push({c:"cobros",id:x.id,fecha:f,doc:n.doc,folio:x.documento||"",quien:cobroQuien(x),det:x.tipo||"",neto:n.neto,iva:n.iva,total:n.total,pag:pagado(x)})});
@@ -123,5 +127,5 @@ function splitIva(t,d){t=Math.round(+t||0);if(d==="Sin documento")return {neto:t
 function sum(a,f){return a.reduce(function(t,x){return t+(+f(x)||0)},0)}
 function ventaNum(v){var d=v.documento||"Boleta",r=splitIva(ventaTotal(v),d);r.doc=d;return r}
 function ventaTotal(v){return Math.round((+v.cantidad||0)*(+v.precioUnit||0)+(+v.despacho||0))}
-  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado, cierreEst, revAnual };
+  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado, cierreEst, revAnual, misAnio, flowPend, flowRate, idpcRate, fijosEst, fijoNum, fijoGastos, fijoAplica, fijoAnual, mesLabel };
 }
