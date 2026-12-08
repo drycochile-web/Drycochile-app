@@ -1,0 +1,7 @@
+.superpowers/
+_test.html
+data*.json
+golden*.json
+/tests/**/*.png
+__pycache__/
+*.pyc
