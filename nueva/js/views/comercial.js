@@ -101,7 +101,7 @@ function cotFicha(root, ctx, c) {
   <div class="ledger" data-cotficha>
     <div class="row main"><span>Valor neto</span><b class="num">${$m(c.neto)}</b></div>
     <div class="row"><span>${sinIva ? "Total (sin IVA)" : "Total con IVA"}</span><b class="num">${$m(total)}</b></div>
-    ${c.m2 ? `<div class="row"><span>Valor neto por m²</span><b class="num">${$m(Math.round(c.neto / c.m2))}</b></div>` : ""}
+    ${c.m2 && c.soloVisita !== "Sí" ? `<div class="row"><span>Valor neto por m²</span><b class="num">${$m(Math.round(c.neto / c.m2))}</b></div>` : ""}
   </div>
   ${c.motivoRechazo ? `<div class="warnbox" style="margin:12px 16px"><span>Motivo de rechazo: ${esc(c.motivoRechazo)}</span></div>` : ""}
   ${o ? `<div class="okbox" style="margin:12px 16px"><span>Obra creada: <a class="link" href="#obras/${esc(o.id)}">${esc(o.nombre)}</a></span></div>` : ""}
