@@ -204,3 +204,77 @@ test("guardar con señal colgada no espera para siempre: pasa a la cola", async 
   assert.ok(Date.now() - t < 2000); assert.equal(st.offline, true); assert.ok(st.queue.length >= 1);
   assert.equal(st.byId("agenda", "a1").fecha, "2026-12-20");
 });
+
+/* ---------- huella del servidor: preguntar si cambió algo antes de traer todo ---------- */
+function servidor({ ver = "h1", conVer = true } = {}) {
+  const S = { ver, datos: DATA };
+  const f = fakeFetch(b => {
+    if (b.fn === "getAll") return { ok: true, r: JSON.stringify({ user: { nombre: "N", rol: "Administrador" }, data: S.datos, ...(conVer ? { ver: S.ver } : {}) }) };
+    if (b.fn === "ver") return conVer ? { ok: true, r: S.ver } : { ok: false, e: "FN" };
+    return { ok: true, r: "ok" };
+  });
+  return { S, f, n: fn => f.calls.filter(c => c.fn === fn).length };
+}
+test("si la huella del servidor no cambió, no vuelve a descargar todos los datos", async () => {
+  const sv = servidor(), st = createStore({ api: createApi({ exec: "e", fetchFn: sv.f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); await st.load(); await st.load();
+  assert.equal(sv.n("getAll"), 1); assert.equal(sv.n("ver"), 2);
+  assert.equal(st.offline, false); assert.ok(st.byId("agenda", "a1"));
+});
+test("si la huella cambió, trae los datos nuevos", async () => {
+  const sv = servidor(), st = createStore({ api: createApi({ exec: "e", fetchFn: sv.f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load();
+  sv.S.ver = "h2"; sv.S.datos = { ...DATA, agenda: [...DATA.agenda, { id: "a9", titulo: "Nueva", fecha: "2026-12-12" }] };
+  await st.load();
+  assert.equal(sv.n("getAll"), 2); assert.ok(st.byId("agenda", "a9"));
+  await st.load(); assert.equal(sv.n("getAll"), 2, "con la huella nueva ya guardada no vuelve a traer todo");
+});
+test("con un servidor sin huella sigue funcionando y no insiste en preguntarla", async () => {
+  const sv = servidor({ conVer: false }), st = createStore({ api: createApi({ exec: "e", fetchFn: sv.f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); await st.load(); await st.load();
+  assert.equal(sv.n("getAll"), 3); assert.equal(sv.n("ver"), 0);
+});
+test("después de guardar algo, la siguiente actualización trae los datos (la huella local ya no vale)", async () => {
+  const sv = servidor(), st = createStore({ api: createApi({ exec: "e", fetchFn: sv.f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); await st.set("agenda", "a1", { fecha: "2026-12-30" });
+  await st.load();
+  assert.equal(sv.n("getAll"), 2); assert.equal(sv.n("ver"), 0, "no pregunta: ya sabe que cambió");
+});
+test("al abrir de nuevo la app, con la copia del teléfono al día, no descarga todo otra vez", async () => {
+  const sv = servidor(), storage = memStorage(), nuevo = () => createStore({ api: createApi({ exec: "e", fetchFn: sv.f }), storage, sandbox: false, tok: "T" });
+  await nuevo().load();
+  const st = nuevo(); await st.load();
+  assert.equal(sv.n("getAll"), 1); assert.equal(sv.n("ver"), 1); assert.ok(st.byId("agenda", "a1")); assert.equal(st.user.nombre, "N");
+});
+test("si la copia del teléfono quedó sin el historial por falta de espacio, al abrir trae todo", async () => {
+  const sv = servidor(), base = memStorage();
+  const storage = { ...base, setItem: (k, v) => { if (/"cambios":\[\{/.test(v)) throw new Error("lleno"); base.setItem(k, v); } };
+  sv.S.datos = { ...DATA, cambios: [{ id: "c1", t: 1 }] };
+  const nuevo = () => createStore({ api: createApi({ exec: "e", fetchFn: sv.f }), storage, sandbox: false, tok: "T" });
+  await nuevo().load();
+  const st = nuevo(); await st.load();
+  assert.equal(sv.n("getAll"), 2); assert.equal(st.state.cambios.length, 1);
+});
+test("un cambio hecho mientras se actualizaba no se pierde de la pantalla", async () => {
+  let soltar; const espera = new Promise(r => { soltar = r; }); let lento = false;
+  const f = fakeFetch(async b => { if (b.fn === "getAll") { if (lento) await espera; return { ok: true, r: JSON.stringify({ user: { nombre: "N" }, data: DATA }) }; } return { ok: true, r: "ok" }; });
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); lento = true;
+  const p = st.load();
+  await st.set("agenda", "a1", { fecha: "2026-12-31" });
+  soltar(); await p;
+  assert.equal(st.byId("agenda", "a1").fecha, "2026-12-31");
+});
+test("sin señal al preguntar la huella: queda sin señal y conserva lo que tenía", async () => {
+  let down = false; const sv = servidor(); const f = (u, o) => down ? Promise.reject(new TypeError("net")) : sv.f(u, o);
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); down = true; await st.load();
+  assert.equal(st.offline, true); assert.ok(st.byId("agenda", "a1"));
+});
+test("sesión vencida al preguntar la huella se informa como error de acceso", async () => {
+  let vencida = false; const sv = servidor();
+  const f = fakeFetch(b => vencida ? { ok: false, e: "AUTH" } : (b.fn === "getAll" ? { ok: true, r: JSON.stringify({ user: { nombre: "N" }, data: DATA, ver: "h1" }) } : { ok: true, r: "h1" }));
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: false, tok: "T" });
+  await st.load(); vencida = true;
+  await assert.rejects(st.load(), /AUTH/);
+});

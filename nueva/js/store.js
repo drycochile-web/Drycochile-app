@@ -11,14 +11,15 @@ const igual = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(
 
 export function createStore({ api, storage = globalThis.localStorage, sandbox = true, tok = null, timeoutMs = 12000, user = null }) {
   const subs = new Set();
-  const st = { state: {}, user, offline: false, queue: [], sandbox, tok, loaded: false, error: "" };
+  const st = { state: {}, user, offline: false, queue: [], sandbox, tok, loaded: false, error: "", ver: null };
   const emit = () => subs.forEach(fn => { try { fn(st) } catch (e) { console.error(e) } });
   const read = (k, d) => { try { return JSON.parse(storage.getItem(k)) ?? d } catch { return d } };
   const write = (k, v) => { try { storage.setItem(k, JSON.stringify(v)); return true } catch { return false } };
   const isNet = e => String(e && e.message) === "NET";
   const col = c => (st.state[c] = st.state[c] || []);
   /* copia en el equipo; si no cabe entera, va sin el historial (registro de cambios e importaciones), que no se necesita sin señal */
-  const cache = () => write(CK, { user: st.user, data: st.state }) || write(CK, { user: st.user, data: { ...st.state, cambios: [], importaciones: [] } });
+  /* «ver» es la huella de la planilla con la que coincide esta copia; la copia recortada no la lleva, para que al abrir se traiga todo */
+  const cache = () => write(CK, { user: st.user, data: st.state, ver: st.ver }) || write(CK, { user: st.user, data: { ...st.state, cambios: [], importaciones: [] } });
   const huella = () => JSON.stringify([st.user, st.state]);
   st.queue = read(QK, []);
 
@@ -38,22 +39,36 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     }
   }
 
+  /* Antes de traer todo pregunta al servidor la huella de la planilla: si es la misma de la copia que ya tiene, no descarga nada.
+     Un servidor que no la ofrece responde FN: se trae todo, como siempre, y no se vuelve a preguntar. */
+  let cambiosLocales = 0, sinHuella = false;
+  const toco = () => { cambiosLocales++; st.ver = null; };
+  async function traer() {
+    if (st.ver && !sinHuella && api.ver) {
+      let v = null;
+      try { v = await api.ver(st.tok); }
+      catch (e) { if (!/^(FN|ERR)$/.test(String(e && e.message))) throw e; sinHuella = true; }
+      if (v && v === st.ver) return null;
+    }
+    return api.getAll(st.tok);
+  }
+
   /* Muestra primero lo guardado en el equipo y luego actualiza desde la planilla.
      Señal débil, portal cautivo o error del servidor: se queda con el caché y avisa «sin señal». Solo AUTH se informa. */
   st.load = async () => {
     const c = read(CK, null);
-    if (c && !st.loaded) { st.user = c.user; st.state = c.data || {}; reaplicar(); st.loaded = true; emit(); }
+    if (c && !st.loaded) { st.user = c.user; st.state = c.data || {}; st.ver = c.ver || null; reaplicar(); st.loaded = true; emit(); }
     let timer;
     const limite = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("NET")), timeoutMs); });
     /* si ya había datos en pantalla y nada cambió (ni la señal), no se avisa: la pantalla no se redibuja cada 90 s */
-    const antes = st.loaded ? huella() : null, sinSenal = st.offline;
+    const antes = st.loaded ? huella() : null, sinSenal = st.offline, verAntes = st.ver;
     try {
       if (!sandbox && st.queue.length) await st.flush();
-      const r = await Promise.race([api.getAll(st.tok), limite]);
-      st.user = r.user; st.state = r.data || {};
+      const n = cambiosLocales, r = await Promise.race([traer(), limite]);
+      /* si se guardó algo mientras llegaba la respuesta, lo recibido ya es viejo: queda lo de la pantalla y se trae de nuevo en la próxima */
+      if (r && n === cambiosLocales) { st.user = r.user; st.state = r.data || {}; st.ver = r.ver || null; reaplicar(); }
       st.offline = !sandbox && st.queue.length > 0;  /* quedan cambios por enviar: la barra sigue hasta que salgan */
-      reaplicar();
-      if (antes === null || antes !== huella()) cache();
+      if (antes === null || antes !== huella() || verAntes !== st.ver) cache();
       if (st.offline) st.flush().catch(() => {});
     } catch (e) {
       if (/AUTH/.test(String(e && e.message))) throw e;
@@ -119,7 +134,7 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
   st.add = async (c, data) => {
     const id = data.id || uid(), now = Date.now();
     const doc = { ...data, id, creado: data.creado ?? now, actualizado: now };
-    col(c).push(doc); cache(); emit();
+    toco(); col(c).push(doc); cache(); emit();
     const { id: _i, ...body } = doc;
     try { await conRegistro("put", [st.tok, c, id, JSON.stringify(body), false], registro(c, id, "alta", body, null)); }
     catch (e) { st.state[c] = col(c).filter(x => x.id !== id); cache(); emit(); throw e; }
@@ -129,7 +144,7 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     const L = col(c), i = L.findIndex(x => x.id === id), now = Date.now(), viejo = i >= 0 ? { ...L[i] } : null;
     const doc = merge && i >= 0 ? { ...L[i], ...data, id, actualizado: now } : { ...data, id, actualizado: now };
     if (i >= 0) L[i] = doc; else L.push(doc);
-    cache(); emit();
+    toco(); cache(); emit();
     const body = merge ? { ...data, actualizado: now } : (({ id: _i, ...b }) => b)(doc);
     try { await conRegistro("put", [st.tok, c, id, JSON.stringify(body), merge], registro(c, id, viejo ? "cambio" : "alta", merge ? data : body, viejo, merge)); }
     catch (e) { const L2 = col(c), j = L2.findIndex(x => x.id === id); if (viejo) { if (j >= 0) L2[j] = viejo; else L2.push(viejo); } else if (j >= 0) L2.splice(j, 1); cache(); emit(); throw e; }
@@ -137,7 +152,7 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
   };
   st.remove = async (c, id) => {
     const viejo = st.byId(c, id);
-    st.state[c] = col(c).filter(x => x.id !== id); cache(); emit();
+    toco(); st.state[c] = col(c).filter(x => x.id !== id); cache(); emit();
     try { await conRegistro("del", [st.tok, c, id], viejo ? registro(c, id, "baja", null, viejo) : null); }
     catch (e) { if (viejo) col(c).push(viejo); cache(); emit(); throw e; }
     cache();
