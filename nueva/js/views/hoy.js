@@ -32,9 +32,9 @@ function accion(ctx, a) {
   if (ctx.ro) return "";
   if (a.tipo === "cobroVisita") return `<span class="act acts2"><button class="btn" data-cv="Sí" data-id="${esc(a.id)}">Sí</button><button class="btn" data-cv="No" data-id="${esc(a.id)}">No</button></span>`;
   if (a.tipo === "cobro") { const u = waCobro(S, M, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""; }
-  if (a.tipo === "cotFria") { const u = waCot(S, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : ""; }
-  if (a.tipo === "obraCosto" || a.tipo === "faltaPrevisto") return `<a class="btn act" href="../#obras">Ver</a>`;
-  if (a.tipo === "gastoSinObra") return `<a class="btn act" href="../#gastos">Revisar</a>`;
+  if (a.tipo === "cotFria") { const u = waCot(S, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : `<a class="btn act" href="#comercial/cotizaciones/${esc(a.id)}">Ver</a>`; }
+  if (a.tipo === "obraCosto" || a.tipo === "faltaPrevisto") return `<a class="btn act" href="#obras/${esc(a.id)}">Ver</a>`;
+  if (a.tipo === "gastoSinObra") return `<a class="btn act" href="#dinero/gastos">Revisar</a>`;
   return "";
 }
 

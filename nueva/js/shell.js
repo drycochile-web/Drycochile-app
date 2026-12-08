@@ -12,6 +12,7 @@ import { openQuick } from "./views/forms.js";
 import { seccionPendiente, vMas } from "./views/otros.js";
 import { vObras } from "./views/obras.js";
 import { vDinero } from "./views/dinero.js";
+import { vComercial } from "./views/comercial.js";
 
 const $ = s => document.querySelector(s);
 const api = createApi({ exec: EXEC });
@@ -49,10 +50,11 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeLayer()
 /* ---------- búsqueda global ---------- */
 const BUSCA = [
   ["agenda", "Agenda", a => [a.titulo, a.direccion], a => a.titulo, a => "#agenda/a/" + a.id],
-  ["clientes", "Cliente", c => [c.nombre, c.empresa, c.telefono, c.comuna], c => c.nombre, c => "../#clientes"],
-  ["obras", "Obra", o => [o.nombre, o.cliente, o.direccion], o => o.nombre, o => "../#obras"],
-  ["cotizaciones", "Cotización", c => [c.numero, c.cliente, c.proyecto, c.servicio], c => `COT ${c.numero || ""} ${c.cliente || ""}`, c => "../#cotizaciones"],
-  ["gastos", "Gasto", g => [g.proveedor, g.descripcion, g.folio], g => [g.proveedor, g.descripcion].filter(Boolean).join(", "), g => "../#gastos"],
+  ["clientes", "Cliente", c => [c.nombre, c.empresa, c.telefono, c.comuna], c => c.nombre, c => "#comercial/clientes/" + c.id],
+  ["obras", "Obra", o => [o.nombre, o.cliente, o.direccion], o => o.nombre, o => "#obras/" + o.id],
+  ["cotizaciones", "Cotización", c => [c.numero, c.cliente, c.proyecto, c.servicio], c => `COT ${c.numero || ""} ${c.cliente || ""}`, c => "#comercial/cotizaciones/" + c.id],
+  ["solicitudes", "Solicitud", s => [s.nombre, s.telefono, s.comuna], s => s.nombre, s => "#comercial/solicitudes/" + s.id],
+  ["gastos", "Gasto", g => [g.proveedor, g.descripcion, g.folio], g => [g.proveedor, g.descripcion].filter(Boolean).join(", "), g => "#dinero/gastos/" + String(g.fecha || "").slice(0, 7)],
 ];
 export function buscar(S, q) {
   const k = fold(q).trim(); if (k.length < 2) return [];
@@ -119,6 +121,7 @@ registerView("agenda", (root, c, sub) => vAgenda(root, c, sub));
 registerView("obras", (root, c, sub) => vObras(root, c, sub));
 registerView("dinero", (root, c, sub) => vDinero(root, c, sub));
 registerView("mas", (root, c) => vMas(root, c));
+registerView("comercial", (root, c, sub) => vComercial(root, c, sub));
 /* cambiar de pantalla (también con el botón Atrás) cierra la hoja abierta */
 window.addEventListener("hashchange", () => { if (!store) return; onCloseCb = null; closeLayer(); draw(); });
 window.addEventListener("online", () => store && store.load().catch(() => {}));

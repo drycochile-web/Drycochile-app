@@ -131,15 +131,18 @@ export function formActividad(ctx, values = {}) {
 }
 export function formCliente(ctx, values = {}) {
   openForm(ctx, {
-    titulo: "Nuevo cliente", values, fields: [
+    titulo: values.id ? "Editar cliente" : "Nuevo cliente", values, fields: [
       { k: "nombre", l: "Nombre o razón social", t: "text", req: 1, full: 1 },
       { k: "tipo", l: "Tipo", t: "select", o: ["Persona", "Empresa", "Comunidad / edificio", "Inmobiliaria / constructora"], d: "Persona" },
+      { k: "contacto", l: "Persona de contacto", t: "text" },
+      { k: "rut", l: "RUT", t: "text" },
       { k: "telefono", l: "Teléfono", t: "tel" },
       { k: "email", l: "Correo", t: "email" },
       { k: "comuna", l: "Comuna", t: "text" },
       { k: "direccion", l: "Dirección", t: "text", full: 1 },
+      { k: "notas", l: "Notas", t: "area", full: 1 },
     ],
-    onSave: async out => { await ctx.store.add("clientes", out); },
+    onSave: async out => { if (values.id) await ctx.store.set("clientes", values.id, out); else await ctx.store.add("clientes", out); },
   });
 }
 

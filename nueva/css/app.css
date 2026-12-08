@@ -221,3 +221,8 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 .detalle{margin-top:8px}
 .detalle summary{cursor:pointer;font-weight:700;color:var(--ink-action)}
 .list.flat{border:0;box-shadow:none;margin:8px 0 0}
+.funnel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.funnel div{background:var(--bg);border-radius:var(--r-sm);padding:8px 4px}
+.funnel b{display:block;font-size:var(--fs-xl)}
+.funnel span{font-size:11px;color:var(--muted);font-weight:600}
+.mesbar .search{margin:0}

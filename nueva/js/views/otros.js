@@ -11,7 +11,7 @@ export function seccionPendiente(root, ctx, key) {
 }
 export function vMas(root, ctx) {
   const th = ctx.theme();
-  const items = [["Catálogo de precios", "Precios por m² y materiales", "../#materiales"], ["Servicios y biblioteca técnica", "Fichas para el cliente", "../#biblioteca"], ["Acrimper", "Productos y ventas", "../#productos"], ["Marketing", "Google, reseñas y redes", "../#marketing"], ["Clientes", "Personas, empresas y comunidades", "../#clientes"], ["Cotizaciones", "Presupuestos y su estado", "../#cotizaciones"], ["Usuarios y respaldo", "Solo tú das acceso", "../#usuarios"], ["Registro de cambios", "Quién cambió qué", "../#cambios"]];
+  const items = [["Comercial", "Solicitudes, clientes y cotizaciones", "#comercial"], ["Catálogo de precios", "Precios por m² y materiales", "../#materiales"], ["Servicios y biblioteca técnica", "Fichas para el cliente", "../#biblioteca"], ["Acrimper", "Productos y ventas", "../#productos"], ["Marketing", "Google, reseñas y redes", "../#marketing"], ["Usuarios y respaldo", "Solo tú das acceso", "../#usuarios"], ["Registro de cambios", "Quién cambió qué", "../#cambios"]];
   root.innerHTML = `<div class="pagehead"><h1>Más</h1></div>
   <div class="list morelist">
     <div class="item"><div class="body"><div class="t">Apariencia</div><div class="d" style="margin-top:6px"><span class="theme" role="group" aria-label="Tema">

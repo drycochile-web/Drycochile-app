@@ -1,0 +1,153 @@
+/* Comercial: solicitudes con embudo, clientes con su historial y cotizaciones con seguimiento, aceptación y rechazo. */
+import { esc, fdate, money, fold } from "../util.js";
+import { aceptacion, paquete, obraDe } from "../calc/comercial.js";
+import { OCULTO } from "../priv.js";
+import { formActividad, formCliente, openForm, parseMoney } from "./forms.js";
+
+const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
+const EST_SOL = ["Nueva", "Por cotizar", "En contacto", "Visita agendada", "Cotizada", "Descartada"];
+const EST_COT = [["Enviada", "Enviadas"], ["Aceptada", "Aceptadas"], ["Borrador", "Borradores"], ["Rechazada", "Rechazadas"], ["Vencida", "Vencidas"], ["todas", "Todas"]];
+const PILL = { "Aceptada": "ok", "Enviada": "", "Rechazada": "bad", "Vencida": "warn", "Borrador": "" };
+function telWa(t) { let d = String(t || "").replace(/\D/g, ""); if (d.length === 9) d = "56" + d; if (d.length === 8) d = "569" + d; return d; }
+const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const cab = tab => `<div class="pagehead"><a class="back" href="#mas">‹ Más</a><h1>Comercial</h1></div>
+  <div class="chips tabs">${TABS.map(([k, n]) => `<button class="chip${k === tab ? " on" : ""}" data-ctab="${k}">${n}</button>`).join("")}</div>`;
+
+/* ---------- solicitudes ---------- */
+function solicitudes(ctx) {
+  const S = ctx.S, E = ctx.motor.embudo(90);
+  const L = (S.solicitudes || []).filter(s => s.estado !== "Descartada").sort((a, b) => EST_SOL.indexOf(a.estado) - EST_SOL.indexOf(b.estado) || String(b.fecha || "").localeCompare(String(a.fecha || "")));
+  return `<div class="card pad" data-embudo><div class="t" style="font-weight:700;margin-bottom:6px">Últimos 90 días</div>
+    <div class="funnel">${[["Solicitudes", E.sol], ["Visitas hechas", E.vis], ["Cotizaciones", E.cot != null ? E.cot : E.cotN], ["Aceptadas", E.ac != null ? E.ac : E.acN]].map(([n, v]) => `<div><b class="num">${+v || 0}</b><span>${n}</span></div>`).join("")}</div></div>
+  <div class="sec">Por atender</div><div class="list">${L.length ? L.map(s => `<a class="item linkrow" href="#comercial/solicitudes/${esc(s.id)}" data-sol="${esc(s.id)}"><div class="body"><div class="t">${esc(s.nombre || "Sin nombre")}</div><div class="d">${esc([s.comuna, [].concat(s.servicios || []).join(", "), s.m2 ? s.m2 + " m²" : "", s.fecha ? fdate(s.fecha) : ""].filter(Boolean).join(", "))}</div></div><span class="pill ${s.estado === "Nueva" ? "warn" : ""}">${esc(s.estado || "Nueva")}</span></a>`).join("") : `<div class="item"><div class="body"><div class="d">No hay solicitudes por atender.</div></div></div>`}</div>`;
+}
+function solFicha(root, ctx, s) {
+  const tel = telWa(s.telefono), cl = s.clienteId && ctx.store.byId("clientes", s.clienteId);
+  root.innerHTML = `<div class="pagehead"><a class="back" href="#comercial/solicitudes">‹ Solicitudes</a><h1>${esc(s.nombre || "Solicitud")}</h1>
+    <p>${esc([s.comuna, s.tipoCliente, s.canal || s.origen, s.fecha ? fdate(s.fecha) + (s.hora ? " " + s.hora : "") : ""].filter(Boolean).join(", "))}</p></div>
+  <div class="card pad" data-solficha>
+    ${s.urgencia ? `<p><span class="pill warn">${esc(s.urgencia)}</span></p>` : ""}
+    ${(s.servicios || []).length || s.m2 ? `<p><b>${esc([].concat(s.servicios || []).join(", "))}</b>${s.m2 ? `, ${esc(s.m2)} m²` : ""}</p>` : ""}
+    ${s.mensaje ? `<p class="meta" style="white-space:pre-wrap">${esc(s.mensaje)}</p>` : ""}
+    <p class="meta">${esc([s.telefono, s.email].filter(Boolean).join(", "))}</p>
+    <div class="actions">${tel ? `<a data-a="tel" href="tel:+${tel}">Llamar</a><a data-a="wa" href="https://wa.me/${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ""}${s.email ? `<a data-a="mail" href="mailto:${esc(s.email)}">Correo</a>` : ""}</div>
+    ${ctx.ro ? "" : `<div class="form"><div class="field full"><label for="se">Estado</label><select id="se" data-solestado>${EST_SOL.map(e => `<option${e === (s.estado || "Nueva") ? " selected" : ""}>${e}</option>`).join("")}</select></div></div>
+    <div class="actgrid">${cl ? `<a class="btn" href="#comercial/clientes/${esc(cl.id)}">Ver cliente</a>` : `<button class="btn" data-crearcli>Crear cliente</button>`}<button class="btn btn-pri" data-agendar>Agendar visita</button></div>`}
+  </div>`;
+  const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
+  const se = root.querySelector("[data-solestado]"); if (se) se.onchange = () => ctx.store.set("solicitudes", s.id, { estado: se.value }).catch(nog);
+  const cc = root.querySelector("[data-crearcli]"); if (cc) cc.onclick = async () => {
+    try {
+      const id = await ctx.store.add("clientes", { nombre: s.nombre, tipo: s.tipoCliente === "Empresa" ? "Empresa" : s.tipoCliente === "Comunidad o edificio" ? "Comunidad / edificio" : "Persona", telefono: s.telefono || null, email: s.email || null, comuna: s.comuna || null });
+      await ctx.store.set("solicitudes", s.id, { clienteId: id }); ctx.toast("Cliente creado");
+    } catch { nog(); }
+  };
+  const ag = root.querySelector("[data-agendar]"); if (ag) ag.onclick = () => formActividad(ctx, { tipo: "Visita técnica", titulo: `Visita técnica, ${s.nombre || ""}`, clienteId: s.clienteId || null, direccion: s.comuna || null, notas: [s.telefono ? "Teléfono: " + s.telefono : "", (s.servicios || []).length ? "Servicios: " + [].concat(s.servicios).join(", ") : "", s.m2 ? s.m2 + " m²" : ""].filter(Boolean).join("\n") || null });
+}
+
+/* ---------- clientes ---------- */
+function clientes(ctx, q) {
+  const L = (ctx.S.clientes || []).filter(c => !q || [c.nombre, c.contacto, c.comuna, c.telefono, c.email].some(v => fold(v).includes(fold(q)))).sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"));
+  return `<div class="mesbar"><input class="search" data-filtro type="search" placeholder="Buscar por nombre, comuna o teléfono" value="${esc(q || "")}"></div>
+  ${ctx.ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-nuevocli>+ Cliente</button></div>`}
+  <div class="list">${L.map(c => `<a class="item linkrow" href="#comercial/clientes/${esc(c.id)}" data-cli="${esc(c.id)}"><div class="body"><div class="t">${esc(c.nombre || "Sin nombre")}</div><div class="d">${esc([c.tipo, c.comuna, c.telefono].filter(Boolean).join(", "))}</div></div></a>`).join("") || `<div class="item"><div class="body"><div class="d">Sin resultados.</div></div></div>`}</div>`;
+}
+function cliFicha(root, ctx, c) {
+  const S = ctx.S, M = ctx.motor, $m = n => ctx.privado ? OCULTO : money(n), tel = telWa(c.telefono);
+  const cots = (S.cotizaciones || []).filter(x => x.clienteId === c.id).sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+  const obras = (S.obras || []).filter(o => o.clienteId === c.id);
+  const pc = M.porCobrarRes().filter(x => obras.some(o => o.id === x.id) || (S.cobros || []).some(cb => cb.id === x.id && cb.clienteId === c.id));
+  const ag = (S.agenda || []).filter(a => a.clienteId === c.id && !a.hecho).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  root.innerHTML = `<div class="pagehead"><a class="back" href="#comercial/clientes">‹ Clientes</a><h1>${esc(c.nombre || "Cliente")}</h1>
+    <p>${esc([c.tipo, c.contacto ? "Contacto: " + c.contacto : "", [c.direccion, c.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")).replace(/ · /g, "<br>")}</p></div>
+  <div class="card pad" data-clificha><p class="meta">${esc([c.telefono, c.email, c.rut ? "RUT " + c.rut : ""].filter(Boolean).join(", "))}</p>
+    <div class="actions">${tel ? `<a data-a="tel" href="tel:+${tel}">Llamar</a><a data-a="wa" href="https://wa.me/${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ""}${c.email ? `<a data-a="mail" href="mailto:${esc(c.email)}">Correo</a>` : ""}${c.direccion || c.comuna ? `<a data-a="maps" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([c.direccion, c.comuna].filter(Boolean).join(", "))}" target="_blank" rel="noopener">Cómo llegar</a>` : ""}</div>
+    ${ctx.ro ? "" : `<div class="actgrid"><button class="btn" data-editarcli>Editar</button><button class="btn btn-pri" data-visita>Agendar visita</button></div>`}</div>
+  ${pc.length ? `<div class="sec">Por cobrar</div><div class="list">${pc.map(x => `<div class="item"><div class="body"><div class="t">${esc(String(x.quien).split(" · ")[0])}</div><div class="d">${esc(x.det || "")}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("")}</div>` : ""}
+  <div class="sec">Obras <span class="mini">${obras.length}</span></div><div class="list">${obras.map(o => `<a class="item linkrow" href="#obras/${esc(o.id)}" data-cliobra="${esc(o.id)}"><div class="body"><div class="t">${esc(o.nombre)}</div><div class="d">${esc(o.estado || "")}</div></div></a>`).join("") || `<div class="item"><div class="body"><div class="d">Sin obras.</div></div></div>`}</div>
+  <div class="sec">Cotizaciones <span class="mini">${cots.length}</span></div><div class="list">${cots.map(x => `<a class="item linkrow" href="#comercial/cotizaciones/${esc(x.id)}" data-clicot="${esc(x.id)}"><div class="body"><div class="t">COT ${esc(x.numero || "")}${x.servicio ? ", " + esc(x.servicio) : ""}</div><div class="d">${esc(fdate(x.fecha))}</div></div><span class="pill ${PILL[x.estado] || ""}">${esc(x.estado || "")}</span></a>`).join("") || `<div class="item"><div class="body"><div class="d">Sin cotizaciones.</div></div></div>`}</div>
+  ${ag.length ? `<div class="sec">Agenda</div><div class="list">${ag.map(a => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc(fdate(a.fecha))}${a.hora ? ", " + esc(a.hora) : ""}</div></div></a>`).join("")}</div>` : ""}
+  ${c.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(c.notas)}</p></details>` : ""}`;
+  const e = root.querySelector("[data-editarcli]"); if (e) e.onclick = () => formCliente(ctx, { ...c });
+  const v = root.querySelector("[data-visita]"); if (v) v.onclick = () => formActividad(ctx, { tipo: "Visita técnica", titulo: `Visita técnica, ${c.nombre || ""}`, clienteId: c.id, direccion: [c.direccion, c.comuna].filter(Boolean).join(", ") || null });
+}
+
+/* ---------- cotizaciones ---------- */
+function cotizaciones(ctx, est) {
+  const S = ctx.S, $m = n => ctx.privado ? OCULTO : money(n), nom = id => ((S.clientes || []).find(c => c.id === id) || {}).nombre;
+  const L = (S.cotizaciones || []).filter(c => est === "todas" || c.estado === est).sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || String(b.numero).localeCompare(String(a.numero)));
+  return `<div class="chips">${EST_COT.map(([k, n]) => `<button class="chip${k === est ? " on" : ""}" data-cest="${k}">${n} <span class="mini">${k === "todas" ? (S.cotizaciones || []).length : (S.cotizaciones || []).filter(c => c.estado === k).length}</span></button>`).join("")}</div>
+  <div class="actgrid"><a class="btn btn-pri" href="../#cotpdf">Crear cotización (PDF)</a></div>
+  <div class="list">${L.map(c => `<a class="item linkrow" href="#comercial/cotizaciones/${esc(c.id)}" data-cot="${esc(c.id)}"><div class="body"><div class="t">COT ${esc(c.numero || "")}, ${esc(nom(c.clienteId) || c.cliente || "")}</div><div class="d">${esc([c.servicio, c.m2 ? c.m2 + " m²" : "", fdate(c.fecha)].filter(Boolean).join(", "))}</div></div><div class="act" style="text-align:right"><b class="num">${$m(c.neto)}</b><br><span class="pill ${PILL[c.estado] || ""}">${esc(c.estado || "")}</span></div></a>`).join("") || `<div class="item"><div class="body"><div class="d">No hay cotizaciones en este estado.</div></div></div>`}</div>`;
+}
+function cotFicha(root, ctx, c) {
+  const S = ctx.S, $m = n => ctx.privado ? OCULTO : money(n), cl = (S.clientes || []).find(x => x.id === c.clienteId) || {}, tel = telWa(cl.telefono), o = obraDe(S, c.id);
+  const sinIva = (c.pdf || {}).iva === "No" || /sin IVA/i.test(c.notas || ""), total = Math.round((+c.neto || 0) * (sinIva ? 1 : 1.19));
+  const d = c.fecha ? dias(c.fecha, ctx.today) : null, who = String(cl.contacto || cl.nombre || "").split(/\s+/)[0];
+  const seg = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(`Hola${who ? " " + who : ""}, ¿cómo estás? Te escribe Nicolás Vergara de Drycochile. ¿Pudiste revisar la cotización ${c.numero || ""}? Quedo atento a tus dudas.`)}` : "";
+  root.innerHTML = `<div class="pagehead"><a class="back" href="#comercial/cotizaciones">‹ Cotizaciones</a><h1>COT ${esc(c.numero || "")}</h1>
+    <p>${esc([cl.nombre || c.cliente, c.servicio, c.m2 ? c.m2 + " m²" : ""].filter(Boolean).join(", "))}</p><p><span class="pill ${PILL[c.estado] || ""}">${esc(c.estado || "")}</span>${c.fecha ? ` ${esc(fdate(c.fecha))}` : ""}${c.estado === "Enviada" && d != null ? `, ${d} días sin respuesta` : ""}</p></div>
+  <div class="ledger" data-cotficha>
+    <div class="row main"><span>Valor neto</span><b class="num">${$m(c.neto)}</b></div>
+    <div class="row"><span>${sinIva ? "Total (sin IVA)" : "Total con IVA"}</span><b class="num">${$m(total)}</b></div>
+    ${c.m2 ? `<div class="row"><span>Valor neto por m²</span><b class="num">${$m(Math.round(c.neto / c.m2))}</b></div>` : ""}
+  </div>
+  ${c.motivoRechazo ? `<div class="warnbox" style="margin:12px 16px"><span>Motivo de rechazo: ${esc(c.motivoRechazo)}</span></div>` : ""}
+  ${o ? `<div class="okbox" style="margin:12px 16px"><span>Obra creada: <a class="link" href="#obras/${esc(o.id)}">${esc(o.nombre)}</a></span></div>` : ""}
+  ${ctx.ro ? "" : `<div class="actgrid">${seg && c.estado === "Enviada" ? `<a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn btn-pri" data-aceptar>${c.estado === "Aceptada" ? "Crear la obra" : "Aceptar proyecto"}</button>` : ""}${c.estado === "Enviada" || c.estado === "Borrador" || c.estado === "Vencida" ? `<button class="btn" data-rechazar>No aceptada</button>` : ""}</div>`}
+  ${c.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(c.notas)}</p></details>` : ""}`;
+  const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
+  const r = root.querySelector("[data-rechazar]"); if (r) r.onclick = () => openForm(ctx, { titulo: "Cotización no aceptada", values: {}, guardar: "Guardar", fields: [{ k: "motivoRechazo", l: "Motivo", t: "text", full: 1, hint: "Ej: precio, plazo, eligió otra empresa" }], onSave: async out => { await ctx.store.set("cotizaciones", c.id, { estado: "Rechazada", motivoRechazo: out.motivoRechazo || null }); } });
+  const a = root.querySelector("[data-aceptar]"); if (a) a.onclick = () => aceptar(ctx, c);
+}
+function aceptar(ctx, c) {
+  const S = ctx.S, L = paquete(S, c), cl = (S.clientes || []).find(x => x.id === c.clienteId) || {}, p = c.pdf || {};
+  const ks = L.map(x => ctx.motor.ksCost(x)), pm = ks.reduce((s, k) => s + (+k.mat || 0) + (+k.mo || 0), 0), pmo = ks.reduce((s, k) => s + (+k.mo || 0), 0);
+  ctx.openSheet(`<h3>${c.estado === "Aceptada" ? "Crear la obra del proyecto" : "Aceptar proyecto"}</h3><p class="meta">${esc(cl.nombre || "")}</p>
+    ${L.length > 1 ? `<div class="list flat">${L.map(x => `<label class="item"><input type="checkbox" data-sel="${esc(x.id)}" checked> <span class="body"><span class="t">COT ${esc(x.numero)}</span> <span class="d">${ctx.privado ? OCULTO : money(x.neto)}</span></span></label>`).join("")}</div>` : ""}
+    <div class="form">
+      <div class="field"><label>Aceptada por</label><input name="por" value="${esc(c.aceptadaPor || cl.contacto || cl.nombre || "")}"></div>
+      <div class="field"><label>Medio</label><select name="medio">${["WhatsApp", "Correo", "Firma", "Teléfono", "En persona"].map(x => `<option${x === (c.aceptadaMedio || "WhatsApp") ? " selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="field"><label>Fecha de aceptación</label><input name="fecha" type="date" value="${esc(String(c.aceptadaEl || ctx.today).slice(0, 10))}"></div>
+      <div class="field"><label>Anticipo (%)</label><input name="ant" inputmode="numeric" value="${p.anticipo != null && p.anticipo !== "" ? +p.anticipo : 60}"></div>
+      <div class="field"><label>Costo previsto neto</label><input name="prev" inputmode="numeric" value="${pm > 0 ? esc(money(Math.round(pm))) : ""}"><small>Materiales, mano de obra y otros, sin IVA</small></div>
+      <div class="field"><label>De eso, mano de obra</label><input name="mo" inputmode="numeric" value="${pmo > 0 ? esc(money(Math.round(pmo))) : ""}"></div>
+      <div class="field full"><label>Inicio de obra (si ya está definido)</label><input name="inicio" type="date" value=""></div>
+      <p class="err" data-err></p><button class="btn btn-pri btn-big" data-aceptok style="grid-column:span 2">Aceptar y crear la obra</button>
+    </div>`, (sh, close) => {
+    let ocupado = false;
+    sh.querySelector("[data-aceptok]").onclick = async () => {
+      if (ocupado) return;
+      const sel = L.filter(x => { const cb = sh.querySelector(`[data-sel="${x.id}"]`); return !cb || cb.checked; });
+      const v = k => sh.querySelector(`[name=${k}]`).value.trim();
+      let A;
+      try { A = aceptacion(S, sel, { por: v("por"), medio: v("medio"), fecha: v("fecha") || ctx.today, ant: +v("ant") || 0, prev: parseMoney(v("prev")), mo: parseMoney(v("mo")), inicio: v("inicio") }, ctx.today); }
+      catch (e) { sh.querySelector("[data-err]").textContent = e.message; return; }
+      ocupado = true; sh.querySelector("[data-aceptok]").disabled = true;
+      try {
+        for (const u of A.cots) await ctx.store.set("cotizaciones", u.id, u.patch);
+        const oid = await ctx.store.add("obras", A.obra);
+        for (const cb of A.cobros) await ctx.store.add("cobros", { ...cb, obraId: oid });
+        for (const ag of A.agenda) await ctx.store.add("agenda", { ...ag, obraId: oid });
+        for (const s of A.solicitudes) await ctx.store.set("solicitudes", s.id, s.patch);
+        close(); ctx.toast("Proyecto aceptado: obra y cobros creados"); ctx.go("#obras/" + oid);
+      } catch (e) { ocupado = false; sh.querySelector("[data-aceptok]").disabled = false; sh.querySelector("[data-err]").textContent = "No se pudo completar. Revisa la conexión e intenta de nuevo."; }
+    };
+  });
+}
+
+export function vComercial(root, ctx, sub) {
+  const [t, id] = String(sub || "").split("/");
+  const tab = TABS.some(([k]) => k === t) ? t : "solicitudes";
+  if (tab === "solicitudes" && id) { const s = ctx.store.byId("solicitudes", id); if (s) return solFicha(root, ctx, s); }
+  if (tab === "clientes" && id && !id.startsWith("q=")) { const c = ctx.store.byId("clientes", id); if (c) return cliFicha(root, ctx, c); }
+  if (tab === "cotizaciones" && id && !id.startsWith("e=")) { const c = ctx.store.byId("cotizaciones", id); if (c) return cotFicha(root, ctx, c); }
+  const q = tab === "clientes" && id && id.startsWith("q=") ? decodeURIComponent(id.slice(2)) : "";
+  const est = tab === "cotizaciones" && id && id.startsWith("e=") ? id.slice(2) : "Enviada";
+  root.innerHTML = cab(tab) + (tab === "solicitudes" ? solicitudes(ctx) : tab === "clientes" ? clientes(ctx, q) : cotizaciones(ctx, est));
+  root.querySelectorAll("[data-ctab]").forEach(b => b.onclick = () => ctx.go("#comercial/" + b.dataset.ctab));
+  root.querySelectorAll("[data-cest]").forEach(b => b.onclick = () => ctx.go("#comercial/cotizaciones/e=" + b.dataset.cest));
+  const f = root.querySelector("[data-filtro]");
+  if (f) { f.oninput = () => { root.querySelectorAll("[data-cli]").forEach(a => { const c = ctx.store.byId("clientes", a.dataset.cli) || {}; a.hidden = !!f.value && ![c.nombre, c.contacto, c.comuna, c.telefono, c.email].some(v => fold(v).includes(fold(f.value))); }); }; if (q) f.oninput(); }
+  const nc = root.querySelector("[data-nuevocli]"); if (nc) nc.onclick = () => formCliente(ctx);
+}
