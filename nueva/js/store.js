@@ -1,32 +1,53 @@
-/* Datos en memoria, caché local, cola sin señal y modo prueba. */
+/* Datos de la app: en memoria, copia en el equipo, cola sin señal, registro de cambios y modo prueba.
+   Guarda igual que la app actual: mismas colecciones, misma cola {fn,args} y mismo registro «cambios». */
 import { uid } from "./util.js";
 const CK = "dn_cache", QK = "dn_q";
+const SIN_REGISTRO = { cambios: 1, importaciones: 1 };
 
-export function createStore({ api, storage = globalThis.localStorage, sandbox = true, tok = null, timeoutMs = 12000 }) {
+/* mismo formato de valores y nombre que la app actual (svC, nomC) */
+function svC(v) { if (v == null || v === "") return "—"; let x = typeof v === "object" ? JSON.stringify(v) : String(v); x = x.replace(/\s+/g, " "); return x.length > 70 ? x.slice(0, 67) + "…" : x; }
+function nomC(o) { if (!o) return ""; const n = o.nombre || o.titulo || (o.numero ? "COT " + o.numero : "") || o.proveedor || o.descripcion || o.tipo || o.mes || ""; return String(n).split("\n")[0].slice(0, 90); }
+const igual = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+
+export function createStore({ api, storage = globalThis.localStorage, sandbox = true, tok = null, timeoutMs = 12000, user = null }) {
   const subs = new Set();
-  const st = { state: {}, user: null, offline: false, queue: [], sandbox, tok, loaded: false };
+  const st = { state: {}, user, offline: false, queue: [], sandbox, tok, loaded: false, error: "" };
   const emit = () => subs.forEach(fn => { try { fn(st) } catch (e) { console.error(e) } });
   const read = (k, d) => { try { return JSON.parse(storage.getItem(k)) ?? d } catch { return d } };
-  const write = (k, v) => { try { storage.setItem(k, JSON.stringify(v)) } catch {} };
-  st.queue = read(QK, []);
+  const write = (k, v) => { try { storage.setItem(k, JSON.stringify(v)); return true } catch { return false } };
   const isNet = e => String(e && e.message) === "NET";
   const col = c => (st.state[c] = st.state[c] || []);
+  const cache = () => write(CK, { user: st.user, data: st.state });
+  st.queue = read(QK, []);
 
   st.on = fn => (subs.add(fn), () => subs.delete(fn));
   st.byId = (c, id) => col(c).find(x => x.id === id) || null;
+
+  /* aplica en pantalla lo que sigue en la cola (cambios hechos sin señal) */
+  function reaplicar() {
+    for (const it of st.queue) {
+      const [, c, id, json, merge] = it.args || [];
+      if (it.fn === "put" && c) {
+        let d = {}; try { d = JSON.parse(json) } catch {}
+        const L = col(c), i = L.findIndex(x => x.id === id);
+        const doc = merge && i >= 0 ? { ...L[i], ...d, id } : { ...d, id };
+        if (i >= 0) L[i] = doc; else L.push(doc);
+      } else if (it.fn === "del" && c) st.state[c] = col(c).filter(x => x.id !== id);
+    }
+  }
 
   /* Muestra primero lo guardado en el equipo y luego actualiza desde la planilla.
      Señal débil, portal cautivo o error del servidor: se queda con el caché y avisa «sin señal». Solo AUTH se informa. */
   st.load = async () => {
     const c = read(CK, null);
-    if (c && !st.loaded) { st.user = c.user; st.state = c.data || {}; st.loaded = true; emit(); }
+    if (c && !st.loaded) { st.user = c.user; st.state = c.data || {}; reaplicar(); st.loaded = true; emit(); }
     let timer;
     const limite = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("NET")), timeoutMs); });
     try {
+      if (!sandbox && st.queue.length) await st.flush();
       const r = await Promise.race([api.getAll(st.tok), limite]);
       st.user = r.user; st.state = r.data || {}; st.offline = false;
-      write(CK, { user: r.user, data: st.state });
-      if (!sandbox && st.queue.length) await st.flush();
+      reaplicar(); cache();
     } catch (e) {
       if (/AUTH/.test(String(e && e.message))) throw e;
       st.offline = true;
@@ -34,42 +55,95 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     st.loaded = true; emit();
   };
 
+  /* Envía una operación. Sin señal: a la cola. Otro error: se informa a quien llamó. */
   async function send(fn, args) {
     if (sandbox) return;
     try { await api.run(fn, ...args); }
     catch (e) {
       if (!isNet(e)) throw e;
-      st.queue.push({ fn, args }); write(QK, st.queue); st.offline = true;
+      st.queue.push({ fn, args });
+      if (!write(QK, st.queue)) { st.queue.pop(); throw new Error("Sin señal y sin espacio en el teléfono para guardar el cambio"); }
+      st.offline = true;
     }
   }
+  let enviando = false;
   st.flush = async () => {
-    while (st.queue.length) {
-      const it = st.queue[0];
-      try { await api.run(it.fn, ...it.args); } catch (e) { if (isNet(e)) { st.offline = true; return; } }
-      st.queue.shift(); write(QK, st.queue);
-    }
-    st.offline = false;
+    if (sandbox || enviando || !st.queue.length) return;
+    enviando = true;
+    try {
+      while (st.queue.length) {
+        const it = st.queue[0], args = it.args.slice(); args[0] = st.tok;  /* token vigente, como la app actual */
+        try { await api.run(it.fn, ...args); }
+        catch (e) {
+          if (isNet(e)) { st.offline = true; return; }
+          st.error = "Un cambio guardado sin señal no se pudo enviar: " + (e.message || e);
+          console.warn("cambio descartado", e);
+        }
+        st.queue.shift(); write(QK, st.queue);
+      }
+      st.offline = false;
+    } finally { enviando = false; emit(); }
   };
+
+  /* registro de cambios con quién, cuándo y qué cambió (formato de la app actual) */
+  function registro(c, id, op, nuevo, viejo, merge) {
+    if (sandbox || SIN_REGISTRO[c]) return null;
+    const det = [];
+    if (op !== "baja" && nuevo) {
+      for (const k of Object.keys(nuevo)) {
+        if (k === "actualizado" || k === "creado" || k === "id") continue;
+        const a = viejo ? viejo[k] : undefined, b = nuevo[k];
+        if (igual(a, b)) continue;
+        det.push(k + ": " + (viejo ? svC(a) + " → " : "") + svC(b));
+      }
+      if (viejo && !det.length) return null;
+    }
+    const e = { t: Date.now(), u: st.user ? st.user.nombre || "" : "", op, c, ref: id, nombre: nomC(nuevo && !merge ? nuevo : { ...(viejo || {}), ...(nuevo || {}) }), det: det.slice(0, 14).join(" | ").slice(0, 1200) };
+    return { id: "cm" + uid(), e };
+  }
+  async function conRegistro(fn, args, log) {
+    await send(fn, args);
+    if (log) { col("cambios").push({ id: log.id, ...log.e }); await send("put", [st.tok, "cambios", log.id, JSON.stringify(log.e), false]).catch(() => {}); }
+  }
 
   st.add = async (c, data) => {
     const id = data.id || uid(), now = Date.now();
     const doc = { ...data, id, creado: data.creado ?? now, actualizado: now };
-    col(c).push(doc); emit();
+    col(c).push(doc); cache(); emit();
     const { id: _i, ...body } = doc;
-    await send("put", [st.tok, c, id, JSON.stringify(body), false]);
-    return id;
+    try { await conRegistro("put", [st.tok, c, id, JSON.stringify(body), false], registro(c, id, "alta", body, null)); }
+    catch (e) { st.state[c] = col(c).filter(x => x.id !== id); cache(); emit(); throw e; }
+    cache(); return id;
   };
   st.set = async (c, id, data, merge = true) => {
-    const L = col(c), i = L.findIndex(x => x.id === id), now = Date.now();
+    const L = col(c), i = L.findIndex(x => x.id === id), now = Date.now(), viejo = i >= 0 ? { ...L[i] } : null;
     const doc = merge && i >= 0 ? { ...L[i], ...data, id, actualizado: now } : { ...data, id, actualizado: now };
     if (i >= 0) L[i] = doc; else L.push(doc);
-    emit();
+    cache(); emit();
     const body = merge ? { ...data, actualizado: now } : (({ id: _i, ...b }) => b)(doc);
-    await send("put", [st.tok, c, id, JSON.stringify(body), merge]);
+    try { await conRegistro("put", [st.tok, c, id, JSON.stringify(body), merge], registro(c, id, viejo ? "cambio" : "alta", merge ? data : body, viejo, merge)); }
+    catch (e) { const L2 = col(c), j = L2.findIndex(x => x.id === id); if (viejo) { if (j >= 0) L2[j] = viejo; else L2.push(viejo); } else if (j >= 0) L2.splice(j, 1); cache(); emit(); throw e; }
+    cache();
   };
   st.remove = async (c, id) => {
-    st.state[c] = col(c).filter(x => x.id !== id); emit();
-    await send("del", [st.tok, c, id]);
+    const viejo = st.byId(c, id);
+    st.state[c] = col(c).filter(x => x.id !== id); cache(); emit();
+    try { await conRegistro("del", [st.tok, c, id], viejo ? registro(c, id, "baja", null, viejo) : null); }
+    catch (e) { if (viejo) col(c).push(viejo); cache(); emit(); throw e; }
+    cache();
+  };
+
+  /* fotos: el documento guarda «img/<nombre>», igual que la app actual */
+  st.saveImage = async b64 => {
+    const name = "foto-" + uid() + ".jpg";
+    if (sandbox) return "img/" + name;
+    try { const n = await api.saveImage(st.tok, name, b64); return "img/" + (n || name); }
+    catch (e) {
+      if (!isNet(e)) throw e;
+      st.queue.push({ fn: "saveImage", args: [st.tok, name, b64] });
+      if (!write(QK, st.queue)) { st.queue.pop(); throw new Error("Sin señal y sin espacio en el teléfono para guardar la foto"); }
+      st.offline = true; emit(); return "img/" + name;
+    }
   };
   return st;
 }

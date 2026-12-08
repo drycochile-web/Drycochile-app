@@ -37,11 +37,12 @@ test("sin red: put encola {fn,args} y offline queda en true", async () => {
   await st.load(); down = true;
   await st.set("agenda", "a1", { fecha: "2026-12-11" });
   assert.equal(st.offline, true);
-  assert.equal(st.queue.length, 1);
+  assert.equal(st.queue.length, 2); // el cambio y su registro en «cambios»
+  assert.equal(st.queue[1].args[1], "cambios");
   const q = st.queue[0];
   assert.equal(q.fn, "put"); assert.deepEqual(q.args.slice(0, 3), ["T", "agenda", "a1"]); assert.equal(q.args[4], true);
   assert.equal(JSON.parse(q.args[3]).fecha, "2026-12-11");
-  assert.ok(JSON.parse(storage.getItem("dn_q")).length === 1);
+  assert.ok(JSON.parse(storage.getItem("dn_q")).length === 2);
 });
 test("load sin red usa el caché dn_cache", async () => {
   const storage = memStorage();
@@ -89,4 +90,72 @@ test("muestra el caché antes de que responda la red", async () => {
   const st = createStore({ api: createApi({ exec: "e", fetchFn: slow }), storage, sandbox: true, tok: "T" });
   st.on(s => { if (seen === null) seen = s.state.agenda ? s.state.agenda.length : -1; });
   await st.load(); assert.equal(seen, 1); assert.equal(st.offline, false);
+});
+
+/* ---------- etapa 1: guardado real (modo prueba apagado) ---------- */
+function liveStore(handler, extra = {}) {
+  const storage = memStorage(); const f = fakeFetch(handler);
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage, sandbox: false, tok: "T1", ...extra });
+  return { st, f, storage };
+}
+const okPut = b => b.fn === "getAll" ? okAll(b) : { ok: true, r: "ok" };
+test("la cola se envía con el token vigente", async () => {
+  let down = true; const { st, f } = liveStore(b => down && b.fn !== "getAll" ? "NET" : okPut(b));
+  await st.load(); await st.set("agenda", "a1", { fecha: "2026-12-11" });
+  assert.equal(st.queue.length, 2); // el cambio y su registro
+  st.tok = "T2"; down = false; await st.flush();
+  const puts = f.calls.filter(c => c.fn === "put");
+  assert.ok(puts.slice(-2).every(c => c.args[0] === "T2"));
+  assert.equal(st.queue.length, 0); assert.equal(st.offline, false);
+});
+test("al recargar con cambios pendientes, la pantalla los muestra", async () => {
+  const storage = memStorage();
+  storage.setItem("dn_q", JSON.stringify([{ fn: "put", args: ["T0", "agenda", "a1", JSON.stringify({ fecha: "2026-12-20" }), true] }, { fn: "put", args: ["T0", "clientes", "c9", JSON.stringify({ nombre: "Nueva" }), false] }]));
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: fakeFetch(b => b.fn === "getAll" ? okAll(b) : "NET") }), storage, sandbox: false, tok: "T1" });
+  await st.load();
+  assert.equal(st.byId("agenda", "a1").fecha, "2026-12-20"); assert.equal(st.byId("clientes", "c9").nombre, "Nueva");
+});
+test("cada escritura actualiza el caché del equipo", async () => {
+  const { st, storage } = liveStore(okPut); await st.load();
+  await st.add("clientes", { nombre: "Caché" });
+  assert.ok(JSON.parse(storage.getItem("dn_cache")).data.clientes.some(c => c.nombre === "Caché"));
+});
+test("si el servidor rechaza, el cambio se deshace y se informa", async () => {
+  const { st } = liveStore(b => b.fn === "getAll" ? okAll(b) : { ok: false, e: "PERM" }); await st.load();
+  await assert.rejects(st.add("clientes", { nombre: "X" }), /PERM/);
+  assert.equal((st.state.clientes || []).length, 0);
+  await assert.rejects(st.set("agenda", "a1", { fecha: "2027-01-01" }), /PERM/);
+  assert.equal(st.byId("agenda", "a1").fecha, "2026-12-09");
+  await assert.rejects(st.remove("agenda", "a1"), /PERM/);
+  assert.ok(st.byId("agenda", "a1"));
+});
+test("alta y cambio quedan en el registro de cambios", async () => {
+  const { st, f } = liveStore(okPut); await st.load(); // el nombre viene del usuario que devuelve la planilla
+  await st.set("agenda", "a1", { fecha: "2026-12-12" });
+  const logs = f.calls.filter(c => c.fn === "put" && c.args[1] === "cambios").map(c => JSON.parse(c.args[3]));
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].op, "cambio"); assert.equal(logs[0].c, "agenda"); assert.equal(logs[0].ref, "a1"); assert.equal(logs[0].u, "N");
+  assert.equal(logs[0].nombre, "Visita"); assert.match(logs[0].det, /fecha: 2026-12-09 → 2026-12-12/);
+  await st.add("clientes", { nombre: "Ana" });
+  const l2 = f.calls.filter(c => c.fn === "put" && c.args[1] === "cambios").map(c => JSON.parse(c.args[3]));
+  assert.equal(l2[1].op, "alta"); assert.equal(l2[1].nombre, "Ana");
+});
+test("sin diferencias no se registra nada", async () => {
+  const { st, f } = liveStore(okPut); await st.load();
+  await st.set("agenda", "a1", { fecha: "2026-12-09" });
+  assert.equal(f.calls.filter(c => c.fn === "put" && c.args[1] === "cambios").length, 0);
+});
+test("en modo prueba no se registra ni envía nada", async () => {
+  const f = fakeFetch(okPut);
+  const st = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: true, tok: "T" });
+  await st.load(); await st.add("clientes", { nombre: "Y" });
+  assert.equal(f.calls.filter(c => c.fn !== "getAll").length, 0);
+});
+test("fotos: sin señal se encolan y en modo prueba no se envían", async () => {
+  let down = true; const { st, f } = liveStore(b => down && b.fn !== "getAll" ? "NET" : (b.fn === "saveImage" ? { ok: true, r: b.args[1] } : okPut(b)));
+  await st.load();
+  const ref = await st.saveImage("QUJD");
+  assert.match(ref, /^img\/foto-[a-z0-9]+\.jpg$/); assert.equal(st.queue[0].fn, "saveImage");
+  const sb = createStore({ api: createApi({ exec: "e", fetchFn: f }), storage: memStorage(), sandbox: true, tok: "T" });
+  const n = f.calls.length; await sb.saveImage("QUJD"); assert.equal(f.calls.length, n);
 });
