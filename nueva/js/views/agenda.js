@@ -2,6 +2,7 @@
 import { esc, fdate, addDays, weekday, dayName, monthName } from "../util.js";
 import { expandir, conflictos, enlaces, region, PLANTILLAS } from "../calc/agenda.js";
 import { formActividad } from "./forms.js";
+import { visitaDeActividad } from "../calc/comercial.js";
 
 const H0 = 7, H1 = 20;
 const VISTAS = [["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"], ["lista", "Lista"]];
@@ -73,7 +74,7 @@ const tv = t => ({ "Visita técnica": "visita", "Inicio de obra": "inicio", "Tra
 /* ---------- ficha ---------- */
 function ficha(ctx, a) {
   const S = ctx.S, cl = (S.clientes || []).find(c => c.id === a.clienteId) || null;
-  const E = enlaces(a, cl);
+  const E = enlaces(a, cl), vc = ctx.limitado ? null : visitaDeActividad(S, a);
   const choques = conflictos(S.agenda, a.fecha).filter(p => p.includes(a.id)).map(p => S.agenda.find(x => x.id === (p[0] === a.id ? p[1] : p[0]))).filter(Boolean);
   const otraRegion = !!region(a.direccion) && expandir(S.agenda, a.fecha, a.fecha).some(o => o.act.id !== a.id && o.act.hora && region(o.act.direccion) && region(o.act.direccion) !== region(a.direccion));
   const lista = a.checklist || (PLANTILLAS[a.tipo] || []).map(t => ({ t, ok: false }));
@@ -85,6 +86,7 @@ function ficha(ctx, a) {
     ${choques.length ? `<div class="warnbox" style="margin-top:12px"><span>Choca con ${choques.map(x => `«${esc(corto(x.titulo))}» (${esc(x.hora)})`).join(" y ")}${choques.some(x => region(x.direccion) && region(a.direccion) && region(x.direccion) !== region(a.direccion)) ? ". Considera el traslado entre Santiago y la V Región" : ""}.</span></div>`
       : (otraRegion && a.hora ? `<div class="okbox" style="margin-top:12px"><span>Hay tiempo para el traslado entre Santiago y la V Región.</span></div>` : "")}
     <div class="actions">${btn("tel", E.tel, "Llamar", I.tel)}${btn("maps", E.maps, "Cómo llegar", I.map)}${btn("wa", E.whatsapp, "Confirmar", I.wa)}${btn("gcal", E.gcal, "Calendario", I.cal)}</div>
+    ${vc ? `<a class="btn btn-big" data-visgastos href="#comercial/cotizaciones/${esc(vc.id)}" style="margin-bottom:12px">Gastos de la visita, COT ${esc(vc.numero || "")}</a>` : ""}
     ${E.waze ? `<p class="hint" style="margin:-4px 0 12px"><a data-a="waze" href="${esc(E.waze)}" target="_blank" rel="noopener">Abrir en Waze</a></p>` : ""}
     ${lista.length ? `<div style="font-weight:700">En terreno</div><ul class="check">${lista.map((it, i) => `<li data-chk="${i}" role="checkbox" aria-checked="${!!it.ok}" tabindex="0"><span class="box${it.ok ? " on" : ""}">${it.ok ? "✓" : ""}</span>${esc(it.t)}</li>`).join("")}</ul>` : ""}
     ${a.notas ? `<details class="notas"><summary>Notas</summary><p>${esc(a.notas)}</p></details>` : ""}

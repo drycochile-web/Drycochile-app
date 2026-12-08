@@ -45,7 +45,7 @@ export function alertas(M, today) {
   S.cotizaciones.filter(c => c.estado === "Enviada" && c.fecha).map(c => ({ c, v: addDays(c.fecha, cotValidez(c)) })).map(x => ({ ...x, d: dias(today, x.v) }))
     .filter(x => x.d <= 3 && x.d >= -7).sort((a, b) => a.d - b.d).forEach(({ c, v, d }) => { venceCot.add(c.id);
       add(d < 0 ? "bad" : "warn", "cotVence", `COT ${c.numero || ""}, ${nomCli(c.clienteId)}`, `${d < 0 ? "Venció" : "Vence"} el ${v.split("-").reverse().join("-")}${c.neto ? ", " + money(c.neto) + " neto" : ""}`, "#comercial/cotizaciones/" + c.id, c.id); });
-  const pend = S.cotizaciones.filter(c => c.estado === "Aceptada" && +c.neto > 0 && !obraDe(S, c.id)), paq = {};
+  const pend = S.cotizaciones.filter(c => c.estado === "Aceptada" && +c.neto > 0 && !obraDe(S, c.id) && c.soloVisita !== "Sí"), paq = {};   /* una visita técnica cobrada no es obra */
   pend.forEach(c => (paq[c.paquete || c.id] = paq[c.paquete || c.id] || []).push(c));   /* un aviso por proyecto, como la app anterior */
   Object.entries(paq).forEach(([k, L]) => add("bad", "sinObra", `Proyecto aceptado sin obra: ${L[0].paquete || nomCli(L[0].clienteId)}`, "COT " + L.map(x => x.numero).join(", ") + ", " + money(L.reduce((s, x) => s + (+x.neto || 0), 0)) + " neto", "#comercial/cotizaciones/" + L[0].id, L[0].id));
   const vistos = {};
@@ -76,7 +76,7 @@ export function alertas(M, today) {
     if (!a.cobroVisita || a.cobroVisita === "Sin definir") add("info", "cobroVisita", "¿Cobraste la visita?", a.titulo || "", "#agenda/" + a.id, a.id);
   }
 
-  const sinObra = S.gastos.filter(g => !g.obraId && (g.categoria === "Materiales" || g.categoria === "Mano de obra"));
+  const sinObra = S.gastos.filter(g => !g.obraId && !g.cotizacionId && (g.categoria === "Materiales" || g.categoria === "Mano de obra"));
   if (sinObra.length) add("info", "gastoSinObra", `${sinObra.length} ${sinObra.length === 1 ? "gasto" : "gastos"} de materiales o mano de obra sin obra`, "Asígnalos para que el costo de cada obra sea real", "#dinero/gastos");
 
   return out.sort((a, b) => ORD[a.nivel] - ORD[b.nivel]);

@@ -36,3 +36,17 @@ export function aceptacion(S, L, a, today) {
   const solicitudes = L.map(x => (S.solicitudes || []).find(s => s.cotizacionId === x.id)).filter(s => s && s.estado !== "Cotizada").map(s => ({ id: s.id, patch: { estado: "Cotizada" } }));
   return { cots, obra, cobros, agenda, solicitudes, total, neto };
 }
+
+/** Visita técnica cobrada (cotización marcada soloVisita): sus cobros y gastos, sin obra. */
+export function visitaDe(S, c) {
+  const num = String(c.numero || ""), re = num ? new RegExp("COT\\s*(N°\\s*)?" + num.replace(/[^\w]/g, "") + "\\b", "i") : null;
+  const cobros = (S.cobros || []).filter(x => x.cotizacionId === c.id || (!x.cotizacionId && !x.obraId && x.clienteId === c.clienteId && x.tipo === "Visita técnica" && re && re.test(x.notas || "")));
+  const gastos = (S.gastos || []).filter(g => g.cotizacionId === c.id).sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
+  return { cobros, gastos };
+}
+/** Cotización de visita técnica que corresponde a una actividad de la agenda (mismo cliente; si el título nombra la COT, esa). */
+export function visitaDeActividad(S, a) {
+  if (!a || a.tipo !== "Visita técnica" || !a.clienteId) return null;
+  const L = (S.cotizaciones || []).filter(c => c.soloVisita === "Sí" && c.clienteId === a.clienteId && c.estado !== "Rechazada");
+  return L.find(c => c.numero && new RegExp("\\b" + String(c.numero).replace(/[^\w]/g, "") + "\\b").test(a.titulo || "")) || L.sort((x, y) => (y.fecha || "").localeCompare(x.fecha || ""))[0] || null;
+}

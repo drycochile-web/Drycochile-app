@@ -7,7 +7,7 @@ s = (ROOT / "index.html").read_text(encoding="utf-8")
 body = s[s.find("})();") + 5:]
 ROOTS = ("exportXlsx,paqPDF,paqText,paqList,paqTot,buildCotPDF,cotTotals,cotFileName,nextCot,qpInit,qpTplFor,qpApplyTpl,qpSetClient,qpFromCot,qpFull,czInit,czCalc,czMats,czOn,sistList,"
          "ipInit,ipCalc,ipItems,ipRango,ipDefImp,ipDefManos,ipManosTxt,ksLoad,ksSim,ksCots,ksCost,ksMin,fichaPDF,buildFichaPDF,actaPDF").split(",")
-EXTRA_EXPORTS = ["SERV", "SIST", "CZD", "IPT", "IPP", "IPK", "IPTXT", "IPSERV", "IPMANOS", "SERVMAP", "EMP", "obsFormat", "plItems", "sorter", "clean", "money", "num", "costoM2Data", "solServ", "ksLow", "matLinks", "mdHTML", "solEtapas", "solPagina", "canalNorm", "canalCli", "cotProy"]
+EXTRA_EXPORTS = ["SERV", "SIST", "CZD", "IPT", "IPP", "IPK", "IPTXT", "IPSERV", "IPMANOS", "SERVMAP", "EMP", "obsFormat", "plItems", "sorter", "clean", "money", "num", "costoM2Data", "solServ", "ksLow", "matLinks", "mdHTML", "cobroNum", "solEtapas", "solPagina", "canalNorm", "canalCli", "cotProy"]
 SKIP = {"fetch", "XLSX", "downloads", "toast", "byId", "qp", "cz", "ip", "ks", "czTouched", "ipTouched", "today", "toast", "render", "go", "save", "patch", "byId", "closeSheet", "openSheet", "esc", "header", "need", "secTitle", "add", "push", "m", "cb", "obj", "calcH", "thead", "rowMet"}
 EXTRA_VARS = {"PDFDoc"}
 IDN = re.compile(r'\b([A-Za-z_$][\w$]*)\b')

@@ -1,10 +1,10 @@
 /* Comercial: solicitudes con embudo, clientes con su historial y cotizaciones con seguimiento, aceptación y rechazo. */
 import { esc, fdate, money, fold, addDays } from "../util.js";
-import { aceptacion, paquete, obraDe } from "../calc/comercial.js";
+import { aceptacion, paquete, obraDe, visitaDe } from "../calc/comercial.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
 import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js";
-import { formActividad, formCliente, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
+import { formActividad, formCliente, formGasto, formCobro, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
 const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
 const m2txt = v => String(v).replace(/\s*m(2|²|t2|ts2)?\.?\s*$/i, "").trim() + " m²";
@@ -92,6 +92,8 @@ function cotizaciones(ctx, est) {
 function cotFicha(root, ctx, c) {
   const S = ctx.S, $m = n => ctx.privado ? OCULTO : money(n), cl = (S.clientes || []).find(x => x.id === c.clienteId) || {}, tel = telWa(cl.telefono), o = obraDe(S, c.id);
   const sinIva = (c.pdf || {}).iva === "No" || /sin IVA/i.test(c.notas || ""), total = Math.round((+c.neto || 0) * (sinIva ? 1 : 1.19));
+  const vis = c.soloVisita === "Sí" && !o, vd = vis ? visitaDe(S, c) : { cobros: [], gastos: [] }, DD = vis ? docs(ctx) : null;
+  const V = { gastos: vd.gastos, cob: vd.cobros.filter(x => x.estado === "Pagado").reduce((s, x) => s + DD.cobroNum(x).neto, 0), gas: vd.gastos.reduce((s, g) => s + ctx.motor.gastoNum(g).neto, 0) };
   const d = c.fecha ? dias(c.fecha, ctx.today) : null, who = String(cl.contacto || cl.nombre || "").split(/\s+/)[0];
   const seg = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(`Hola${who ? " " + who : ""}, ¿cómo estás? Te escribe Nicolás Vergara de Drycochile. ¿Pudiste revisar la cotización ${c.numero || ""}? Quedo atento a tus dudas.`)}` : "";
   root.innerHTML = `<div class="pagehead"><a class="back" href="#comercial/cotizaciones">‹ Cotizaciones</a><h1>COT ${esc(c.numero || "")}</h1>
@@ -105,11 +107,24 @@ function cotFicha(root, ctx, c) {
   ${o ? `<div class="okbox" style="margin:12px 16px"><span>Obra creada: <a class="link" href="#obras/${esc(o.id)}">${esc(o.nombre)}</a></span></div>` : ""}
   <div class="actgrid">${c.pdf ? `<button class="btn" data-cotpdf>PDF</button>` : ""}${ctx.ro ? "" : `<a class="btn" href="#comercial/cotizar/c=${esc(c.id)}">Editar</a>`}</div>
   ${c.paquete && (S.cotizaciones || []).filter(x => x.paquete === c.paquete && x.estado !== "Rechazada").length > 1 ? `<div class="sec">Propuestas que van juntas: ${esc(c.paquete)}</div><div class="actgrid"><button class="btn" data-paqpdf>Resumen de propuestas (PDF)</button><button class="btn" data-paqcopy>Copiar resumen</button></div>` : ""}
-  ${ctx.ro ? "" : `<div class="actgrid">${seg && c.estado === "Enviada" ? `<a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn btn-pri" data-aceptar>${c.estado === "Aceptada" ? "Crear la obra" : "Aceptar proyecto"}</button>` : ""}${c.estado === "Enviada" || c.estado === "Borrador" || c.estado === "Vencida" ? `<button class="btn" data-rechazar>No aceptada</button>` : ""}</div>`}
+  ${vis ? `<div data-visita><div class="sec">Visita técnica <span class="mini">no es obra</span></div>
+    <div class="ledger"><div class="row"><span>Cobrado (neto)</span><b class="num">${$m(V.cob)}</b></div><div class="row"><span>Gastos de la visita (neto)</span><b class="num">${$m(V.gas)}</b></div>
+      <div class="row main"><span>Resultado</span><b class="num" style="color:var(${ctx.privado ? "--muted" : V.cob - V.gas >= 0 ? "--ok" : "--bad"})">${$m(V.cob - V.gas)}</b></div></div>
+    <div class="list" style="margin-top:var(--sp-3)">${V.gastos.length ? V.gastos.map(g => `<div class="item"><div class="body"><div class="t">${esc(g.proveedor || g.descripcion || g.categoria || "Gasto")}</div><div class="d">${esc([fdate(g.fecha), g.categoria, g.documento, g.proveedor ? g.descripcion : ""].filter(Boolean).join(", "))}</div></div><b class="act num">${$m(ctx.motor.gastoNum(g).total)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos todavía. Agrega peajes, combustible, colación o lo que gastes en la visita.</div></div></div>`}</div>
+    ${ctx.ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-visgasto>+ Gasto de la visita</button><button class="btn" data-viscobro>+ Cobro</button>${c.estado === "Aceptada" ? "" : `<button class="btn" data-visaceptar>Visita aceptada</button>`}</div>
+    <p class="mini" style="margin:0 var(--sp-4)">Estos gastos no van a ninguna obra; en Mis números cuentan como gastos generales. <button class="linkbtn" data-novisita>No es solo una visita: es un proyecto con obra</button></p>`}</div>` : ""}
+  ${ctx.ro || vis ? "" : `<div class="actgrid">${seg && c.estado === "Enviada" ? `<a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn btn-pri" data-aceptar>${c.estado === "Aceptada" ? "Crear la obra" : "Aceptar proyecto"}</button>` : ""}${c.estado === "Enviada" || c.estado === "Borrador" || c.estado === "Vencida" ? `<button class="btn" data-rechazar>No aceptada</button>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn" data-esvisita>Es solo una visita técnica</button>` : ""}</div>`}
+  ${!ctx.ro && vis && seg && c.estado === "Enviada" ? `<div class="actgrid"><a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a><button class="btn" data-rechazar>No aceptada</button></div>` : ""}
   ${c.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(c.notas)}</p></details>` : ""}`;
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
   const r = root.querySelector("[data-rechazar]"); if (r) r.onclick = () => openForm(ctx, { titulo: "Cotización no aceptada", values: {}, guardar: "Guardar", fields: [{ k: "motivoRechazo", l: "Motivo", t: "text", full: 1, hint: "Ej: precio, plazo, eligió otra empresa" }], onSave: async out => { await ctx.store.set("cotizaciones", c.id, { estado: "Rechazada", motivoRechazo: out.motivoRechazo || null }); } });
   const a = root.querySelector("[data-aceptar]"); if (a) a.onclick = () => aceptar(ctx, c);
+  const on = (sel, fn) => { const b = root.querySelector(sel); if (b) b.onclick = fn; };
+  on("[data-esvisita]", () => ctx.store.set("cotizaciones", c.id, { soloVisita: "Sí" }).catch(nog));
+  on("[data-novisita]", () => ctx.store.set("cotizaciones", c.id, { soloVisita: "No" }).catch(nog));
+  on("[data-visaceptar]", () => ctx.store.set("cotizaciones", c.id, { estado: "Aceptada" }).catch(nog));
+  on("[data-visgasto]", () => formGasto(ctx, { cotizacionId: c.id, categoria: "Transporte y combustible", descripcion: "Visita técnica COT " + (c.numero || "") }));
+  on("[data-viscobro]", () => formCobro(ctx, { cotizacionId: c.id, clienteId: c.clienteId || null, tipo: "Visita técnica", estado: "Pendiente" }));
   const p = root.querySelector("[data-cotpdf]"); if (p) p.onclick = () => descargarCot(ctx, c);
   const conPin = fn => () => { if (ctx.privado) { ctx.toast("El resumen lleva montos: ingresa tu PIN privado"); return abrirPin(ctx); } fn(); };
   const pp = root.querySelector("[data-paqpdf]"); if (pp) pp.onclick = conPin(() => docs(ctx).paqPDF(c.paquete));

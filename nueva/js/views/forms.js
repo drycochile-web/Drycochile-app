@@ -61,10 +61,10 @@ const clientesOpts = S => (S.clientes || []).slice().sort((a, b) => String(a.nom
 export function formGasto(ctx, values = {}) {
   const S = ctx.S;
   openForm(ctx, {
-    titulo: "Nuevo gasto", values, fields: [
+    titulo: values.cotizacionId ? "Gasto de la visita" : "Nuevo gasto", values, fields: [
       { k: "total", l: "Monto total del documento", t: "money", req: 1, hint: "Factura o boleta: el total pagado, con IVA. Honorarios: el monto bruto" },
       { k: "documento", l: "Documento", t: "select", o: ["Factura", "Boleta", "Boleta de honorarios", "Sin documento"], d: "Factura" },
-      { k: "obraId", l: "Obra", t: "select", o: obrasOpts(S), blank: "Sin obra" },
+      ...(values.cotizacionId ? [] : [{ k: "obraId", l: "Obra", t: "select", o: obrasOpts(S), blank: "Sin obra" }]),   /* gasto de una visita técnica: va a su cotización, no a una obra */
       { k: "categoria", l: "Categoría", t: "select", o: ["Materiales", "Mano de obra", "Productos para venta", "Transporte y combustible", "Herramientas y equipos", "Publicidad", "Administración", "Otros"], d: "Materiales" },
       { k: "proveedor", l: "Proveedor o persona", t: "text" },
       { k: "fecha", l: "Fecha del documento", t: "date", d: "today", req: 1 },
@@ -79,6 +79,7 @@ export function formGasto(ctx, values = {}) {
       if (out.categoria === "Mano de obra" && (out.documento === "Factura" || out.documento === "Boleta")) { out.documento = "Sin documento"; out.folio = null; }
       out.porRecibir = "No"; out.ivaManual = null; out.obraOrigenId = null;
       if (values.fijoId) out.fijoId = values.fijoId;
+      if (values.cotizacionId) { out.cotizacionId = values.cotizacionId; out.obraId = null; }
       const gk = ctx.motor.gastoNum(out); out.monto = gk.neto; out.iva = gk.iva; out.ret = gk.ret;
       await ctx.store.add("gastos", out);
     },
@@ -103,6 +104,7 @@ export function formCobro(ctx, values = {}) {
       if (out.estado === "Pendiente" && out.fecha === ctx.today) out.fecha = null;
       if (out.obraId) { const o = ctx.store.byId("obras", out.obraId); if (o && o.clienteId && !out.clienteId) out.clienteId = o.clienteId; }
       out.porEmitir = "No";
+      if (values.cotizacionId) out.cotizacionId = values.cotizacionId;
       await ctx.store.add("cobros", out);
     },
   });
