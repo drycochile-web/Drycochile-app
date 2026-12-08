@@ -73,6 +73,7 @@ export function formGasto(ctx, values = {}) {
       if (archivo) out.foto = await ctx.store.saveImage(await comprimir(archivo));
       if (out.categoria === "Mano de obra" && (out.documento === "Factura" || out.documento === "Boleta")) { out.documento = "Sin documento"; out.folio = null; }
       out.porRecibir = "No"; out.ivaManual = null; out.obraOrigenId = null;
+      if (values.fijoId) out.fijoId = values.fijoId;
       const gk = ctx.motor.gastoNum(out); out.monto = gk.neto; out.iva = gk.iva; out.ret = gk.ret;
       await ctx.store.add("gastos", out);
     },

@@ -11,6 +11,7 @@ import { vAgenda } from "./views/agenda.js";
 import { openQuick } from "./views/forms.js";
 import { seccionPendiente, vMas } from "./views/otros.js";
 import { vObras } from "./views/obras.js";
+import { vDinero } from "./views/dinero.js";
 
 const $ = s => document.querySelector(s);
 const api = createApi({ exec: EXEC });
@@ -39,6 +40,7 @@ function openSheet(html, onMount, onClose) {
   return sh;
 }
 function toast(msg) {
+  document.querySelectorAll(".toast").forEach(x => x.remove());
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
   setTimeout(() => t.remove(), 3500);
 }
@@ -115,7 +117,7 @@ function showLogin() {
 registerView("hoy", (root, c) => vHoy(root, c));
 registerView("agenda", (root, c, sub) => vAgenda(root, c, sub));
 registerView("obras", (root, c, sub) => vObras(root, c, sub));
-registerView("dinero", (root, c) => seccionPendiente(root, c, "dinero"));
+registerView("dinero", (root, c, sub) => vDinero(root, c, sub));
 registerView("mas", (root, c) => vMas(root, c));
 /* cambiar de pantalla (también con el botón Atrás) cierra la hoja abierta */
 window.addEventListener("hashchange", () => { if (!store) return; onCloseCb = null; closeLayer(); draw(); });

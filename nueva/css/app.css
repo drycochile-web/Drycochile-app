@@ -212,3 +212,12 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 .ckl input{width:22px;height:22px;accent-color:var(--ok);flex:none}
 .fullimg{width:100%;border-radius:var(--r-md)}
 @media (min-width:700px){.actgrid{grid-template-columns:repeat(6,1fr)}.fotos{grid-template-columns:repeat(5,1fr)}}
+/* dinero */
+.tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+.tabs .chip{white-space:nowrap}
+.mesbar{display:flex;align-items:center;gap:8px;padding:0 var(--sp-4) var(--sp-2)}
+.mesbar label{font-weight:650;font-size:var(--fs-sm);color:var(--muted)}
+.mesbar select{min-height:40px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);padding:0 10px;font-weight:650}
+.detalle{margin-top:8px}
+.detalle summary{cursor:pointer;font-weight:700;color:var(--ink-action)}
+.list.flat{border:0;box-shadow:none;margin:8px 0 0}
