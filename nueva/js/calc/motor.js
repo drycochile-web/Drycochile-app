@@ -38,6 +38,13 @@ function contaMes(m){var V=libroVentas(m),C=libroCompras(m),cfg=byId("config","c
 function costoPrev(o){if(+o.costoPrevisto>0){var mp=+o.moPrevista||0;return {mat:Math.max(0,+o.costoPrevisto-mp),mo:mp,tot:+o.costoPrevisto}}var c=byId("cotizaciones",o.cotizacionId);if(!c)return null;var k=ksCost(c);if(k.mat==null&&k.mo==null)return null;var f=(+c.neto||0)&&(+o.neto||0)?(+o.neto)/(+c.neto):1;return {mat:Math.round((+k.mat||0)*f),mo:Math.round((+k.mo||0)*f),tot:Math.round(((+k.mat||0)+(+k.mo||0))*f)}}
 function costoReal(o){var G=S.gastos.filter(function(x){return x.obraId===o.id}),mo=sum(G.filter(function(x){return x.categoria==="Mano de obra"}),function(x){return x.monto});var tot=obraCalc(o).gastos;return {mo:mo,mat:tot-mo,tot:tot}}
 function docVenta(x){if(x.doc)return x.doc;var o=byId("obras",x.obraId);return o&&o.conIva==="No"?"Sin documento":"Factura"}
+function embudo(dias){var t=today(),d0=addDays(t,-(dias||90));
+  var sol=S.solicitudes.filter(function(x){return (x.fecha||"")>=d0}),vis=S.agenda.filter(function(a){return a.tipo==="Visita técnica"&&a.hecho&&(a.fecha||"")>=d0&&(a.fecha||"")<=t});
+  var cot=S.cotizaciones.filter(function(c){return (c.fecha||"")>=d0&&(+c.neto||0)>0&&c.estado!=="Borrador"}),cli={};cot.forEach(function(c){cli[c.clienteId]=1});
+  var ac=cot.filter(function(c){return c.estado==="Aceptada"}),acCli={};ac.forEach(function(c){acCli[c.clienteId]=1});
+  var vc=vis.filter(function(a){return a.cobroVisita==="Sí"}),vn=vis.filter(function(a){return a.cobroVisita==="No"}),vs=vis.filter(function(a){return a.cobroVisita!=="Sí"&&a.cobroVisita!=="No"});
+  var visGan=vis.filter(function(a){return a.clienteId&&acCli[a.clienteId]}).length;
+  return {d0:d0,sol:sol.length,vis:vis.length,vc:vc.length,vn:vn.length,vs:vs.length,cotCli:Object.keys(cli).length,cot:cot.length,ac:ac.length,acCli:Object.keys(acCli).length,acNeto:sum(ac,function(c){return c.neto}),ven:cot.filter(function(c){return c.estado==="Vencida"}).length,rech:cot.filter(function(c){return c.estado==="Rechazada"}).length,abiertas:cot.filter(function(c){return c.estado==="Enviada"}).length,visGan:visGan,tasaVis:vis.length?visGan/vis.length:null}}
 function f29Dec(m){var c=byId("config","f29")||{};return c.periodos&&c.periodos[m]||null}
 function f29Pend(hasta){var k=cajaInicio(),L=[],tot=0;hasta=hasta||today().slice(0,7);
   while(k<=hasta){var ck=contaMes(k),P=S.movcaja.filter(function(x){return x.tipo==="Pago de impuestos (F29)"&&x.periodo===k}),pg=sum(P,function(x){return +x.monto||0});
@@ -127,5 +134,5 @@ function splitIva(t,d){t=Math.round(+t||0);if(d==="Sin documento")return {neto:t
 function sum(a,f){return a.reduce(function(t,x){return t+(+f(x)||0)},0)}
 function ventaNum(v){var d=v.documento||"Boleta",r=splitIva(ventaTotal(v),d);r.doc=d;return r}
 function ventaTotal(v){return Math.round((+v.cantidad||0)*(+v.precioUnit||0)+(+v.despacho||0))}
-  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado, cierreEst, revAnual, misAnio, flowPend, flowRate, idpcRate, fijosEst, fijoNum, fijoGastos, fijoAplica, fijoAnual, mesLabel };
+  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado, cierreEst, revAnual, misAnio, flowPend, flowRate, idpcRate, fijosEst, fijoNum, fijoGastos, fijoAplica, fijoAnual, mesLabel, ksCost, embudo };
 }
