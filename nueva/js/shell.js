@@ -5,6 +5,7 @@ import { createStore } from "./store.js";
 import { registerView, render, current } from "./router.js";
 import { today, esc, fold } from "./util.js";
 import { makeMotor } from "./calc/motor.js";
+import { bloqueado, desbloquear } from "./priv.js";
 import { vHoy } from "./views/hoy.js";
 import { vAgenda } from "./views/agenda.js";
 import { openQuick } from "./views/forms.js";
@@ -82,9 +83,11 @@ function bars() {
 /* ---------- contexto para las vistas ---------- */
 function ctx() {
   const t = today();
-  return { store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout };
+  const ro = !!(store.user && store.user.rol === "Solo lectura");
+  return { store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
+    ro, privado: bloqueado(store.state), desbloquear: pin => desbloquear(store.state, pin), redraw: draw };
 }
-function draw() { bars(); render(ctx()); }
+function draw() { bars(); const c = ctx(); $("#fab").hidden = c.ro; render(c); }
 
 /* ---------- acceso ---------- */
 function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dn_cache"); } catch {} location.reload(); }

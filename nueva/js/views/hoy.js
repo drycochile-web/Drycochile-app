@@ -2,6 +2,7 @@
 import { esc, fdate, money, addDays, dayName } from "../util.js";
 import { alertas, kpisHoy } from "../calc/alertas.js";
 import { expandir } from "../calc/agenda.js";
+import { OCULTO, ocultarMontos } from "../priv.js";
 
 const HI = 7, HF = 19;
 const pos = h => { const [a, b] = h.split(":").map(Number); return Math.max(0, Math.min(1, (a + b / 60 - HI) / (HF - HI))); };
@@ -27,6 +28,7 @@ function waCot(S, a) {
 
 function accion(ctx, a) {
   const S = ctx.S, M = ctx.motor;
+  if (ctx.ro) return "";
   if (a.tipo === "cobroVisita") return `<span class="act acts2"><button class="btn" data-cv="Sí" data-id="${esc(a.id)}">Sí</button><button class="btn" data-cv="No" data-id="${esc(a.id)}">No</button></span>`;
   if (a.tipo === "cobro") { const u = waCobro(S, M, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""; }
   if (a.tipo === "cotFria") { const u = waCot(S, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : ""; }
@@ -56,6 +58,7 @@ export function vHoy(root, ctx) {
   const now = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
   const prox = expandir((S.agenda || []).filter(a => !a.hecho), t, addDays(t, 7)).filter(o => o.primero || o.dia === t).slice(0, 8);
 
+  const P = ctx.privado, $m = n => P ? OCULTO : money(n), tx = s => P ? ocultarMontos(s) : s;
   root.innerHTML = `
   <header class="dayhead">
     <h1>${esc(dayName(t)[0].toUpperCase() + dayName(t).slice(1))} ${+t.slice(8)}</h1>
@@ -67,16 +70,24 @@ export function vHoy(root, ctx) {
     </div>
   </header>
   <div class="ledger" aria-label="Tus números">
-    <div class="row main"><span>Caja disponible</span><b class="num" id="k-caja">${money(k.caja)}</b></div>
-    <div class="row"><span>Te deben</span><div><b class="num" id="k-porcobrar">${money(k.porCobrar)}</b>${viejo ? `<small>${money(viejo)} con más de 30 días</small>` : ""}</div></div>
-    <div class="row"><span>Debes, próximos 30 días</span><b class="num" id="k-porpagar">${money(k.porPagar)}</b></div>
-    <div class="row"><span>Ganancia de ${esc(mes)}</span><b class="num" id="k-ganancia" style="color:var(${k.gananciaMes >= 0 ? "--ok" : "--bad"})">${money(k.gananciaMes)}</b></div>
+    ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Ver con PIN privado</b></button>` : ""}
+    <div class="row main"><span>Caja disponible</span><b class="num" id="k-caja">${$m(k.caja)}</b></div>
+    <div class="row"><span>Te deben</span><div><b class="num" id="k-porcobrar">${$m(k.porCobrar)}</b>${viejo && !P ? `<small>${money(viejo)} con más de 30 días</small>` : ""}</div></div>
+    <div class="row"><span>Debes, próximos 30 días</span><b class="num" id="k-porpagar">${$m(k.porPagar)}</b></div>
+    <div class="row"><span>Ganancia de ${esc(mes)}</span><b class="num" id="k-ganancia" style="color:var(${P ? "--muted" : k.gananciaMes >= 0 ? "--ok" : "--bad"})">${$m(k.gananciaMes)}</b></div>
   </div>
-  ${A.length ? `<div class="sec">Atención</div><div class="list" id="atencion">${grupos(A).map(g => g.items.map((a, i) => `<div class="item"${i >= MAXG ? ` data-g="${g.tipo}" hidden` : ""}><div class="mark ${a.nivel}"></div><div class="body"><div class="t">${esc(a.titulo)}</div>${a.detalle ? `<div class="d">${esc(a.detalle)}</div>` : ""}</div>${accion(ctx, a)}</div>`).join("") + (g.items.length > MAXG ? `<button class="item linkrow masrow" data-mas="${g.tipo}"><div class="body"><div class="d">Ver ${g.items.length - MAXG} ${NOMBRE[g.tipo] || "más"}</div></div></button>` : "")).join("")}</div>` : ""}
+  ${A.length ? `<div class="sec">Atención</div><div class="list" id="atencion">${grupos(A).map(g => g.items.map((a, i) => `<div class="item"${i >= MAXG ? ` data-g="${g.tipo}" hidden` : ""}><div class="mark ${a.nivel}"></div><div class="body"><div class="t">${esc(tx(a.titulo))}</div>${a.detalle ? `<div class="d">${esc(tx(a.detalle))}</div>` : ""}</div>${accion(ctx, a)}</div>`).join("") + (g.items.length > MAXG ? `<button class="item linkrow masrow" data-mas="${g.tipo}"><div class="body"><div class="d">Ver ${g.items.length - MAXG} ${NOMBRE[g.tipo] || "más"}</div></div></button>` : "")).join("")}</div>` : ""}
   <div class="sec">Próximo</div>
   <div class="list" id="proximo">${prox.length ? prox.map(({ dia, act: a }) => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="mark" style="background:var(--t-${tipoVar(a.tipo)})"></div><span class="time"${dia === t ? "" : ' style="color:var(--muted)"'}>${dia === t ? esc(a.hora || "Hoy") : esc(dayName(dia).slice(0, 3)[0].toUpperCase() + dayName(dia).slice(1, 3))}</span><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([dia === t ? "" : fdate(dia) + (a.hora ? ", " + a.hora : ""), a.direccion].filter(Boolean).join(", "))}</div></div></a>`).join("")
     : `<div class="item"><div class="body"><div class="d">Nada agendado para los próximos 7 días.</div></div><button class="btn act" data-nueva>Agendar</button></div>`}</div>`;
 
+  const ub = root.querySelector("[data-unlock]");
+  if (ub) ub.onclick = () => ctx.openSheet(`<h3>PIN privado</h3><p class="meta">El mismo PIN de «Mis números» en la app actual.</p>
+    <div class="form"><div class="field full"><input name="pinpriv" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+    <p class="err" data-err></p><button class="btn btn-pri btn-big" data-pinok>Ver montos</button></div>`, (sh, close) => {
+    const go = async () => { if (await ctx.desbloquear(sh.querySelector("[name=pinpriv]").value)) { close(); ctx.redraw(); } else { sh.querySelector("[data-err]").textContent = "PIN incorrecto"; sh.querySelector("[name=pinpriv]").value = ""; } };
+    sh.querySelector("[data-pinok]").onclick = go; sh.querySelector("[name=pinpriv]").onkeydown = e => { if (e.key === "Enter") go(); };
+  });
   root.querySelectorAll("[data-mas]").forEach(b => b.onclick = () => { root.querySelectorAll(`[data-g="${b.dataset.mas}"]`).forEach(x => x.hidden = false); b.remove(); });
   root.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => ctx.store.set("agenda", b.dataset.id, { cobroVisita: b.dataset.cv }));
   const nv = root.querySelector("[data-nueva]"); if (nv) nv.onclick = () => ctx.go("#agenda");

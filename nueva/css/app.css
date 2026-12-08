@@ -186,3 +186,5 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 :root[data-theme=dark] .seg button[aria-selected=true]{background:var(--blue)}
 .masev{font-size:11px;font-weight:700;color:var(--muted);padding-left:4px}
 .cal-month .d{cursor:pointer}
+.ledger .unlock{width:100%;background:var(--blue-soft);border:0;cursor:pointer;color:var(--ink-action);border-radius:var(--r-md) var(--r-md) 0 0}
+.ledger .unlock span,.ledger .unlock b{color:var(--ink-action);font-size:var(--fs-sm)}

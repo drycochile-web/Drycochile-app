@@ -31,26 +31,26 @@ def serve():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 
-def mock_endpoint(page, D, calls):
+def mock_endpoint(page, D, calls, rol="Administrador"):
     def handle(route):
         body = json.loads(route.request.post_data or "{}"); calls.append(body)
         fn = body.get("fn")
         if fn == "login":
-            r = json.dumps({"tok": "TOK", "user": {"nombre": "Nicolás", "rol": "Administrador"}}) if body["args"][0] == "1234" else None
+            r = json.dumps({"tok": "TOK", "user": {"nombre": "Nicolás", "rol": rol}}) if body["args"][0] == "1234" else None
             out = {"ok": True, "r": r} if r else {"ok": False, "e": "PIN"}
         elif fn == "getAll":
-            out = {"ok": True, "r": json.dumps({"user": {"nombre": "Nicolás", "rol": "Administrador"}, "data": D})}
+            out = {"ok": True, "r": json.dumps({"user": {"nombre": "Nicolás", "rol": rol}, "data": D})}
         else:
             out = {"ok": True, "r": "ok"}
         route.fulfill(status=200, content_type="application/json", body=json.dumps(out))
     page.route(EXEC_GLOB, handle)
 
-def open_app(browser, base, D, calls, width=390, login=True):
+def open_app(browser, base, D, calls, width=390, login=True, rol="Administrador"):
     ctx = browser.new_context(viewport={"width": width, "height": 844}, service_workers="allow")
     ctx.add_init_script(f"globalThis.__TODAY={json.dumps(TODAY)}")
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
-    mock_endpoint(pg, D, calls)
+    mock_endpoint(pg, D, calls, rol)
     pg.goto(base + "/nueva/")
     if login:
         pg.fill("#pin", "1234"); pg.click("#entrar")

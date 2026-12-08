@@ -8,14 +8,24 @@ def money(n):
     v = round(n); s = "$" + f"{abs(v):,}".replace(",", ".")
     return ("−" if v < 0 else "") + s
 
+import hashlib
+PIN_PRIV = "2468"
 def main():
     G = json.loads((FIX / "golden.json").read_text())
     exp = {"k-caja": G["proy"]["caja"], "k-porcobrar": sum(x["exig"] for x in G["porCobrar"]),
            "k-porpagar": G["proy"]["B"][0]["sal"], "k-ganancia": G["meses"]["2026-12"]["gan"]}
     srv, base = serve(); D = with_visita(data()); calls = []
+    priv = next(x for x in D["config"] if x["id"] == "privado")
+    priv["hash"] = hashlib.sha256(("drycochile:" + PIN_PRIV).encode()).hexdigest()
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx, pg, errs = open_app(b, base, D, calls)
+        # los montos quedan ocultos hasta el PIN privado (como en la app actual)
+        assert pg.locator("#k-caja").inner_text().strip() == "••••••", pg.locator("#k-caja").inner_text()
+        assert not re.search(r"\$\d", pg.locator("#atencion").inner_text()), "montos visibles en Atención sin PIN privado"
+        pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", "0000"); pg.click("[data-pinok]")
+        assert "incorrecto" in pg.locator("[data-err]").inner_text().lower()
+        pg.fill("[name=pinpriv]", PIN_PRIV); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
         for k, v in exp.items():
             got = pg.locator("#" + k).inner_text().strip()
             assert got == money(v), (k, got, money(v))
@@ -52,6 +62,13 @@ def main():
             assert pg.locator("[data-cv]").count() < n_cv
         pg.screenshot(path="/tmp/hoy_real_390.png", full_page=True)
         assert not errs, errs
+        ctx.close()
+        # usuario de solo lectura: sin botón «+» ni respuestas que modifiquen
+        D2 = json.loads(json.dumps(D)); calls2 = []
+        ctx2, pg2, errs2 = open_app(b, base, D2, calls2, rol="Solo lectura")
+        assert pg2.locator("#fab").is_hidden(), "solo lectura no debe ver «+»"
+        assert pg2.locator("[data-cv]").count() == 0
+        assert not errs2, errs2
         b.close()
     srv.shutdown(); print("PASS test_hoy")
 if __name__ == "__main__":

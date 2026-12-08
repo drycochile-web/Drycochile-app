@@ -33,8 +33,8 @@ def main():
         assert "sin señal" in pg.locator("#netbar").inner_text().lower()
         # vuelve la señal: la barra se va sola
         ctx.set_offline(False); mock_endpoint(pg, D, calls)
-        pg.evaluate("() => window.dispatchEvent(new Event('online'))"); pg.wait_for_timeout(600)
-        assert pg.locator("#netbar").is_hidden(), "la barra sin señal no se fue al volver la conexión"
+        pg.evaluate("() => window.dispatchEvent(new Event('online'))")
+        pg.wait_for_selector("#netbar", state="hidden", timeout=6000)
         # señal débil: el endpoint no responde y hay caché → la vista se dibuja igual
         pg.unroute("https://script.google.com/**"); pg.route("https://script.google.com/**", lambda r: None)
         pg.reload(); pg.wait_for_selector("#view[data-route=hoy] .ledger", timeout=4000)

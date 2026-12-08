@@ -88,11 +88,12 @@ function ficha(ctx, a) {
     ${E.waze ? `<p class="hint" style="margin:-4px 0 12px"><a data-a="waze" href="${esc(E.waze)}" target="_blank" rel="noopener">Abrir en Waze</a></p>` : ""}
     ${lista.length ? `<div style="font-weight:700">En terreno</div><ul class="check">${lista.map((it, i) => `<li data-chk="${i}" role="checkbox" aria-checked="${!!it.ok}" tabindex="0"><span class="box${it.ok ? " on" : ""}">${it.ok ? "✓" : ""}</span>${esc(it.t)}</li>`).join("")}</ul>` : ""}
     ${a.notas ? `<details class="notas"><summary>Notas</summary><p>${esc(a.notas)}</p></details>` : ""}
-    <div class="row2">${a.hecho ? `<button class="btn btn-big" data-pendiente>Marcar como pendiente</button>` : `<button class="btn btn-pri btn-big" data-hecha>Marcar como hecha</button>`}<button class="btn btn-big" data-editar>Editar</button></div>`;
+    ${ctx.ro ? "" : `<div class="row2">${a.hecho ? `<button class="btn btn-big" data-pendiente>Marcar como pendiente</button>` : `<button class="btn btn-pri btn-big" data-hecha>Marcar como hecha</button>`}<button class="btn btn-big" data-editar>Editar</button></div>`}`;
 }
 function abrirFicha(ctx, a) {
   const vuelta = () => history.replaceState(null, "", "#agenda/dia/" + a.fecha);
   ctx.openSheet(ficha(ctx, a), sh => {
+    if (ctx.ro) return;
     sh.querySelectorAll("[data-chk]").forEach(li => {
       const tog = () => {
         const lista = (a.checklist || (PLANTILLAS[a.tipo] || []).map(t => ({ t, ok: false }))).map(x => ({ ...x }));
@@ -162,7 +163,7 @@ function instalarArrastre() {
   document.addEventListener("pointerup", e => {
     if (!st || !DR) return;
     const s = st, ctx = DR.ctx; finDrag();
-    if (!s.on) { location.hash = "#agenda/a/" + s.id; return; }
+    if (!s.on || ctx.ro) { if (!s.on) location.hash = "#agenda/a/" + s.id; return; }
     const tg = document.elementFromPoint(e.clientX, e.clientY);
     const cell = tg && tg.closest("[data-dia]"); if (!cell) return;
     const a = ctx.store.byId("agenda", s.id); if (!a) return;
@@ -196,12 +197,12 @@ export function vAgenda(root, ctx, sub) {
   const titulo = vista === "dia" ? cap(fdate(dia, true)) : vista === "semana" ? `Semana del ${+lunes(dia).slice(8)} de ${monthName(+lunes(dia).slice(5, 7))}` : vista === "mes" ? cap(monthName(+dia.slice(5, 7))) + " " + dia.slice(0, 4) : "Próximas";
   root.innerHTML = `<div class="ag-head"><h2>${esc(titulo)}</h2>
     <div class="seg" role="tablist">${VISTAS.map(([k, n]) => `<button role="tab" aria-selected="${k === vista}" class="${k === vista ? "on" : ""}" data-v="${k}">${n}</button>`).join("")}</div>
-    <div class="agnav">${vista !== "lista" ? `<button class="btn" data-mv="-1" aria-label="Anterior">‹</button><button class="btn" data-hoy>Hoy</button><button class="btn" data-mv="1" aria-label="Siguiente">›</button>` : ""}<button class="btn btn-pri" data-nueva>Nueva actividad</button></div></div>
+    <div class="agnav">${vista !== "lista" ? `<button class="btn" data-mv="-1" aria-label="Anterior">‹</button><button class="btn" data-hoy>Hoy</button><button class="btn" data-mv="1" aria-label="Siguiente">›</button>` : ""}${ctx.ro ? "" : `<button class="btn btn-pri" data-nueva>Nueva actividad</button>`}</div></div>
     <div data-vista="${vista}">${vista === "dia" ? vDia(S, dia, conf) : vista === "semana" ? vSemana(S, dia, ctx.today, new Set(expandir(S.agenda, lunes(dia), addDays(lunes(dia), 6)).flatMap(o => conflictos(S.agenda, o.dia).flat()))) : vista === "mes" ? vMes(S, dia, ctx.today) : vLista(S, ctx.today)}</div>`;
   root.querySelectorAll("[data-v]").forEach(b => b.onclick = () => ctx.go(`#agenda/${b.dataset.v}/${dia}`));
   root.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => ctx.go(`#agenda/${vista}/${mover(+b.dataset.mv)}`));
   const hb = root.querySelector("[data-hoy]"); if (hb) hb.onclick = () => ctx.go(`#agenda/${vista}/${ctx.today}`);
-  root.querySelector("[data-nueva]").onclick = () => nueva(ctx, dia);
+  const nb = root.querySelector("[data-nueva]"); if (nb) nb.onclick = () => nueva(ctx, dia);
   if (vista === "mes") root.querySelectorAll(".cal-month .d").forEach(c => c.addEventListener("click", e => { if (!e.target.closest(".ev")) ctx.go(`#agenda/dia/${c.dataset.dia}`); }));
   DR = { root, ctx }; instalarArrastre();
   if (act) abrirFicha(ctx, act);
