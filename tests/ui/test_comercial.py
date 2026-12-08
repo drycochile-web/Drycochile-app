@@ -21,7 +21,7 @@ def main():
         s = ev("() => window.__dn.byId('solicitudes','t-sol')"); assert s.get("clienteId"), s
         cli = ev(f"() => window.__dn.byId('clientes', {json.dumps(s['clienteId'])})"); assert cli["nombre"] == "Solicitud Prueba Beto" and cli["telefono"] == "+56 9 3333 4444", cli
         pg.click("[data-agendar]"); pg.wait_for_selector("form [name=titulo]")
-        assert pg.input_value("[name=fecha]") == "" and "Solicitud Prueba Beto" in pg.input_value("[name=titulo]")
+        assert pg.input_value("[name=fecha]") == "2026-12-09" and "Solicitud Prueba Beto" in pg.input_value("[name=titulo]")
         pg.keyboard.press("Escape")
         pg.select_option("[data-solestado]", "En contacto"); pg.wait_for_timeout(200)
         assert ev("() => window.__dn.byId('solicitudes','t-sol').estado") == "En contacto"

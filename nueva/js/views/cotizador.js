@@ -4,7 +4,7 @@ import { esc, addDays } from "../util.js";
 import { makeDocs } from "../calc/docs.js";
 import { guardarPdf, descargas } from "../pdf.js";
 import { OCULTO } from "../priv.js";
-import { mensaje } from "./forms.js";
+import { mensaje, clienteDeSolicitud } from "./forms.js";
 
 let QP = null, CZ = null, IP = null, cargado = "";
 export let simPreset = null;
@@ -170,14 +170,8 @@ async function generar(ctx, D, conPdf, btn) {
 
 async function desdeSolicitud(root, ctx, solId) {
   const r = ctx.store.byId("solicitudes", solId); if (!r) return ctx.go("#comercial/cotizar");
-  let cid = r.clienteId && ctx.store.byId("clientes", r.clienteId) ? r.clienteId : null;
-  if (!cid) {
-    const tipo = { "Comunidad o edificio": "Comunidad / edificio", "Comunidad": "Comunidad / edificio", "Empresa": "Empresa", "Empresa o industria": "Empresa" }[r.tipoCliente] || "Persona";
-    try {
-      cid = await ctx.store.add("clientes", { nombre: r.nombre || "Sin nombre", tipo, telefono: r.telefono || null, email: r.email || null, comuna: r.comuna || null, direccion: null, contacto: null, rut: null, origen: r.canal || r.origen || "Solicitud", notas: "Desde la solicitud del " + (r.fecha || "") + "." });
-      await ctx.store.set("solicitudes", r.id, { clienteId: cid });
-    } catch (e) { ctx.toast("No se pudo crear el cliente: " + mensaje(e)); }
-  }
+  let cid = null;
+  try { cid = await clienteDeSolicitud(ctx, r); } catch (e) { ctx.toast("No se pudo crear el cliente: " + mensaje(e)); }
   QP = null; const D = docs(ctx); D.qpInit(); const q = D.qp;
   q.servicio = D.solServ(r); D.qpApplyTpl(D.qpTplFor(q.servicio)); if (cid) D.qpSetClient(cid);
   if (!q.cliente.nombre) Object.assign(q.cliente, { nombre: r.nombre || "", comuna: r.comuna || "", telefono: r.telefono || "", email: r.email || "" });

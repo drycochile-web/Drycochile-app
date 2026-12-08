@@ -1,9 +1,9 @@
 /* Comercial: solicitudes con embudo, clientes con su historial y cotizaciones con seguimiento, aceptación y rechazo. */
-import { esc, fdate, money, fold } from "../util.js";
+import { esc, fdate, money, fold, addDays } from "../util.js";
 import { aceptacion, paquete, obraDe } from "../calc/comercial.js";
 import { OCULTO } from "../priv.js";
 import { vCotizar, vCostos, vImpelast, descargarCot } from "./cotizador.js";
-import { formActividad, formCliente, openForm, parseMoney } from "./forms.js";
+import { formActividad, formCliente, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
 const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
 const EST_SOL = ["Nueva", "Por cotizar", "En contacto", "Visita agendada", "Cotizada", "Descartada"];
@@ -38,12 +38,18 @@ function solFicha(root, ctx, s) {
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
   const se = root.querySelector("[data-solestado]"); if (se) se.onchange = () => ctx.store.set("solicitudes", s.id, { estado: se.value }).catch(nog);
   const cc = root.querySelector("[data-crearcli]"); if (cc) cc.onclick = async () => {
-    try {
-      const id = await ctx.store.add("clientes", { nombre: s.nombre, tipo: s.tipoCliente === "Empresa" ? "Empresa" : s.tipoCliente === "Comunidad o edificio" ? "Comunidad / edificio" : "Persona", telefono: s.telefono || null, email: s.email || null, comuna: s.comuna || null });
-      await ctx.store.set("solicitudes", s.id, { clienteId: id }); ctx.toast("Cliente creado");
-    } catch { nog(); }
+    try { await clienteDeSolicitud(ctx, s); ctx.toast("Cliente creado"); } catch { nog(); }
   };
-  const ag = root.querySelector("[data-agendar]"); if (ag) ag.onclick = () => formActividad(ctx, { tipo: "Visita técnica", titulo: `Visita técnica, ${s.nombre || ""}`, clienteId: s.clienteId || null, direccion: s.comuna || null, notas: [s.telefono ? "Teléfono: " + s.telefono : "", (s.servicios || []).length ? "Servicios: " + [].concat(s.servicios).join(", ") : "", s.m2 ? s.m2 + " m²" : ""].filter(Boolean).join("\n") || null });
+  /* agendar visita técnica (como la app anterior): cliente con su origen, mañana como fecha propuesta y la solicitud pasa a «Visita agendada» al guardar */
+  const ag = root.querySelector("[data-agendar]"); if (ag) ag.onclick = async () => {
+    let cid = null;
+    try { cid = await clienteDeSolicitud(ctx, s); } catch { nog(); }
+    const cl = (cid && ctx.store.byId("clientes", cid)) || {};
+    formActividad(ctx, { tipo: "Visita técnica", titulo: `Visita técnica, ${s.nombre || ""}`, clienteId: cid, fecha: addDays(ctx.today, 1),
+      direccion: [cl.direccion, s.comuna || cl.comuna].filter(Boolean).join(", ") || null,
+      notas: [s.telefono ? "Teléfono: " + s.telefono : "", (s.servicios || []).length ? "Servicios: " + [].concat(s.servicios).join(", ") : "", s.m2 ? s.m2 + " m² informados" : "", s.urgencia || ""].filter(Boolean).join("\n") || null },
+      { onSaved: () => ctx.store.set("solicitudes", s.id, { estado: "Visita agendada" }) });
+  };
 }
 
 /* ---------- clientes ---------- */

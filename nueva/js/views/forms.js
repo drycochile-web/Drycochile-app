@@ -107,7 +107,15 @@ export function formCobro(ctx, values = {}) {
     },
   });
 }
-export function formActividad(ctx, values = {}) {
+/* cliente de una solicitud: el asociado o uno nuevo con su origen (igual que solCliente de la app anterior) */
+export async function clienteDeSolicitud(ctx, r) {
+  if (r.clienteId && ctx.store.byId("clientes", r.clienteId)) return r.clienteId;
+  const tipo = { "Comunidad o edificio": "Comunidad / edificio", "Comunidad": "Comunidad / edificio", "Empresa": "Empresa", "Empresa o industria": "Empresa" }[r.tipoCliente] || "Persona";
+  const id = await ctx.store.add("clientes", { nombre: r.nombre || "Sin nombre", tipo, telefono: r.telefono || null, email: r.email || null, comuna: r.comuna || null, direccion: null, contacto: null, rut: null, origen: r.canal || r.origen || "Solicitud", notas: "Desde la solicitud del " + (r.fecha || "") + "." });
+  await ctx.store.set("solicitudes", r.id, { clienteId: id });
+  return id;
+}
+export function formActividad(ctx, values = {}, { onSaved } = {}) {
   const tipo = values.tipo || "Visita técnica";
   openForm(ctx, {
     titulo: values.id ? "Editar actividad" : "Nueva actividad", values: { tipo, ...values }, fields: [
@@ -131,6 +139,7 @@ export function formActividad(ctx, values = {}) {
       if (out.tipo === "Visita técnica") out.cobroVisita = "Sin definir";
       out.hecho = false;
       await ctx.store.add("agenda", out);
+      if (onSaved) await onSaved(out);
     },
   });
 }
