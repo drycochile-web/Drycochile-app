@@ -11,8 +11,10 @@ export const parseMoney = s => { const d = String(s ?? "").replace(/[^\d-]/g, ""
 function fieldHTML(f, v) {
   const req = f.req ? " required" : "", id = "f_" + f.k;
   let inp;
-  if (f.t === "select") inp = `<select id="${id}" name="${f.k}"${req}>${f.blank ? `<option value="">${esc(f.blank)}</option>` : ""}${opt(f.o, v)}</select>`;
+  if (f.t === "multi") inp = `<div class="multi" id="${id}" data-multi="${f.k}">${(f.o || []).map(([k, n]) => `<label><input type="checkbox" value="${esc(k)}"${[].concat(v || []).includes(k) ? " checked" : ""}> ${esc(n)}</label>`).join("") || `<span class="d">Sin opciones</span>`}</div>`;
+  else if (f.t === "select") inp = `<select id="${id}" name="${f.k}"${req}>${f.blank ? `<option value="">${esc(f.blank)}</option>` : ""}${opt(f.o, v)}</select>`;
   else if (f.t === "file") inp = `<input id="${id}" name="${f.k}" type="file" accept="image/*" capture="environment">`;
+  else if (f.t === "list") inp = `<input id="${id}" name="${f.k}" value="${esc([].concat(v || []).join(", "))}">`;
   else if (f.t === "area") inp = `<textarea id="${id}" name="${f.k}" rows="3">${esc(v ?? "")}</textarea>`;
   else if (f.t === "money") inp = `<input id="${id}" name="${f.k}" inputmode="numeric" value="${v != null && v !== "" ? esc(money(v)) : ""}"${req}>`;
   else inp = `<input id="${id}" name="${f.k}" type="${f.t === "money" ? "text" : f.t || "text"}" value="${esc(v ?? "")}"${req}>`;
@@ -20,10 +22,11 @@ function fieldHTML(f, v) {
 }
 
 /** Abre una hoja con un formulario. onSave(datos) devuelve una promesa o un texto de error. */
-export function openForm(ctx, { titulo, fields, values = {}, onSave, guardar = "Guardar" }) {
+export function openForm(ctx, { titulo, fields, values = {}, onSave, guardar = "Guardar", onMount, extra = "" }) {
   ctx.openSheet(`<h3>${esc(titulo)}</h3><form class="form" novalidate>${fields.map(f => fieldHTML(f, values[f.k] ?? (f.d === "today" ? ctx.today : f.d))).join("")}
-    <p class="err" data-err></p><button class="btn btn-pri btn-big" type="submit" data-guardar>${esc(guardar)}</button></form>`, (sh, close) => {
+    <p class="err" data-err></p><button class="btn btn-pri btn-big" type="submit" data-guardar>${esc(guardar)}</button>${extra}</form>`, (sh, close) => {
     const F = sh.querySelector("form");
+    if (onMount) onMount(sh, close);
     F.querySelectorAll("input[inputmode=numeric]").forEach(i => i.addEventListener("blur", () => { const n = parseMoney(i.value); i.value = n != null ? money(n) : ""; }));
     let guardando = false;
     F.onsubmit = async e => {
@@ -34,6 +37,8 @@ export function openForm(ctx, { titulo, fields, values = {}, onSave, guardar = "
       for (const f of fields) {
         const el = F.elements[f.k];
         if (f.t === "file") { out[f.k] = el.files && el.files[0] || null; if (f.req && !out[f.k]) { err.textContent = `Falta: ${f.l}`; return; } continue; }
+        if (f.t === "multi") { out[f.k] = [...sh.querySelectorAll(`[data-multi="${f.k}"] input:checked`)].map(i => i.value); continue; }
+        if (f.t === "list") { const t = el.value.trim(); out[f.k] = t ? t.split(",").map(x => x.trim()).filter(Boolean) : []; continue; }
         let v = el.value.trim();
         if (f.t === "money") v = parseMoney(v); else if (f.t === "number") v = v === "" ? null : +v; else if (v === "") v = null;
         if (f.req && (v == null || v === "")) { sh.querySelector("[data-err]").textContent = `Falta: ${f.l}`; el.focus(); return; }

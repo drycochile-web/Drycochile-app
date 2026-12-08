@@ -12,7 +12,7 @@ Publicada en app.drycochile.cl/nueva/ con SANDBOX=true (modo prueba). Luz verde 
 
 ## Falta antes de la luz verde
 - (hecho) Etapa 5 SII y caja: cuadre del RCV, F29 presentado con pago en caja, tasa de PPM, cuadratura con el banco, movimientos de caja. Falta: ajustes de IVA para cuadrar con el SII (config iva.ajustes), poco usado.
-- Etapa 6 Más: catálogo de precios y materiales, servicios y biblioteca, Acrimper (productos y ventas), equipo, marketing, tarjeta, usuarios y respaldo, registro de cambios, simulador de caja.
+- (hecho) Etapa 6 Más: materiales, servicios, plantillas, Acrimper, ventas (descuenta stock), equipo, registro de cambios (campos desde tools/extract_sch.py). Siguen en la app actual: biblioteca técnica, marketing, usuarios y respaldo, simulador de caja; tarjeta enlaza a /tarjeta/.
 - Etapa 7 Cotizadores: cotizador rápido con PDF, Costos y margen, Impelast, plantillas (hoy enlazan a la app actual).
 - Inteligencia restante: costo y valor por m² de obras parecidas al cotizar; revisar datos (duplicados); rentabilidad por servicio/comuna/origen.
 - Pendiente de decisión registrada: reglas de diseño aprobadas (B claro / C oscuro).

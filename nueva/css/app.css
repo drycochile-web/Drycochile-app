@@ -229,3 +229,9 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 .inline{display:flex;gap:8px}
 .inline input{flex:1;min-width:0;min-height:var(--tap);border:1px solid var(--line);border-radius:var(--r-sm);padding:0 var(--sp-3);background:var(--surface);font-size:var(--fs-md)}
 [data-rcv]{margin-top:8px;max-width:100%}
+.stockctl{display:flex;align-items:center;gap:6px}
+.mini-btn{min-height:32px;width:32px;padding:0}
+.danger{color:var(--bad);border-color:var(--bad);background:var(--surface)}
+.form .danger{grid-column:span 2}
+.multi{display:flex;flex-wrap:wrap;gap:8px 14px}
+.multi label{font-weight:500;font-size:var(--fs-sm)}

@@ -11,7 +11,7 @@ def build(out):
     if s.count(b) != 1: sys.exit("no encontré go();start(); único en index.html")
     expo = ("\nwindow.__T={S:S,obraCalc:obraCalc,obraRes:obraRes,porCobrarRes:porCobrarRes,cobTramos:cobTramos,"
             "misMes:misMes,contaMes:contaMes,proyCaja:proyCaja,go:function(r,a){location.hash='#'+r;go()},"
-            "unlock:function(){privOpen=true}};")
+            "unlock:function(){privOpen=true},SCH:SCH};")
     s = s.replace(b, expo + b, 1)
     pathlib.Path(out).write_text(s, encoding="utf-8")
 if __name__ == "__main__":

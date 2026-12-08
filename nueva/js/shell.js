@@ -120,7 +120,7 @@ registerView("hoy", (root, c) => vHoy(root, c));
 registerView("agenda", (root, c, sub) => vAgenda(root, c, sub));
 registerView("obras", (root, c, sub) => vObras(root, c, sub));
 registerView("dinero", (root, c, sub) => vDinero(root, c, sub));
-registerView("mas", (root, c) => vMas(root, c));
+registerView("mas", (root, c, sub) => vMas(root, c, sub));
 registerView("comercial", (root, c, sub) => vComercial(root, c, sub));
 /* cambiar de pantalla (también con el botón Atrás) cierra la hoja abierta */
 window.addEventListener("hashchange", () => { if (!store) return; onCloseCb = null; closeLayer(); draw(); });
