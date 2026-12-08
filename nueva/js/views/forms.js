@@ -2,14 +2,17 @@
    Campos y valores por defecto iguales a la app actual, para que los documentos tengan la misma forma. */
 import { esc, money } from "../util.js";
 import { PLANTILLAS } from "../calc/agenda.js";
+import { comprimir } from "../foto.js";
 
 const opt = (L, v) => L.map(o => Array.isArray(o) ? o : [o, o]).map(([k, n]) => `<option value="${esc(k)}"${String(v ?? "") === String(k) ? " selected" : ""}>${esc(n)}</option>`).join("");
+export function mensaje(e) { const m = String(e && e.message || e); return /PERM/.test(m) ? "tu tipo de acceso no permite este cambio" : /espacio/.test(m) ? m : m === "NET" ? "sin conexión" : "revisa tu conexión e inténtalo de nuevo"; }
 export const parseMoney = s => { const d = String(s ?? "").replace(/[^\d-]/g, ""); return d ? +d : null; };
 
 function fieldHTML(f, v) {
   const req = f.req ? " required" : "", id = "f_" + f.k;
   let inp;
   if (f.t === "select") inp = `<select id="${id}" name="${f.k}"${req}>${f.blank ? `<option value="">${esc(f.blank)}</option>` : ""}${opt(f.o, v)}</select>`;
+  else if (f.t === "file") inp = `<input id="${id}" name="${f.k}" type="file" accept="image/*" capture="environment">`;
   else if (f.t === "area") inp = `<textarea id="${id}" name="${f.k}" rows="3">${esc(v ?? "")}</textarea>`;
   else if (f.t === "money") inp = `<input id="${id}" name="${f.k}" inputmode="numeric" value="${v != null && v !== "" ? esc(money(v)) : ""}"${req}>`;
   else inp = `<input id="${id}" name="${f.k}" type="${f.t || "text"}" value="${esc(v ?? "")}"${req}>`;
@@ -22,18 +25,27 @@ export function openForm(ctx, { titulo, fields, values = {}, onSave, guardar = "
     <p class="err" data-err></p><button class="btn btn-pri btn-big" type="submit" data-guardar>${esc(guardar)}</button></form>`, (sh, close) => {
     const F = sh.querySelector("form");
     F.querySelectorAll("input[inputmode=numeric]").forEach(i => i.addEventListener("blur", () => { const n = parseMoney(i.value); i.value = n != null ? money(n) : ""; }));
+    let guardando = false;
     F.onsubmit = async e => {
       e.preventDefault();
-      const out = {};
+      if (guardando) return;
+      const out = {}, err = sh.querySelector("[data-err]"), btn = sh.querySelector("[data-guardar]");
+      err.textContent = "";
       for (const f of fields) {
-        const el = F.elements[f.k]; let v = el.value.trim();
+        const el = F.elements[f.k];
+        if (f.t === "file") { out[f.k] = el.files && el.files[0] || null; continue; }
+        let v = el.value.trim();
         if (f.t === "money") v = parseMoney(v); else if (f.t === "number") v = v === "" ? null : +v; else if (v === "") v = null;
         if (f.req && (v == null || v === "")) { sh.querySelector("[data-err]").textContent = `Falta: ${f.l}`; el.focus(); return; }
         out[f.k] = v;
       }
-      const r = await onSave(out);
-      if (typeof r === "string") { sh.querySelector("[data-err]").textContent = r; return; }
-      close(); ctx.toast("Guardado");
+      guardando = true; btn.disabled = true; btn.textContent = "Guardando…";
+      let r;
+      try { r = await onSave(out); }
+      catch (x) { r = "No se pudo guardar: " + mensaje(x); }
+      guardando = false; btn.disabled = false; btn.textContent = guardar;
+      if (typeof r === "string") { err.textContent = r; return; }
+      close(); ctx.toast(ctx.store.offline ? "Guardado en el equipo: se enviará cuando haya señal" : "Guardado");
     };
   });
 }
@@ -53,9 +65,12 @@ export function formGasto(ctx, values = {}) {
       { k: "fecha", l: "Fecha del documento", t: "date", d: "today", req: 1 },
       { k: "folio", l: "N° de documento", t: "text" },
       { k: "descripcion", l: "Descripción", t: "text", full: 1 },
+      { k: "foto", l: "Foto de la boleta o factura (opcional)", t: "file", full: 1 },
     ],
     onSave: async out => {
       if (!(out.total > 0)) return "El monto debe ser mayor que cero";
+      const archivo = out.foto; delete out.foto;
+      if (archivo) out.foto = await ctx.store.saveImage(await comprimir(archivo));
       if (out.categoria === "Mano de obra" && (out.documento === "Factura" || out.documento === "Boleta")) { out.documento = "Sin documento"; out.folio = null; }
       out.porRecibir = "No"; out.ivaManual = null; out.obraOrigenId = null;
       const gk = ctx.motor.gastoNum(out); out.monto = gk.neto; out.iva = gk.iva; out.ret = gk.ret;

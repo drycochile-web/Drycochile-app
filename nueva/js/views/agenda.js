@@ -91,6 +91,7 @@ function ficha(ctx, a) {
     ${ctx.ro ? "" : `<div class="row2">${a.hecho ? `<button class="btn btn-big" data-pendiente>Marcar como pendiente</button>` : `<button class="btn btn-pri btn-big" data-hecha>Marcar como hecha</button>`}<button class="btn btn-big" data-editar>Editar</button></div>`}`;
 }
 function abrirFicha(ctx, a) {
+  const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
   const vuelta = () => history.replaceState(null, "", "#agenda/dia/" + a.fecha);
   ctx.openSheet(ficha(ctx, a), sh => {
     if (ctx.ro) return;
@@ -98,17 +99,17 @@ function abrirFicha(ctx, a) {
       const tog = () => {
         const lista = (a.checklist || (PLANTILLAS[a.tipo] || []).map(t => ({ t, ok: false }))).map(x => ({ ...x }));
         lista[+li.dataset.chk].ok = !lista[+li.dataset.chk].ok;
-        ctx.store.set("agenda", a.id, { checklist: lista });
+        ctx.store.set("agenda", a.id, { checklist: lista }).catch(nog);
       };
       li.onclick = tog; li.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); tog(); } };
     });
     const h = sh.querySelector("[data-hecha]");
     if (h) h.onclick = () => {
-      if (a.tipo !== "Visita técnica") { ctx.store.set("agenda", a.id, { hecho: true }); return; }
+      if (a.tipo !== "Visita técnica") { ctx.store.set("agenda", a.id, { hecho: true }).catch(nog); return; }
       sh.innerHTML = `<div class="grab"></div><h3>¿Cobraste la visita?</h3><p class="meta">${esc(a.titulo)}</p><div class="row2" style="margin-top:16px"><button class="btn btn-pri btn-big" data-cobro="Sí">Sí</button><button class="btn btn-big" data-cobro="No">No</button></div>`;
-      sh.querySelectorAll("[data-cobro]").forEach(b => b.onclick = () => ctx.store.set("agenda", a.id, { hecho: true, cobroVisita: b.dataset.cobro }));
+      sh.querySelectorAll("[data-cobro]").forEach(b => b.onclick = () => ctx.store.set("agenda", a.id, { hecho: true, cobroVisita: b.dataset.cobro }).catch(nog));
     };
-    const p = sh.querySelector("[data-pendiente]"); if (p) p.onclick = () => ctx.store.set("agenda", a.id, { hecho: false });
+    const p = sh.querySelector("[data-pendiente]"); if (p) p.onclick = () => ctx.store.set("agenda", a.id, { hecho: false }).catch(nog);
     sh.querySelector("[data-editar]").onclick = () => { history.replaceState(null, "", "#agenda/dia/" + a.fecha); formActividad(ctx, { ...a }); };
   }, vuelta);
 }
@@ -178,7 +179,7 @@ function instalarArrastre() {
       if (dm) { const h1 = mv(a.hora), h2 = a.horaFin ? mv(a.horaFin) : ""; if (h1 && h2 !== null) { upd.hora = h1; if (a.horaFin) upd.horaFin = h2; } }
     }
     if (nd === a.fecha && !upd.hora) return;
-    ctx.store.set("agenda", s.id, upd);
+    ctx.store.set("agenda", s.id, upd).catch(() => ctx.toast("No se pudo mover. Revisa tu conexión."));
     ctx.toast("Actividad movida al " + fdate(nd, true) + (upd.hora || a.hora ? ", " + (upd.hora || a.hora) : ""));
   });
   document.addEventListener("pointercancel", finDrag);

@@ -46,8 +46,10 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     try {
       if (!sandbox && st.queue.length) await st.flush();
       const r = await Promise.race([api.getAll(st.tok), limite]);
-      st.user = r.user; st.state = r.data || {}; st.offline = false;
+      st.user = r.user; st.state = r.data || {};
+      st.offline = !sandbox && st.queue.length > 0;  /* quedan cambios por enviar: la barra sigue hasta que salgan */
       reaplicar(); cache();
+      if (st.offline) st.flush().catch(() => {});
     } catch (e) {
       if (/AUTH/.test(String(e && e.message))) throw e;
       st.offline = true;
@@ -63,9 +65,11 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
       if (!isNet(e)) throw e;
       st.queue.push({ fn, args });
       if (!write(QK, st.queue)) { st.queue.pop(); throw new Error("Sin señal y sin espacio en el teléfono para guardar el cambio"); }
-      st.offline = true;
+      st.offline = true; emit();
     }
   }
+  /* cambios del usuario que esperan señal (sin contar su registro) */
+  st.pendientes = () => st.queue.filter(it => !(it.fn === "put" && it.args && it.args[1] === "cambios")).length;
   let enviando = false;
   st.flush = async () => {
     if (sandbox || enviando || !st.queue.length) return;

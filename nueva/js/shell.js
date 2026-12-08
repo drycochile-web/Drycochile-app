@@ -76,7 +76,7 @@ function openSearch() {
 function bars() {
   $("#sandbox").hidden = !SANDBOX;
   const nb = $("#netbar");
-  if (store && store.offline) { nb.hidden = false; nb.textContent = store.queue.length ? `Sin señal: ${store.queue.length} cambios por enviar` : "Sin señal: mostrando lo último guardado en este equipo"; }
+  if (store && store.offline) { nb.hidden = false; const n = store.pendientes(); nb.textContent = n ? `Sin señal: ${n} ${n === 1 ? "cambio" : "cambios"} por enviar` : "Sin señal: mostrando lo último guardado en este equipo"; }
   else nb.hidden = true;
 }
 
@@ -87,7 +87,7 @@ function ctx() {
   return { store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
     ro, privado: bloqueado(store.state), desbloquear: pin => desbloquear(store.state, pin), redraw: draw };
 }
-function draw() { bars(); const c = ctx(); $("#fab").hidden = c.ro; render(c); }
+function draw() { if (store && store.error) { toast(store.error); store.error = ""; } bars(); const c = ctx(); $("#fab").hidden = c.ro; render(c); }
 
 /* ---------- acceso ---------- */
 function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dn_cache"); } catch {} location.reload(); }
@@ -119,6 +119,7 @@ registerView("mas", (root, c) => vMas(root, c));
 /* cambiar de pantalla (también con el botón Atrás) cierra la hoja abierta */
 window.addEventListener("hashchange", () => { if (!store) return; onCloseCb = null; closeLayer(); draw(); });
 window.addEventListener("online", () => store && store.load().catch(() => {}));
+setInterval(() => { if (store && store.queue.length && navigator.onLine !== false) store.flush().then(() => store.load()).catch(() => {}); }, 45000);
 $("#btn-buscar").onclick = () => store && openSearch();
 $("#fab").onclick = () => store && openQuick(ctx());
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
