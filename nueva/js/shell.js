@@ -10,6 +10,7 @@ import { vHoy } from "./views/hoy.js";
 import { vAgenda } from "./views/agenda.js";
 import { openQuick } from "./views/forms.js";
 import { seccionPendiente, vMas } from "./views/otros.js";
+import { vObras } from "./views/obras.js";
 
 const $ = s => document.querySelector(s);
 const api = createApi({ exec: EXEC });
@@ -113,7 +114,7 @@ function showLogin() {
 
 registerView("hoy", (root, c) => vHoy(root, c));
 registerView("agenda", (root, c, sub) => vAgenda(root, c, sub));
-registerView("obras", (root, c) => seccionPendiente(root, c, "obras"));
+registerView("obras", (root, c, sub) => vObras(root, c, sub));
 registerView("dinero", (root, c) => seccionPendiente(root, c, "dinero"));
 registerView("mas", (root, c) => vMas(root, c));
 /* cambiar de pantalla (también con el botón Atrás) cierra la hoja abierta */

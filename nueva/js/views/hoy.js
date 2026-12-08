@@ -3,6 +3,7 @@ import { esc, fdate, money, addDays, dayName } from "../util.js";
 import { alertas, kpisHoy } from "../calc/alertas.js";
 import { expandir } from "../calc/agenda.js";
 import { OCULTO, ocultarMontos } from "../priv.js";
+import { abrirPin } from "./pin.js";
 
 const HI = 7, HF = 19;
 const pos = h => { const [a, b] = h.split(":").map(Number); return Math.max(0, Math.min(1, (a + b / 60 - HI) / (HF - HI))); };
@@ -81,13 +82,7 @@ export function vHoy(root, ctx) {
   <div class="list" id="proximo">${prox.length ? prox.map(({ dia, act: a }) => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="mark" style="background:var(--t-${tipoVar(a.tipo)})"></div><span class="time"${dia === t ? "" : ' style="color:var(--muted)"'}>${dia === t ? esc(a.hora || "Hoy") : esc(dayName(dia).slice(0, 3)[0].toUpperCase() + dayName(dia).slice(1, 3))}</span><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([dia === t ? "" : fdate(dia) + (a.hora ? ", " + a.hora : ""), a.direccion].filter(Boolean).join(", "))}</div></div></a>`).join("")
     : `<div class="item"><div class="body"><div class="d">Nada agendado para los próximos 7 días.</div></div><button class="btn act" data-nueva>Agendar</button></div>`}</div>`;
 
-  const ub = root.querySelector("[data-unlock]");
-  if (ub) ub.onclick = () => ctx.openSheet(`<h3>PIN privado</h3><p class="meta">El mismo PIN de «Mis números» en la app actual.</p>
-    <div class="form"><div class="field full"><input name="pinpriv" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
-    <p class="err" data-err></p><button class="btn btn-pri btn-big" data-pinok>Ver montos</button></div>`, (sh, close) => {
-    const go = async () => { if (await ctx.desbloquear(sh.querySelector("[name=pinpriv]").value)) { close(); ctx.redraw(); } else { sh.querySelector("[data-err]").textContent = "PIN incorrecto"; sh.querySelector("[name=pinpriv]").value = ""; } };
-    sh.querySelector("[data-pinok]").onclick = go; sh.querySelector("[name=pinpriv]").onkeydown = e => { if (e.key === "Enter") go(); };
-  });
+  const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
   root.querySelectorAll("[data-mas]").forEach(b => b.onclick = () => { root.querySelectorAll(`[data-g="${b.dataset.mas}"]`).forEach(x => x.hidden = false); b.remove(); });
   root.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => ctx.store.set("agenda", b.dataset.id, { cobroVisita: b.dataset.cv }).catch(() => ctx.toast("No se pudo guardar. Revisa tu conexión.")));
   const nv = root.querySelector("[data-nueva]"); if (nv) nv.onclick = () => ctx.go("#agenda");

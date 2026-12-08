@@ -33,7 +33,7 @@ export function openForm(ctx, { titulo, fields, values = {}, onSave, guardar = "
       err.textContent = "";
       for (const f of fields) {
         const el = F.elements[f.k];
-        if (f.t === "file") { out[f.k] = el.files && el.files[0] || null; continue; }
+        if (f.t === "file") { out[f.k] = el.files && el.files[0] || null; if (f.req && !out[f.k]) { err.textContent = `Falta: ${f.l}`; return; } continue; }
         let v = el.value.trim();
         if (f.t === "money") v = parseMoney(v); else if (f.t === "number") v = v === "" ? null : +v; else if (v === "") v = null;
         if (f.req && (v == null || v === "")) { sh.querySelector("[data-err]").textContent = `Falta: ${f.l}`; el.focus(); return; }
@@ -148,5 +148,76 @@ export function openQuick(ctx) {
     <button data-quick="visita"><i>◷</i>Visita</button><button data-quick="cliente"><i>☺</i>Cliente</button></div>`, sh => {
     const F = { gasto: formGasto, cobro: formCobro, visita: c => formActividad(c, { tipo: "Visita técnica" }), cliente: formCliente };
     sh.querySelectorAll("[data-quick]").forEach(b => b.onclick = () => F[b.dataset.quick](ctx));
+  });
+}
+
+/* ---------- formularios de obra ---------- */
+export function formPrevisto(ctx, o) {
+  openForm(ctx, {
+    titulo: "Costo previsto de la obra", values: { costoPrevisto: o.costoPrevisto, moPrevista: o.moPrevista }, fields: [
+      { k: "costoPrevisto", l: "Costo previsto neto", t: "money", req: 1, full: 1, hint: "Materiales, mano de obra y otros, sin IVA" },
+      { k: "moPrevista", l: "De eso, mano de obra", t: "money", full: 1 },
+    ],
+    onSave: async out => {
+      if (!(out.costoPrevisto > 0)) return "El costo previsto debe ser mayor que cero";
+      if (out.moPrevista != null && out.moPrevista > out.costoPrevisto) return "La mano de obra no puede ser mayor que el costo previsto";
+      await ctx.store.set("obras", o.id, { costoPrevisto: out.costoPrevisto, moPrevista: out.moPrevista });
+    },
+  });
+}
+export function formManoObra(ctx, o) {
+  const eq = (ctx.S.equipo || []).filter(e => e.activo !== "No");
+  openForm(ctx, {
+    titulo: "Pago de mano de obra", values: {}, fields: [
+      { k: "proveedor", l: "Persona", t: "text", req: 1, full: 1, hint: eq.length ? "Equipo: " + eq.map(e => e.nombre).join(", ") : "" },
+      { k: "dias", l: "Días", t: "number", req: 1 },
+      { k: "valorDia", l: "Valor por día", t: "money", req: 1 },
+      { k: "fecha", l: "Fecha de pago", t: "date", d: "today", req: 1 },
+      { k: "descripcion", l: "Detalle", t: "text", full: 1 },
+    ],
+    onSave: async out => {
+      const total = Math.round((+out.dias || 0) * (+out.valorDia || 0));
+      if (!(total > 0)) return "Escribe los días y el valor por día";
+      const g = { documento: "Sin documento", fecha: out.fecha, total, proveedor: out.proveedor, categoria: "Mano de obra", obraId: o.id, descripcion: out.descripcion || `${out.dias} ${+out.dias === 1 ? "día" : "días"}`, dias: +out.dias, valorDia: out.valorDia, porRecibir: "No", ivaManual: null, obraOrigenId: null, folio: null };
+      const gk = ctx.motor.gastoNum(g); g.monto = gk.neto; g.iva = gk.iva; g.ret = gk.ret;
+      await ctx.store.add("gastos", g);
+    },
+  });
+}
+export function formAdicional(ctx, o, adicional) {
+  openForm(ctx, {
+    titulo: "Adicional aprobado por el cliente", values: {}, fields: [
+      { k: "desc", l: "Qué se agrega", t: "text", req: 1, full: 1 },
+      { k: "neto", l: "Valor neto", t: "money", req: 1, full: 1, hint: "Se suma al valor de la obra y a lo que se cobra" },
+    ],
+    onSave: async out => {
+      const p = adicional(o, { desc: out.desc, neto: out.neto, fecha: ctx.today });
+      if (!p) return "El valor debe ser mayor que cero";
+      await ctx.store.set("obras", o.id, p);
+    },
+  });
+}
+export function formBitacora(ctx, o) {
+  openForm(ctx, {
+    titulo: "Registro de bitácora", values: {}, fields: [
+      { k: "tipo", l: "Tipo de registro", t: "select", o: ["Humedad del soporte", "Prueba de agua", "Termografía", "Consumo de material", "Avance", "Incidencia", "Nota"], d: "Avance" },
+      { k: "fecha", l: "Fecha", t: "date", d: "today", req: 1 },
+      { k: "valor", l: "Medición o resultado", t: "text", hint: "Ej: 3,8 %, 48 h sin filtración, 2,0 kg/m²" },
+      { k: "nota", l: "Detalle", t: "area", full: 1 },
+    ],
+    onSave: async out => { await ctx.store.add("bitacora", { ...out, obraId: o.id }); },
+  });
+}
+export function formFoto(ctx, o) {
+  openForm(ctx, {
+    titulo: "Foto de la obra", values: {}, guardar: "Subir foto", fields: [
+      { k: "etapa", l: "Etapa", t: "select", o: ["Antes", "Proceso", "Después"], d: "Proceso" },
+      { k: "archivo", l: "Foto", t: "file", full: 1 },
+    ],
+    onSave: async out => {
+      if (!out.archivo) return "Elige o toma una foto";
+      const src = await ctx.store.saveImage(await comprimir(out.archivo));
+      await ctx.store.add("fotos", { obraId: o.id, etapa: out.etapa, fecha: ctx.today, src, autor: (ctx.store.user && ctx.store.user.nombre) || "" });
+    },
   });
 }

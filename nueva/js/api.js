@@ -18,5 +18,6 @@ export function createApi({ exec, fetchFn = globalThis.fetch?.bind(globalThis) }
     put: (tok, c, id, data, merge) => run("put", tok, c, id, data, merge),
     del: (tok, c, id) => run("del", tok, c, id),
     saveImage: (tok, name, b64) => run("saveImage", tok, name, b64),
+    img: (tok, name) => run("img", tok, name),
   };
 }

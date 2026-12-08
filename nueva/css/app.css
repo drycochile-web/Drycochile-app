@@ -188,3 +188,27 @@ body.drag-on{user-select:none;-webkit-user-select:none;touch-action:none}
 .cal-month .d{cursor:pointer}
 .ledger .unlock{width:100%;background:var(--blue-soft);border:0;cursor:pointer;color:var(--ink-action);border-radius:var(--r-md) var(--r-md) 0 0}
 .ledger .unlock span,.ledger .unlock b{color:var(--ink-action);font-size:var(--fs-sm)}
+/* obras */
+.chips{display:flex;gap:6px;padding:0 var(--sp-4) var(--sp-3);flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:650;font-size:var(--fs-sm);cursor:pointer;color:var(--text);min-height:36px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+:root[data-theme=dark] .chip.on{background:var(--blue);border-color:var(--blue)}
+.card{background:var(--surface);border-radius:var(--r-md);margin:0 var(--sp-4);border:1px solid var(--card-border);box-shadow:var(--card-shadow)}
+.card.pad{padding:var(--sp-4)}
+.pbar{margin:6px 0 12px}
+.pbar .pl{display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-sm)}
+.pbar .pl span:first-child{font-weight:650}
+.pbar .track{height:10px;border-radius:99px;background:var(--bg);margin-top:6px;overflow:hidden}
+.pbar .track i{display:block;height:100%;border-radius:99px}
+.actgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:var(--sp-4)}
+.back{display:inline-block;color:var(--ink-action);font-weight:700;text-decoration:none;margin-bottom:6px}
+.mini{font-size:var(--fs-xs);color:var(--muted);font-weight:600}
+.link{color:var(--ink-action);font-weight:700;font-size:var(--fs-sm)}
+.fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 var(--sp-4)}
+.fotos figure{margin:0;background:var(--surface);border-radius:var(--r-sm);overflow:hidden;border:1px solid var(--line)}
+.fotos img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--bg)}
+.fotos figcaption{font-size:11px;color:var(--muted);padding:4px 6px}
+.ckl .item{cursor:pointer;align-items:center}
+.ckl input{width:22px;height:22px;accent-color:var(--ok);flex:none}
+.fullimg{width:100%;border-radius:var(--r-md)}
+@media (min-width:700px){.actgrid{grid-template-columns:repeat(6,1fr)}.fotos{grid-template-columns:repeat(5,1fr)}}

@@ -1,0 +1,92 @@
+/* Obras: lista y ficha con presupuesto contra gasto real, gastos, mano de obra, adicionales, cobros, bitácora, fotos y cierre. */
+import { esc, fdate, money } from "../util.js";
+import { partidas, adicional, ordenarObras } from "../calc/obras.js";
+import { OCULTO } from "../priv.js";
+import { abrirPin } from "./pin.js";
+import { formGasto, formCobro, formActividad, formPrevisto, formManoObra, formAdicional, formBitacora, formFoto } from "./forms.js";
+
+const RESENA_URL = "https://search.google.com/local/writereview?placeid=ChIJS-vVZ-v5568RS-foBlQcE-k";
+const PILL = { "En curso": "ok", "Programada": "", "Pausada": "warn", "Terminada": "" };
+const NIV = { ok: ["ok", "Costo"], warn: ["warn", "Costo"], bad: ["bad", "Costo"], sin: ["warn", "Falta previsto"] };
+function telWa(t) { let d = String(t || "").replace(/\D/g, ""); if (d.length === 9) d = "56" + d; if (d.length === 8) d = "569" + d; return d; }
+const pct = x => Math.round(x * 100) + " %";
+
+function lista(root, ctx, filtro) {
+  const S = ctx.S, M = ctx.motor, P = ctx.privado;
+  const L = ordenarObras((S.obras || []).filter(o => filtro === "todas" || (filtro === "terminadas" ? o.estado === "Terminada" : o.estado !== "Terminada")));
+  root.innerHTML = `<div class="pagehead"><h1>Obras</h1></div>
+  <div class="chips">${[["activas", "Activas"], ["terminadas", "Terminadas"], ["todas", "Todas"]].map(([k, n]) => `<button class="chip${k === filtro ? " on" : ""}" data-f="${k}">${n}</button>`).join("")}</div>
+  <div class="list">${L.length ? L.map(o => {
+    const p = partidas(M, o), r = M.obraRes(o), cl = (S.clientes || []).find(c => c.id === o.clienteId);
+    const [nv, lab] = NIV[p.nivel];
+    return `<a class="item linkrow" href="#obras/${esc(o.id)}" data-obra="${esc(o.id)}"><div class="mark ${p.nivel === "sin" ? "warn" : p.nivel === "ok" ? "" : p.nivel}" style="${p.nivel === "ok" ? "background:var(--ok)" : ""}"></div>
+      <div class="body"><div class="t">${esc(o.nombre || "Obra sin nombre")}</div><div class="d">${esc([cl && cl.nombre, o.comuna].filter(Boolean).join(", "))}</div>
+      <div class="d" style="margin-top:4px"><span class="pill ${PILL[o.estado] || ""}">${esc(o.estado || "")}</span> <span class="pill ${nv}">${lab}${p.pct != null ? " " + pct(p.pct) : ""}</span>${o.avance != null && o.estado !== "Terminada" ? ` <span class="pill">Avance ${+o.avance || 0} %</span>` : ""}</div></div>
+      <div class="act num" style="text-align:right">${r.porCobrar > 0 ? `<small class="d">Por cobrar</small><br><b>${P ? OCULTO : money(r.porCobrar)}</b>` : ""}</div></a>`;
+  }).join("") : `<div class="item"><div class="body"><div class="d">No hay obras ${filtro === "terminadas" ? "terminadas" : "activas"}.</div></div></div>`}</div>`;
+  root.querySelectorAll("[data-f]").forEach(b => b.onclick = () => ctx.go("#obras/f/" + b.dataset.f));
+}
+
+function barra(lbl, real, prev, P) {
+  const p = prev > 0 ? real / prev : null, w = p == null ? 0 : Math.min(100, Math.round(p * 100));
+  const c = p == null ? "var(--muted)" : p > 1 ? "var(--bad)" : p >= 0.85 ? "var(--warn)" : "var(--ok)";
+  return `<div class="pbar"><div class="pl"><span>${esc(lbl)}</span><span class="num">${P ? OCULTO : money(real)}${prev > 0 ? ` de ${P ? OCULTO : money(prev)}` : ""}${p != null ? ` · ${pct(p)}` : ""}</span></div><div class="track"><i style="width:${w}%;background:${c}"></i></div></div>`;
+}
+
+function ficha(root, ctx, o) {
+  const S = ctx.S, M = ctx.motor, P = ctx.privado, ro = ctx.ro, m = n => P ? OCULTO : money(n);
+  const r = M.obraRes(o), p = partidas(M, o), cl = (S.clientes || []).find(c => c.id === o.clienteId) || {};
+  const cobros = (S.cobros || []).filter(c => c.obraId === o.id).sort((a, b) => String(a.vence || a.fecha || "").localeCompare(String(b.vence || b.fecha || "")));
+  const bit = (S.bitacora || []).filter(x => x.obraId === o.id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const fotos = (S.fotos || []).filter(x => x.obraId === o.id);
+  const ag = (S.agenda || []).filter(a => a.obraId === o.id).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const ci = M.cierreEst(o), tel = telWa(cl.telefono);
+  const w = cl.contacto ? String(cl.contacto).split(/\s+/)[0] : (!cl.tipo || cl.tipo === "Persona") ? String(cl.nombre || "").split(/\s+/)[0] : "";
+  const sv = String(o.servicio || "").toLowerCase();
+  const resena = "Hola, buenas tardes. Le saluda Nicolás Vergara de DrycoChile. Muchas gracias por confiarnos " + (sv ? "la impermeabilización de " + sv.replace(/^impermeabilización de /, "") : "este trabajo") + ". Si quedó conforme con el resultado, nos ayudaría mucho que compartiera su opinión en Google: " + RESENA_URL + " Saludos cordiales.";
+  const cobWa = c => { if (!tel) return ""; const txt = "Hola" + (w ? " " + w : "") + ", ¿cómo estás? Te escribe Nicolás Vergara de Drycochile. Te recuerdo el saldo pendiente de " + money(c.monto) + " por " + String(o.nombre || "").split(" · ")[0] + ". Te dejo los datos para la transferencia en la factura; si ya lo pagaste, avísame para registrarlo. ¡Gracias!"; return "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt); };
+
+  root.innerHTML = `<div class="pagehead"><a class="back" href="#obras">‹ Obras</a><h1>${esc(o.nombre || "Obra")}</h1>
+    <p>${esc([cl.nombre, [o.direccion, o.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ").replace(/ · /g, "\n")).replace(/\n/g, "<br>")}</p>
+    <p><span class="pill ${PILL[o.estado] || ""}">${esc(o.estado || "")}</span>${o.inicio ? ` Inicio ${esc(fdate(o.inicio))}` : ""}${o.termino ? `, término ${esc(fdate(o.termino))}` : ""}${o.garantia ? `, garantía ${esc(o.garantia)} meses` : ""}</p></div>
+  <div class="ledger">
+    ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Ver con PIN privado</b></button>` : ""}
+    <div class="row main"><span>Valor de la obra (neto)</span><b class="num" data-k="venta">${m(r.venta)}</b></div>
+    <div class="row"><span>Costo real</span><b class="num" data-k="costo">${m(r.costo)}</b></div>
+    <div class="row"><span>Ganancia${!P && r.venta ? `, ${pct(r.margen)}` : ""}</span><b class="num" data-k="gan" style="color:var(${P ? "--muted" : r.gan >= 0 ? "--ok" : "--bad"})">${m(r.gan)}</b></div>
+    <div class="row"><span>Por cobrar</span><b class="num" data-k="porCobrar">${m(r.porCobrar)}</b></div>
+  </div>
+  <div class="sec">Costo previsto contra real</div>
+  <div class="card pad" data-nivel="${p.nivel}">${p.prev ? barra("Materiales y otros", p.real.mat, p.prev.mat, P) + barra("Mano de obra", p.real.mo, p.prev.mo, P) + barra("Total", p.real.tot, p.prev.tot, P) + (ro ? "" : `<button class="btn" data-previsto style="margin-top:8px">Cambiar costo previsto</button>`)
+      : `<div class="warnbox"><span>Falta el costo previsto. Escríbelo para controlar el gasto de la obra.</span></div>${ro ? "" : `<button class="btn btn-pri" data-previsto style="margin-top:10px">Escribir costo previsto</button>`}${barra("Gastado hasta ahora", p.real.tot, 0, P)}`}</div>
+  ${ro ? "" : `<div class="actgrid">${[["gasto", "Gasto"], ["mo", "Mano de obra"], ["cobro", "Cobro"], ["adicional", "Adicional"], ["bitacora", "Bitácora"], ["foto", "Foto"]].map(([k, n]) => `<button class="btn" data-add="${k}">+ ${n}</button>`).join("")}</div>`}
+  ${(o.adicionales || []).length ? `<div class="sec">Adicionales</div><div class="list">${o.adicionales.map(a => `<div class="item"><div class="body"><div class="t">${esc(a.desc)}</div><div class="d">${esc(fdate(a.fecha))}</div></div><b class="act num">${m(a.neto)}</b></div>`).join("")}</div>` : ""}
+  <div class="sec">Cobros</div><div class="list">${cobros.length ? cobros.map(c => { const pag = c.estado === "Pagado"; const u = !pag && !ro ? cobWa(c) : ""; return `<div class="item"><div class="mark" style="background:var(${pag ? "--ok" : "--warn"})"></div><div class="body"><div class="t">${esc(c.tipo || "Cobro")}${c.notas ? "" : ""}</div><div class="d">${pag ? "Pagado " + esc(fdate(c.fecha)) : "Pendiente" + (c.vence ? ", esperado " + esc(fdate(c.vence)) : "")}${c.documento ? ", folio " + esc(c.documento) : ""}</div></div><div class="act" style="text-align:right"><b class="num">${m(c.monto)}</b>${u ? `<br><a class="link" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""}</div></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Sin cobros registrados.</div></div></div>`}</div>
+  <div class="sec">Gastos <span class="mini">${r.G.length}</span></div><div class="list">${r.G.length ? r.G.slice().reverse().map(x => { const gd = (S.gastos || []).find(z => z.id === x.id) || {}; return `<div class="item" data-gasto="${esc(x.id)}"><div class="body"><div class="t">${esc(x.quien || x.cat)}</div><div class="d">${esc([fdate(x.fecha), x.cat, x.desc].filter(Boolean).join(", "))}${gd.foto ? ` <a class="link" href="#" data-verfoto="${esc(gd.foto)}">Ver boleta</a>` : ""}</div></div><b class="act num">${m(x.total)}</b></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos todavía.</div></div></div>`}</div>
+  <div class="sec">Fotos</div>${fotos.length ? `<div class="fotos">${fotos.map(f => `<figure data-foto="${esc(f.src)}"><img alt="${esc(f.etapa || "Foto")}" data-src="${esc(f.src)}"><figcaption>${esc(f.etapa || "")}, ${esc(fdate(f.fecha))}</figcaption></figure>`).join("")}</div>` : `<div class="list"><div class="item"><div class="body"><div class="d">Sin fotos. Agrega fotos de antes, durante y después.</div></div></div></div>`}
+  <div class="sec">Bitácora</div><div class="list">${bit.length ? bit.map(x => `<div class="item"><div class="body"><div class="t">${esc(x.tipo || "Registro")}${x.valor ? ": " + esc(x.valor) : ""}</div><div class="d">${esc(fdate(x.fecha))}${x.nota ? ", " + esc(x.nota) : ""}</div></div></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin registros.</div></div></div>`}</div>
+  <div class="sec">Cierre de obra <span class="mini">${ci.n} de ${ci.tot}</span></div>
+  <div class="list ckl">${ci.it.map(x => `<label class="item"><input type="checkbox" data-cie="${x.k}"${x.ok ? " checked" : ""}${x.auto || ro ? " disabled" : ""}><span class="body"><span class="t">${esc(x.l)}</span>${x.auto ? `<span class="d"> automático</span>` : ""}</span></label>`).join("")}</div>
+  <div class="actgrid">${ci.it.some(x => x.k === "revision" && !x.ok) && !ro ? `<button class="btn" data-revanual>Agendar revisión anual</button>` : ""}${o.estado === "Terminada" && tel && !ro ? `<a class="btn" data-resena href="https://wa.me/${tel}?text=${encodeURIComponent(resena)}" target="_blank" rel="noopener">${o.resenaPedida ? "Volver a pedir reseña" : "Pedir reseña en Google"}</a>` : ""}</div>
+  ${ag.length ? `<div class="sec">Agenda de la obra</div><div class="list">${ag.map(a => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc(fdate(a.fecha))}${a.hora ? ", " + esc(a.hora) : ""}${a.hecho ? ", hecha" : ""}</div></div></a>`).join("")}</div>` : ""}
+  ${o.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(o.notas)}</p></details>` : ""}`;
+
+  const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
+  const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
+  root.querySelectorAll("[data-previsto]").forEach(b => b.onclick = () => formPrevisto(ctx, o));
+  const A = { gasto: () => formGasto(ctx, { obraId: o.id }), mo: () => formManoObra(ctx, o), cobro: () => formCobro(ctx, { obraId: o.id, estado: "Pendiente" }), adicional: () => formAdicional(ctx, o, adicional), bitacora: () => formBitacora(ctx, o), foto: () => formFoto(ctx, o) };
+  root.querySelectorAll("[data-add]").forEach(b => b.onclick = () => A[b.dataset.add]());
+  root.querySelectorAll("[data-cie]").forEach(cb => cb.onchange = () => { const c = { ...(o.cierre || {}) }; if (cb.checked) c[cb.dataset.cie] = ctx.today; else delete c[cb.dataset.cie]; ctx.store.set("obras", o.id, { cierre: c }).catch(nog); });
+  const rv = root.querySelector("[data-revanual]"); if (rv) rv.onclick = () => formActividad(ctx, { tipo: "Revisión de obra", titulo: `Revisión anual, ${o.nombre || ""}`.trim(), obraId: o.id, clienteId: o.clienteId || null, direccion: [o.direccion, o.comuna].filter(Boolean).join(", ") || null });
+  const rs = root.querySelector("[data-resena]"); if (rs) rs.addEventListener("click", () => setTimeout(() => ctx.store.set("obras", o.id, { resenaPedida: ctx.today }).catch(nog), 300));
+  root.querySelectorAll("img[data-src]").forEach(im => ctx.store.img(im.dataset.src).then(u => { if (u) im.src = u; }));
+  root.querySelectorAll("[data-verfoto]").forEach(a => a.onclick = e => { e.preventDefault(); ctx.store.img(a.dataset.verfoto).then(u => ctx.openSheet(u ? `<img class="fullimg" src="${u}" alt="Boleta">` : `<p class="meta">No se pudo cargar la imagen.</p>`)); });
+}
+
+export function vObras(root, ctx, sub) {
+  const [a, b] = String(sub || "").split("/");
+  if (a === "f") return lista(root, ctx, b || "activas");
+  const o = a && (ctx.S.obras || []).find(x => x.id === a);
+  if (o) return ficha(root, ctx, o);
+  lista(root, ctx, "activas");
+}

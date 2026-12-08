@@ -137,9 +137,16 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     cache();
   };
 
-  /* fotos: el documento guarda «img/<nombre>», igual que la app actual */
+  /* fotos: el documento guarda «img/<nombre>», igual que la app actual; las vistas piden la imagen con img() */
+  const imgs = {};
+  st.img = path => {
+    if (!path) return Promise.resolve("");
+    if (imgs[path]) return imgs[path];
+    return (imgs[path] = api.img(st.tok, String(path).split("/").pop()).then(b => b ? "data:image/jpeg;base64," + b : "").catch(() => { delete imgs[path]; return ""; }));
+  };
   st.saveImage = async b64 => {
     const name = "foto-" + uid() + ".jpg";
+    imgs["img/" + name] = Promise.resolve("data:image/jpeg;base64," + b64);
     if (sandbox) return "img/" + name;
     try { const n = await api.saveImage(st.tok, name, b64); return "img/" + (n || name); }
     catch (e) {
