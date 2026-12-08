@@ -152,7 +152,7 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     const name = String(path).split("/").pop(), clave = "/__foto/" + encodeURIComponent(name);
     return (imgs[path] = (async () => {
       let c = null;
-      try { c = globalThis.caches ? await caches.open("dryco-fotos") : null; const hit = c && await c.match(clave); if (hit) return await hit.text(); } catch { c = null; }
+      try { c = globalThis.caches ? await caches.open("fotos-dn1") : null; const hit = c && await c.match(clave); if (hit) return await hit.text(); } catch { c = null; }
       const b = await api.img(st.tok, name), u = b ? "data:image/jpeg;base64," + b : "";
       if (u && c) c.put(clave, new Response(u)).catch(() => {});
       return u;

@@ -102,7 +102,7 @@ function draw() {
 }
 
 /* ---------- acceso ---------- */
-function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dryco_tok"); localStorage.removeItem("dn_cache"); if (globalThis.caches) caches.delete("dryco-fotos"); } catch {} location.reload(); }
+function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dryco_tok"); localStorage.removeItem("dn_cache"); if (globalThis.caches) caches.delete("fotos-dn1"); } catch {} location.reload(); }
 async function start(tok) {
   store = createStore({ api, sandbox: SANDBOX, tok });
   window.__dn = store;

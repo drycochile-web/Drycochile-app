@@ -50,9 +50,9 @@ test("lo que no es de la app va a la red; sin señal, una navegación abre la ap
   assert.equal(await esperar(s.H, "fetch", { request: { url: "http://x/tarjeta/otra.png", method: "GET" } }), "ERROR");
 });
 test("al activarse borra las versiones anteriores de la app y deja las fotos guardadas", async () => {
-  const s = cargarSW({ previas: { "dn-v22": { a: 1 }, "dn-0000000000": { a: 1 }, "dryco-fotos": { f: 1 } } });
+  const s = cargarSW({ previas: { "dn-v22": { a: 1 }, "dn-0000000000": { a: 1 }, "fotos-dn1": { f: 1 } } });
   await esperar(s.H, "install"); await esperar(s.H, "activate");
-  assert.deepEqual(Object.keys(s.store).sort(), ["dryco-fotos", mia(s)].sort());
+  assert.deepEqual(Object.keys(s.store).sort(), ["fotos-dn1", mia(s)].sort());
   assert.ok(!["dn-v22", "dn-0000000000"].includes(mia(s)));
   assert.equal(s.claim, 1);
 });

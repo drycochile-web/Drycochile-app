@@ -7,7 +7,7 @@ from helpers import ROOT, data, open_app
 def main():
     tmp = pathlib.Path(tempfile.mkdtemp())
     shutil.copytree(ROOT / "nueva", tmp / "nueva"); shutil.copytree(ROOT / "icons", tmp / "icons")
-    for f in ("favicon.ico", "index.html"): shutil.copy(ROOT / f, tmp / f)
+    for f in ("favicon.ico", "index.html", "sw.js", "manifest.webmanifest"): shutil.copy(ROOT / f, tmp / f)
     pedidos = []
     class H(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -39,6 +39,13 @@ def main():
         assert pg.title() == "DrycoChile v2" and pg.input_value("[name=total]").replace(".", "") == "12345", "no debe recargar con un formulario abierto"
         pg.keyboard.press("Escape")
         pg.wait_for_function("() => document.title === 'DrycoChile v3'", timeout=15000)
+        # 5. el ícono instalado (la raíz) abre la app nueva sin esperar al servidor; el respaldo sigue abriendo con su sección
+        pg.goto(base + "/?anterior#panel"); pg.wait_for_function(listo)
+        pedidos.clear(); pg.goto(base + "/"); pg.wait_for_url("**/nueva/**", timeout=8000); pg.wait_for_selector("#view[data-route=hoy] .dayhead")
+        assert not [x for x in pedidos if x in ("/", "/index.html")], f"la raíz fue al servidor: {pedidos[:5]}"
+        pg.goto(base + "/#panel"); pg.wait_for_function("() => location.search.includes('anterior') && location.hash === '#panel'", timeout=8000)
+        assert "/nueva/" not in pg.url, pg.url
+        pg.goto(base + "/?desde=nueva#cotpdf"); pg.wait_for_selector("#dn-volver", timeout=8000)
         assert not errs, errs
     shutil.rmtree(tmp, ignore_errors=True)
     print("PASS test_sw")
