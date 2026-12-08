@@ -8,6 +8,7 @@ export function makeMotor(S, opts = {}) {
   var IVA=0.19;
   var OB_ACT={"En curso":1,"Programada":1,"Pausada":1,"Aceptada":1};
   var KS_PRE={"1361":[20905830,3360000],"1362":[16857450,2400000],"1363":[20905830,3360000],"1364":[16857450,2400000],"1367":[16513240,2640000],"1368":[13203220,1920000],"1365":[1602690,480000],"1366":[2109410,600000],"1358":[2835000,600000],"1359":[3861755,720000],"1360":[1050000,360000],"1369":[10731150,2160000],"1370":[8598600,1920000]};
+  var CIERRE=[["informe","Informe final enviado al cliente"],["garantia","Carta o certificado de garantía entregado"],["factura","Factura emitida por lo cobrado"],["saldo","Saldo cobrado completo"],["fotos","Fotos de antes y después"],["resena","Reseña en Google pedida"],["revision","Revisión anual agendada"]];
   function today(){return __today||iso(new Date())}
 function addDays(s,n){var p=s.split("-");var d=new Date(+p[0],+p[1]-1,+p[2]);d.setDate(d.getDate()+n);return iso(d)}
 function addMonths(s,n){var d=pdate(s);d.setMonth(d.getMonth()+(+n||0));return iso(d)}
@@ -17,6 +18,9 @@ function cajaInicio(){var f=[];S.cobros.forEach(function(x){if(pagado(x)&&x.fech
 function cajaMes(m){var ent=sum(S.cobros.filter(function(x){return pagado(x)&&(x.fecha||"").slice(0,7)===m}),function(x){return x.monto})+sum(S.ventas.filter(function(v){return v.estado!=="Pendiente de pago"&&(v.fecha||"").slice(0,7)===m}),ventaTotal);
   var sal=sum(S.gastos.filter(function(g){return (g.fecha||"").slice(0,7)===m&&!gInterno(g)}),function(g){return gastoNum(g).total});
   var mv=movMes(m);return {ent:ent,sal:sal,ret:mv.ret,apo:mv.apo,imp:mv.imp,aj:mv.aj,saldo:ent+mv.apo-sal-mv.imp-mv.ret+mv.aj}}
+function cierreEst(o){var c=o.cierre||{},cb=S.cobros.filter(function(x){return x.obraId===o.id}),k=obraCalc(o);
+  var auto={factura:cb.length>0&&cb.every(function(x){return docVenta(x)==="Sin documento"||!!x.documento}),saldo:k.porCobrar<=0,fotos:!!(o.fotos||(S.fotos||[]).some(function(f){return f.obraId===o.id})),resena:!!o.resenaPedida,revision:!!revAnual(o)};
+  var it=CIERRE.map(function(x){var a=auto[x[0]],ok=!!(c[x[0]]||a);return {k:x[0],l:x[1],ok:ok,auto:!!a}});return {it:it,n:it.filter(function(x){return x.ok}).length,tot:it.length,falta:it.filter(function(x){return !x.ok})}}
 function cobRef(x){if(x.c==="obras"){var o=byId("obras",x.id)||{},pc=S.cobros.filter(function(c){return c.obraId===o.id&&!pagado(c)&&c.vence}).map(function(c){return c.vence}).sort()[0];return pc||o.termino||today()}var cb=byId("cobros",x.id)||{};return cb.vence||today()}
 function cobTramos(){var t=today(),L=porCobrarRes().filter(function(x){return x.exig>0}).map(function(x){var r=cobRef(x),d=Math.max(0,Math.round((pdate(t)-pdate(r))/864e5));return Object.assign({},x,{ref:r,dias:d})});
   return [["Al día o hasta 30 días",L.filter(function(x){return x.dias<=30})],["31 a 60 días",L.filter(function(x){return x.dias>30&&x.dias<=60})],["Más de 60 días",L.filter(function(x){return x.dias>60})]]}
@@ -114,9 +118,10 @@ function proyCaja(){var t=today(),E=[],fin=addDays(t,90);function add(f,tipo,q,m
   var acc=caja;B.forEach(function(b){acc+=b.ent-b.sal;b.fin=acc});return {caja:caja,B:B,sinF:sinF}}
 function push(t,i,s){bal+=i-s;mn=Math.min(mn,bal);ev.push({t:t,i:i,s:s,b:bal})}
 function retRate(f){var y=+String(f||today()).slice(0,4);return y<=2025?0.145:y===2026?0.1525:y===2027?0.16:0.17}
+function revAnual(o){return S.agenda.filter(function(a){return a.obraId===o.id&&(a.tipo==="Revisión de obra"||/revisi[oó]n (preventiva|anual)/i.test(a.titulo||""))&&(!o.termino||(a.fecha||"")>o.termino)})[0]}
 function splitIva(t,d){t=Math.round(+t||0);if(d==="Sin documento")return {neto:t,iva:0,total:t};var n=Math.round(t/(1+IVA));return {neto:n,iva:t-n,total:t}}
 function sum(a,f){return a.reduce(function(t,x){return t+(+f(x)||0)},0)}
 function ventaNum(v){var d=v.documento||"Boleta",r=splitIva(ventaTotal(v),d);r.doc=d;return r}
 function ventaTotal(v){return Math.round((+v.cantidad||0)*(+v.precioUnit||0)+(+v.despacho||0))}
-  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado };
+  return { S: S, obraCalc, obraRes, porCobrarRes, cobTramos, contaMes, misMes, proyCaja, gastoNum, costoPrev, costoReal, pagado, cierreEst, revAnual };
 }

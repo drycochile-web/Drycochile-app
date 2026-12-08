@@ -4,7 +4,7 @@ import re, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 s = (ROOT / "index.html").read_text(encoding="utf-8")
 body = s[s.find("})();") + 5:]
-ROOTS = ["obraCalc", "obraRes", "porCobrarRes", "cobTramos", "contaMes", "misMes", "proyCaja", "gastoNum", "costoPrev", "costoReal", "pagado"]
+ROOTS = ["obraCalc", "obraRes", "porCobrarRes", "cobTramos", "contaMes", "misMes", "proyCaja", "gastoNum", "costoPrev", "costoReal", "pagado", "cierreEst", "revAnual"]
 SKIP = {"today"}
 defs = {}
 for m in re.finditer(r'(?m)^\s*function ([A-Za-z_$][\w$]*)\s*\(', body): defs.setdefault(m.group(1), m.start())
@@ -46,6 +46,7 @@ export function makeMotor(S, opts = {{}}) {{
   {var_src("IVA")}
   {var_src("OB_ACT")}
   {var_src("KS_PRE")}
+  {var_src("CIERRE")}
   function today(){{return __today||iso(new Date())}}
 {funcs}
   return {{ S: S, {", ".join(n for n in ROOTS)} }};
