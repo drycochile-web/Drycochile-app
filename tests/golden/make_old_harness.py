@@ -11,7 +11,9 @@ def build(out):
     if s.count(b) != 1: sys.exit("no encontré go();start(); único en index.html")
     expo = ("\nwindow.__T={S:S,obraCalc:obraCalc,obraRes:obraRes,porCobrarRes:porCobrarRes,cobTramos:cobTramos,"
             "misMes:misMes,contaMes:contaMes,proyCaja:proyCaja,go:function(r,a){location.hash='#'+r;go()},"
-            "unlock:function(){privOpen=true},SCH:SCH};")
+            "unlock:function(){privOpen=true},SCH:SCH,"
+            "buildCotPDF:buildCotPDF,cotTotals:cotTotals,cotFileName:cotFileName,nextCot:nextCot,czInit:czInit,czCalc:czCalc,ipInit:ipInit,ipCalc:ipCalc,ipItems:ipItems,ksSim:ksSim,"
+            "setCz:function(o){cz=null;czInit();Object.assign(cz,o)},setIp:function(o){ip=null;ipInit();Object.assign(ip,o)},qpInit:function(){qp=null;qpInit();return JSON.parse(JSON.stringify(qp))},qpTpl:function(id){qp=null;qpInit();qpApplyTpl(byId(\"plantillas\",id));return JSON.parse(JSON.stringify(qp))}};")
     s = s.replace(b, expo + b, 1)
     pathlib.Path(out).write_text(s, encoding="utf-8")
 if __name__ == "__main__":
