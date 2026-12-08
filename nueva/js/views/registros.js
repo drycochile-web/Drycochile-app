@@ -1,0 +1,118 @@
+/* Corregir, cerrar y eliminar lo ya registrado: cobros, gastos, obras, agenda, solicitudes, cotizaciones y clientes.
+   Mismos campos (sch.js) y mismas reglas (calc/edicion.js) que la app anterior. Eliminar siempre confirma y se puede deshacer. */
+import { esc, money, fdate } from "../util.js";
+import { SCH } from "../sch.js";
+import { openForm, mensaje } from "./forms.js";
+import { abrirPin } from "./pin.js";
+import { reglas, efectosObra, alEliminar, pagarCobro } from "../calc/edicion.js";
+
+const TIPO = { num: "number", tel: "tel", email: "email", date: "date", month: "month", time: "time", text: "text", area: "area", money: "money", select: "select", list: "list" };
+const CON_MONTOS = { cobros: 1, gastos: 1, obras: 1, cotizaciones: 1 };
+const nombre = x => x ? (x.nombre || x.titulo || (x.numero ? "COT " + x.numero : "") || x.proveedor || x.tipo || "") : "";
+const NOM = { gastos: ["gasto", "o"], cobros: ["cobro", "o"], obras: ["obra", "a"], agenda: ["actividad", "a"], solicitudes: ["solicitud", "a"], cotizaciones: ["cotización", "a"], clientes: ["cliente", "o"] };
+const uno = c => (NOM[c] || [SCH[c].one, "o"]);
+const Mayus = t => t[0].toUpperCase() + t.slice(1);
+const LARGOS = { direccion: 1, descripcion: 1, origen: 1, proxAccion: 1, fotos: 1, nombre: 1, titulo: 1 };
+
+function campos(ctx, c, x) {
+  return SCH[c].fields.map(f => {
+    const g = { ...f, t: TIPO[f.t] || f.t }, v = x ? x[f.k] : undefined;
+    if (f.t === "ref") {
+      g.t = "select"; g.blank = "Sin " + (SCH[f.ref] ? SCH[f.ref].one : "elegir");
+      g.o = (ctx.S[f.ref] || []).map(y => [y.id, nombre(y) || y.id]).sort((a, b) => String(a[1]).localeCompare(String(b[1]), "es"));
+    }
+    if (f.t === "multi") g.o = (ctx.S[f.ref] || []).map(y => [y.id, nombre(y) || y.id]);
+    if (f.t === "select") {
+      g.o = (f.o || []).slice();
+      if (v != null && v !== "" && !g.o.includes(v)) g.o.unshift(v);   /* un valor que no está en la lista se conserva */
+      if (f.d == null && !f.req) g.blank = "—";                        /* sin valor por defecto: se puede dejar vacío */
+    }
+    if (f.t === "area" || LARGOS[f.k]) g.full = 1;
+    if (f.d === "today" && f.t === "date") g.d = "today";
+    return g;
+  });
+}
+
+/** Aplica una lista de operaciones y devuelve cómo deshacerlas. */
+async function aplicar(ctx, ops) {
+  const atras = [];
+  for (const op of ops) {
+    const antes = op.id ? ctx.store.byId(op.c, op.id) : null;
+    if (op.op === "add") { const id = await ctx.store.add(op.c, op.data); atras.unshift(() => ctx.store.remove(op.c, id)); }
+    else if (op.op === "set" && antes) { const viejo = { ...antes }; await ctx.store.set(op.c, op.id, op.data); atras.unshift(() => ctx.store.set(op.c, op.id, viejo, false)); }
+    else if (op.op === "remove" && antes) { const viejo = { ...antes }; await ctx.store.remove(op.c, op.id); atras.unshift(() => ctx.store.add(op.c, viejo)); }
+  }
+  return async () => { for (const f of atras) await f(); };
+}
+const deshacer = (ctx, fn) => ["Deshacer", () => fn().then(() => ctx.toast("Listo, quedó como estaba"), () => ctx.toast("No se pudo deshacer. Revisa tu conexión."))];
+
+/** Confirma y elimina un registro (con lo que la app anterior eliminaba junto a él). El aviso permite deshacer. */
+export function eliminar(ctx, c, x, { despues } = {}) {
+  const [un, g] = uno(c), extra = alEliminar(ctx.motor, c, x);
+  if (extra.error) { ctx.toast(extra.error); return; }
+  const junto = c === "obras" && extra.length ? ` También se eliminan sus ${extra.filter(o => o.c === "cobros").length} cobros pendientes y ${extra.filter(o => o.c === "agenda").length} actividades pendientes.` : "";
+  ctx.openSheet(`<h3>¿Eliminar ${esc(un)}?</h3><p class="meta">«${esc(nombre(x) || un)}» se eliminará de la planilla.${junto} Queda en el registro de cambios y puedes deshacerlo enseguida.</p>
+    <div class="row2"><button class="btn btn-big danger" data-confirmar>Eliminar</button><button class="btn btn-big" data-cancelar>Cancelar</button></div>`, (sh, close) => {
+    sh.querySelector("[data-cancelar]").onclick = close;
+    sh.querySelector("[data-confirmar]").onclick = async () => {
+      try {
+        const atras = await aplicar(ctx, [...extra, { op: "remove", c, id: x.id }]);
+        close(); if (despues) despues();
+        ctx.toast(`${Mayus(un)} eliminad${g}`, deshacer(ctx, atras));
+      } catch (e) { ctx.toast("No se pudo eliminar: " + mensaje(e)); }
+    };
+  });
+}
+
+/** Formulario para corregir un registro (x) o crear uno nuevo (x = null) con los campos de la app anterior. */
+export function editar(ctx, c, x, { valores = {}, titulo, despuesEliminar } = {}) {
+  if (x && ctx.privado && CON_MONTOS[c]) { ctx.toast("Para editar montos, ingresa tu PIN privado"); return abrirPin(ctx); }
+  const [un, g] = uno(c);
+  openForm(ctx, {
+    titulo: titulo || (x ? "Editar " + un : (g === "a" ? "Nueva " : "Nuevo ") + un),
+    values: x ? { ...x } : { ...valores }, fields: campos(ctx, c, x),
+    extra: x ? `<button type="button" class="btn btn-big danger" data-borrar>Eliminar</button>` : "",
+    onMount: sh => { const b = sh.querySelector("[data-borrar]"); if (b) b.onclick = () => eliminar(ctx, c, x, { despues: despuesEliminar }); },
+    onSave: async (form, inicial) => {
+      const r = reglas(c, form, { today: ctx.today, gastoNum: ctx.motor.gastoNum });
+      if (r.error) return r.error;
+      let out = r.out, id = x && x.id;
+      if (x) {
+        /* al corregir se guarda solo lo que cambió: un campo que no tocaste queda exactamente como estaba en la planilla */
+        const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        out = Object.fromEntries(Object.entries(out).filter(([k, v]) => !igual(v, x[k]) && !(k in inicial && igual(v, inicial[k]))));
+        if (Object.keys(out).length) await ctx.store.set(c, x.id, out);
+      } else id = await ctx.store.add(c, { ...valores, ...out });
+      if (c === "obras" && (!x || Object.keys(out).length)) await aplicar(ctx, efectosObra(ctx.S, id, { ...(x || {}), ...out }, ctx.today));
+      if (c === "gastos" && !x && out.productoId && +out.cantidadProd > 0) { const p = ctx.store.byId("productos", out.productoId); if (p) await ctx.store.set("productos", p.id, { stock: (+p.stock || 0) + (+out.cantidadProd || 0) }); }
+    },
+  });
+}
+
+/** Cambia un registro y deja en el aviso la opción de deshacer. */
+export async function cambiar(ctx, c, id, patch, aviso) {
+  const viejo = { ...ctx.store.byId(c, id) };
+  await ctx.store.set(c, id, patch);
+  ctx.toast(aviso, deshacer(ctx, () => ctx.store.set(c, id, viejo, false)));
+}
+
+/** Hoja de un cobro: sus datos, marcar pagado y editar. */
+export function hojaCobro(ctx, x) {
+  if (ctx.privado) { ctx.toast("Para ver y editar cobros, ingresa tu PIN privado"); return abrirPin(ctx); }
+  const S = ctx.S, o = (S.obras || []).find(y => y.id === x.obraId), cl = (S.clientes || []).find(y => y.id === (x.clienteId || (o && o.clienteId))), pag = x.estado === "Pagado";
+  const fila = (l, v) => v ? `<div class="row"><span>${esc(l)}</span><b>${esc(v)}</b></div>` : "";
+  ctx.openSheet(`<div data-cobrohoja><span class="pill ${pag ? "ok" : "warn"}">${pag ? "Pagado" : "Pendiente"}</span>
+    <h3 style="margin:8px 0 2px">${esc(x.tipo || "Cobro")}, ${esc(money(x.monto))}</h3><p class="meta">${esc([o && o.nombre, cl && cl.nombre].filter(Boolean).join(" · ") || "Sin obra ni cliente")}</p>
+    <div class="ledger" style="margin:12px 0">${fila(pag ? "Pagado el" : "Se espera el", fdate(pag ? x.fecha : x.vence))}${fila("Medio", x.medio)}${fila("Documento", [x.doc, x.documento].filter(Boolean).join(", "))}${x.porEmitir === "Sí" ? fila("Factura", "Por emitir") : ""}</div>
+    ${x.notas ? `<details class="notas"><summary>Notas</summary><p>${esc(x.notas)}</p></details>` : ""}
+    ${ctx.ro ? "" : `<div class="row2">${pag ? "" : `<button class="btn btn-pri btn-big" data-pagarcobro>Marcar pagado</button>`}<button class="btn btn-big" data-editarcobro>Editar</button></div>`}</div>`, sh => {
+    const e = sh.querySelector("[data-editarcobro]"); if (e) e.onclick = () => editar(ctx, "cobros", x);
+    const p = sh.querySelector("[data-pagarcobro]"); if (p) p.onclick = () => {
+      const medios = (SCH.cobros.fields.find(f => f.k === "medio") || {}).o || ["Transferencia"];
+      openForm(ctx, { titulo: "Cobro pagado", guardar: "Marcar pagado", values: { fecha: ctx.today, medio: x.medio || "Transferencia", documento: x.documento || "" }, fields: [
+        { k: "fecha", l: "Fecha del pago", t: "date", req: 1 }, { k: "medio", l: "Medio", t: "select", o: medios },
+        { k: "documento", l: "N° de factura o boleta (opcional)", t: "text", full: 1 }],
+        onSave: async out => { const viejo = { ...x }; await ctx.store.set("cobros", x.id, pagarCobro(x, out, ctx.today)); setTimeout(() => ctx.toast("Cobro marcado como pagado", deshacer(ctx, () => ctx.store.set("cobros", x.id, viejo, false))), 50); } });
+    };
+  });
+}

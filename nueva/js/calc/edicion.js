@@ -1,0 +1,93 @@
+/* Editar, cerrar y eliminar registros con las mismas reglas de la app anterior
+   (readForm, obraAgenda, finObra, mkSaldo y el borrado de index.html). Solo calcula: las vistas guardan. */
+
+/** Reglas al guardar el formulario de una colección. Devuelve { out } o { error }. */
+export function reglas(c, datos, { today, gastoNum } = {}) {
+  const out = { ...datos };
+  if (c === "cobros") {
+    if (out.fdoc) out.porEmitir = "No";
+    if (!out.obraId && !out.clienteId && !out.cotizacionId) return { error: "Elige la obra o, si no hay obra, el cliente" };
+    if (out.estado === "Pendiente") out.fecha = out.fecha && out.fecha !== today ? out.fecha : null;
+    else if (!out.fecha) out.fecha = today;
+  }
+  if (c === "obras" && out.estado === "Terminada") { out.avance = 100; if (!out.termino) out.termino = today; }
+  if (c === "ventas" && out.estado === "Entregada") out.estado = "Pagada";
+  if (c === "gastos") {
+    if (out.documento === "Saldo de otra obra") {
+      if (!out.obraId || !out.obraOrigenId) return { error: "Elige la obra donde usas el saldo y la obra de donde sale" };
+      if (out.obraId === out.obraOrigenId) return { error: "La obra de origen debe ser distinta" };
+      out.porRecibir = "No"; out.folio = null;
+    } else out.obraOrigenId = null;
+    if (out.documento === "Salida de bodega") { if (!out.obraId) return { error: "Elige la obra donde usas el material de bodega" }; out.porRecibir = "No"; out.folio = null; }
+    if (out.categoria === "Mano de obra" && (out.documento === "Factura" || out.documento === "Boleta")) { out.documento = "Sin documento"; out.folio = null; out.porRecibir = "No"; }
+    if (out.documento !== "Factura") out.ivaManual = null;
+    if (!(out.total > 0)) return { error: "El monto debe ser mayor que cero" };
+    const k = gastoNum(out); out.monto = k.neto; out.iva = k.iva; out.ret = k.ret;
+  }
+  return { out };
+}
+
+/** Iniciar una obra programada: En curso, con inicio hoy si no tenía fecha o era futura. */
+export function iniciarObra(o, today) {
+  if (o.estado !== "Programada") return null;
+  const p = { estado: "En curso" };
+  if (!o.inicio || o.inicio > today) p.inicio = today;
+  return p;
+}
+
+/** Lo que falta por cobrar de una obra y todavía no está registrado como cobro pendiente. */
+export function saldoFalta(M, o) {
+  const pend = (M.S.cobros || []).filter(x => x.obraId === o.id && !M.pagado(x)).reduce((s, x) => s + (+x.monto || 0), 0);
+  return Math.max(0, M.obraCalc(o).porCobrar - pend);
+}
+
+/** Terminar una obra: Terminada, 100 %, término hoy; si queda saldo sin registrar, el cobro pendiente «Saldo final». */
+export function terminarObra(M, o, today) {
+  if (o.estado === "Terminada") return null;
+  const patch = { estado: "Terminada", avance: 100 };
+  if (!o.termino || o.termino > today) patch.termino = today;
+  const f = saldoFalta(M, o);
+  const ag = (M.S.agenda || []).filter(a => a.obraId === o.id && !a.hecho && /cobr/i.test((a.titulo || "") + (a.notas || ""))).sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""))[0];
+  const cobro = f ? { obraId: o.id, clienteId: o.clienteId || null, estado: "Pendiente", doc: o.conIva === "No" ? "Sin documento" : "Factura", monto: f, documento: null, fecha: null, vence: ag ? ag.fecha : today, tipo: "Saldo final", medio: "Transferencia", notas: "Saldo creado al terminar la obra." } : null;
+  return { patch, cobro };
+}
+
+/** Al guardar una obra: su inicio y su entrega quedan en la agenda; terminada, sus cobros toman fecha y lo pendiente se cierra. */
+export function efectosObra(S, oid, o, today) {
+  const ops = [], ag = (S.agenda || []).filter(a => a.obraId === oid);
+  [["inicio", "Inicio de obra", "Inicio · "], ["termino", "Entrega", "Entrega · "]].forEach(([k, tipo, pre]) => {
+    const f = o[k]; if (!f) return;
+    const ex = ag.find(a => a.tipo === tipo);
+    if (ex) { if (ex.fecha !== f && !ex.hecho) ops.push({ op: "set", c: "agenda", id: ex.id, data: { fecha: f } }); }
+    else ops.push({ op: "add", c: "agenda", data: { titulo: pre + (o.nombre || ""), tipo, fecha: f, hora: null, clienteId: o.clienteId || null, obraId: oid, direccion: [o.direccion, o.comuna].filter(Boolean).join(", ") || null, notas: k === "termino" ? "Recorrido de entrega, acta y cobro del saldo." : null, hecho: o.estado === "Terminada" || (k === "inicio" && o.estado === "En curso") } });
+  });
+  if (o.estado === "Terminada") (S.cobros || []).filter(x => x.obraId === oid && x.estado !== "Pagado" && !x.vence).forEach(x => ops.push({ op: "set", c: "cobros", id: x.id, data: { vence: o.termino || today } }));
+  if (o.estado === "Terminada" || o.estado === "En curso") ag.filter(a => !a.hecho && (o.estado === "Terminada" || a.tipo === "Inicio de obra" || /^Coordinar inicio/.test(a.titulo || ""))).forEach(a => ops.push({ op: "set", c: "agenda", id: a.id, data: { hecho: true } }));
+  return ops;
+}
+
+const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+/** Qué más cambia al eliminar un registro (lista de operaciones), o { error } si no se debe eliminar. */
+export function alEliminar(M, c, x) {
+  const S = M.S;
+  if (c === "obras") return [
+    ...(S.cobros || []).filter(k => k.obraId === x.id && !M.pagado(k)).map(k => ({ op: "remove", c: "cobros", id: k.id })),
+    ...(S.agenda || []).filter(a => a.obraId === x.id && !a.hecho).map(a => ({ op: "remove", c: "agenda", id: a.id }))];
+  if (c === "gastos") {
+    const m = x.documento === "Salida de bodega" && (S.materiales || []).find(y => y.id === x.materialId);
+    return m && +x.cantidad > 0 ? [{ op: "set", c: "materiales", id: m.id, data: { stock: (+m.stock || 0) + (+x.cantidad) } }] : [];
+  }
+  if (c === "clientes") {
+    const n = k => (S[k] || []).filter(y => y.clienteId === x.id).length, o = n("obras"), q = n("cotizaciones"), k = n("cobros");
+    const usa = [o && pl(o, "obra", "obras"), q && pl(q, "cotización", "cotizaciones"), k && pl(k, "cobro", "cobros")].filter(Boolean);
+    if (usa.length) return { error: `No se puede eliminar: tiene ${usa.join(", ")}. Elimina o reasigna eso primero.` };
+  }
+  return [];
+}
+
+/** Marcar un cobro pendiente como pagado. */
+export function pagarCobro(cobro, { fecha, medio, documento }, today) {
+  const p = { estado: "Pagado", fecha: fecha || today, medio: medio || cobro.medio || "Transferencia" };
+  if (documento) p.documento = documento;
+  return p;
+}

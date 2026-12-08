@@ -5,6 +5,7 @@ import { parseRCV, cuadrar, gastoDesdeSII } from "../calc/sii.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
 import { docs } from "./cotizador.js";
+import { editar, hojaCobro } from "./registros.js";
 import { formGasto, formCobro, openForm, parseMoney } from "./forms.js";
 
 const TABS = [["resumen", "Mis números"], ["cobros", "Cobros"], ["gastos", "Gastos"], ["fijos", "Fijos"], ["caja", "Caja"], ["conta", "Contabilidad"]];
@@ -56,8 +57,21 @@ function cobros(ctx, $m) {
   const pend = M.porCobrarRes().filter(x => !(x.exig > 0));
   return `${ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-nuevo="cobro">+ Cobro</button></div>`}
   ${F.length ? `<div class="sec">Comisiones de Flow por registrar</div><div class="list">${F.map(x => `<div class="item" data-flow="${esc(x.id)}"><div class="body"><div class="t">Cobro con Flow de ${$m(x.monto)}</div><div class="d">${esc(fdate(x.fecha))}, comisión estimada al ${String(M.flowRate()).replace(".", ",")} % + IVA</div></div>${ro ? "" : `<span class="act acts2"><button class="btn btn-pri" data-flowcom="${esc(x.id)}">Registrar</button><button class="btn" data-flowno="${esc(x.id)}">No aplica</button></span>`}</div>`).join("")}</div>` : ""}
-  ${T.map(([lbl, L], i) => `<div class="sec" data-tramo="${i}">${esc(lbl)} <span class="mini">${L.length}</span></div><div class="list">${L.length ? L.map(x => { const u = !ro && i ? wa(x) : ""; return `<div class="item"><div class="mark" style="background:var(${i === 0 ? "--ok" : i === 1 ? "--warn" : "--bad"})"></div><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.det || "")}${x.dias ? `, ${x.dias} ${x.dias === 1 ? "día" : "días"}` : ""}</div></div><div class="act" style="text-align:right"><b class="num">${$m(x.exig)}</b>${u ? `<br><a class="link" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""}</div></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Nada en este tramo.</div></div></div>`}</div>`).join("")}
-  ${pend.length ? `<div class="sec">Por cobrar más adelante</div><div class="list">${pend.map(x => `<div class="item"><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.det || "")}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("")}</div>` : ""}`;
+  ${T.map(([lbl, L], i) => `<div class="sec" data-tramo="${i}">${esc(lbl)} <span class="mini">${L.length}</span></div><div class="list">${L.length ? L.map(x => { const u = !ro && i ? wa(x) : ""; return `<div class="item" role="button" tabindex="0" ${x.c === "cobros" ? `data-cobrorow="${esc(x.id)}"` : `data-irobra="${esc(x.id)}"`}><div class="mark" style="background:var(${i === 0 ? "--ok" : i === 1 ? "--warn" : "--bad"})"></div><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.det || "")}${x.dias ? `, ${x.dias} ${x.dias === 1 ? "día" : "días"}` : ""}</div></div><div class="act" style="text-align:right"><b class="num">${$m(x.exig)}</b>${u ? `<br><a class="link" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""}</div></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Nada en este tramo.</div></div></div>`}</div>`).join("")}
+  ${pend.length ? `<div class="sec">Por cobrar más adelante</div><div class="list">${pend.map(x => `<div class="item"><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.det || "")}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("")}</div>` : ""}
+  ${registrados(ctx, $m)}`;
+}
+
+/* todos los cobros registrados: se tocan para marcarlos pagados, corregirlos o eliminarlos */
+let verTodosCobros = false;
+function registrados(ctx, $m) {
+  const S = ctx.S, nom = c => ((S.obras || []).find(o => o.id === c.obraId) || {}).nombre || ((S.clientes || []).find(k => k.id === c.clienteId) || {}).nombre || "Sin obra ni cliente";
+  const P = (S.cobros || []).filter(c => c.estado !== "Pagado").sort((a, b) => String(a.vence || "9").localeCompare(String(b.vence || "9")));
+  const G = (S.cobros || []).filter(c => c.estado === "Pagado").sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+  const L = P.concat(verTodosCobros ? G : G.slice(0, 10));
+  return `<div class="sec">Cobros registrados <span class="mini">${P.length + G.length}</span></div><p class="mini" style="margin:0 var(--sp-4) var(--sp-2)">Toca un cobro para marcarlo pagado, corregirlo o eliminarlo.</p>
+  <div class="list" data-cobroslist>${L.length ? L.map(c => { const pag = c.estado === "Pagado"; return `<div class="item" role="button" tabindex="0" data-cobrorow="${esc(c.id)}"><div class="mark" style="background:var(${pag ? "--ok" : "--warn"})"></div><div class="body"><div class="t">${esc(nom(c))}</div><div class="d">${esc([c.tipo, pag ? "pagado " + fdate(c.fecha) : "pendiente" + (c.vence ? ", se espera " + fdate(c.vence) : ""), c.documento].filter(Boolean).join(", "))}</div></div><b class="act num">${$m(c.monto)}</b></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Sin cobros registrados.</div></div></div>`}
+  ${!verTodosCobros && G.length > 10 ? `<button class="item linkrow masrow" data-todoscobros><div class="body"><div class="d">Ver los ${G.length - 10} cobros pagados anteriores</div></div></button>` : ""}</div>`;
 }
 
 function gastos(ctx, m, $m) {
@@ -67,8 +81,8 @@ function gastos(ctx, m, $m) {
   const ob = id => ((S.obras || []).find(o => o.id === id) || {}).nombre;
   return `<div data-vista="gastos">${ctx.ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-nuevo="gasto">+ Gasto</button></div>`}
   <div class="ledger"><div class="row main"><span>Total del mes, ${L.length} ${L.length === 1 ? "documento" : "documentos"}</span><b class="num" data-k="totgastos">${$m(tot)}</b></div></div>
-  ${pr.length ? `<div class="sec">Facturas por recibir <span class="mini">${pr.length}</span></div><div class="list">${pr.map(g => `<div class="item"><div class="mark warn"></div><div class="body"><div class="t">${esc(g.proveedor || g.categoria)}</div><div class="d">${esc([fdate(g.fecha), g.descripcion].filter(Boolean).join(", ").slice(0, 120))}</div></div><b class="act num">${$m(M.gastoNum(g).total)}</b></div>`).join("")}</div>` : ""}
-  <div class="sec">Documentos del mes</div><div class="list">${L.length ? L.map(g => `<div class="item" data-gastorow="${esc(g.id)}"><div class="body"><div class="t">${esc(g.proveedor || g.categoria || "Gasto")}</div><div class="d">${esc([fdate(g.fecha), g.categoria, g.documento, ob(g.obraId)].filter(Boolean).join(", "))}${g.foto ? ` <a class="link" href="#" data-verfoto="${esc(g.foto)}">Ver boleta</a>` : ""}</div></div><b class="act num">${$m(M.gastoNum(g).total)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos en este mes.</div></div></div>`}</div></div>`;
+  ${pr.length ? `<div class="sec">Facturas por recibir <span class="mini">${pr.length}</span></div><div class="list">${pr.map(g => `<div class="item" role="button" tabindex="0" data-gastopend="${esc(g.id)}"><div class="mark warn"></div><div class="body"><div class="t">${esc(g.proveedor || g.categoria)}</div><div class="d">${esc([fdate(g.fecha), g.descripcion].filter(Boolean).join(", ").slice(0, 120))}</div></div><b class="act num">${$m(M.gastoNum(g).total)}</b></div>`).join("")}</div>` : ""}
+  <div class="sec">Documentos del mes</div><div class="list">${L.length ? L.map(g => `<div class="item" role="button" tabindex="0" data-gastorow="${esc(g.id)}"><div class="body"><div class="t">${esc(g.proveedor || g.categoria || "Gasto")}</div><div class="d">${esc([fdate(g.fecha), g.categoria, g.documento, ob(g.obraId)].filter(Boolean).join(", "))}${g.foto ? ` <a class="link" href="#" data-verfoto="${esc(g.foto)}">Ver boleta</a>` : ""}</div></div><b class="act num">${$m(M.gastoNum(g).total)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos en este mes.</div></div></div>`}</div></div>`;
 }
 
 function fijos(ctx, $m) {
@@ -215,6 +229,11 @@ export function vDinero(root, ctx, sub) {
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => ctx.go(`#dinero/${b.dataset.tab}${["resumen", "gastos", "conta", "caja"].includes(b.dataset.tab) ? "/" + m : ""}`));
   const sm = root.querySelector("[data-mes]"); if (sm) sm.onchange = () => ctx.go(`#dinero/${tab}/${sm.value}`);
   const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
+  const abrir = (sel, fn) => root.querySelectorAll(sel).forEach(r => { const go = e => { if (e.target.closest("a,button")) return; fn(r); }; r.onclick = go; r.onkeydown = e => { if (e.key === "Enter") go(e); }; });
+  abrir("[data-cobrorow]", r => { const c = ctx.store.byId("cobros", r.dataset.cobrorow); if (c) hojaCobro(ctx, c); });
+  abrir("[data-irobra]", r => ctx.go("#obras/" + r.dataset.irobra));
+  abrir("[data-gastorow],[data-gastopend]", r => { const g = ctx.store.byId("gastos", r.dataset.gastorow || r.dataset.gastopend); if (g && !ctx.ro) editar(ctx, "gastos", g); });
+  const tc = root.querySelector("[data-todoscobros]"); if (tc) tc.onclick = () => { verTodosCobros = true; ctx.redraw(); };
   const xb = root.querySelector("[data-xlsx]"); if (xb) xb.onclick = () => { if (ctx.privado) { ctx.toast("El Excel lleva montos: ingresa tu PIN privado"); return abrirPin(ctx); } docs(ctx).exportXlsx(null); };
   root.querySelectorAll("[data-nuevo]").forEach(b => b.onclick = () => ({ cobro: () => formCobro(ctx), gasto: () => formGasto(ctx), fijo: () => formFijo(ctx) })[b.dataset.nuevo]());
   root.querySelectorAll("[data-flowcom]").forEach(b => b.onclick = () => { const c = ctx.store.byId("cobros", b.dataset.flowcom); if (c) ctx.store.add("gastos", comisionFlow(ctx.motor, c, ctx.today)).then(() => ctx.toast("Comisión registrada como factura por recibir")).catch(nog); });

@@ -268,3 +268,8 @@ input[type=file]::file-selector-button{font:inherit;font-weight:650;font-size:va
 .chips.tabs::-webkit-scrollbar{display:none}
 .chip .mini{opacity:.75;margin-left:2px}
 .mark.ok{background:var(--ok)}
+.toast.con-accion{display:flex;align-items:center;gap:12px}
+.toast button{all:unset;cursor:pointer;font-weight:800;text-decoration:underline;padding:6px 4px}
+.item[role=button]{cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.toast{width:max-content;max-width:calc(100vw - 32px)}

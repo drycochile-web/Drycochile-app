@@ -2,6 +2,7 @@
 import { esc, fdate, addDays, weekday, dayName, monthName } from "../util.js";
 import { expandir, conflictos, enlaces, region, PLANTILLAS } from "../calc/agenda.js";
 import { formActividad } from "./forms.js";
+import { eliminar } from "./registros.js";
 import { visitaDeActividad } from "../calc/comercial.js";
 
 const H0 = 7, H1 = 20;
@@ -90,7 +91,7 @@ function ficha(ctx, a) {
     ${E.waze ? `<p class="hint" style="margin:-4px 0 12px"><a data-a="waze" href="${esc(E.waze)}" target="_blank" rel="noopener">Abrir en Waze</a></p>` : ""}
     ${lista.length ? `<div style="font-weight:700">En terreno</div><ul class="check">${lista.map((it, i) => `<li data-chk="${i}" role="checkbox" aria-checked="${!!it.ok}" tabindex="0"><span class="box${it.ok ? " on" : ""}">${it.ok ? "✓" : ""}</span>${esc(it.t)}</li>`).join("")}</ul>` : ""}
     ${a.notas ? `<details class="notas"><summary>Notas</summary><p>${esc(a.notas)}</p></details>` : ""}
-    ${ctx.ro ? "" : `<div class="row2">${a.hecho ? `<button class="btn btn-big" data-pendiente>Marcar como pendiente</button>` : `<button class="btn btn-pri btn-big" data-hecha>Marcar como hecha</button>`}<button class="btn btn-big" data-editar>Editar</button></div>`}`;
+    ${ctx.ro ? "" : `<div class="row2">${a.hecho ? `<button class="btn btn-big" data-pendiente>Marcar como pendiente</button>` : `<button class="btn btn-pri btn-big" data-hecha>Marcar como hecha</button>`}<button class="btn btn-big" data-editar>Editar</button></div><p style="text-align:center;margin:14px 0 0"><button class="linkbtn" data-eliminar style="color:var(--bad)">Eliminar actividad</button></p>`}`;
 }
 function abrirFicha(ctx, a) {
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
@@ -112,6 +113,7 @@ function abrirFicha(ctx, a) {
       sh.querySelectorAll("[data-cobro]").forEach(b => b.onclick = () => ctx.store.set("agenda", a.id, { hecho: true, cobroVisita: b.dataset.cobro }).catch(nog));
     };
     const p = sh.querySelector("[data-pendiente]"); if (p) p.onclick = () => ctx.store.set("agenda", a.id, { hecho: false }).catch(nog);
+    sh.querySelector("[data-eliminar]").onclick = () => { history.replaceState(null, "", "#agenda/dia/" + a.fecha); eliminar(ctx, "agenda", a); };
     sh.querySelector("[data-editar]").onclick = () => { history.replaceState(null, "", "#agenda/dia/" + a.fecha); formActividad(ctx, { ...a }); };
   }, vuelta);
 }

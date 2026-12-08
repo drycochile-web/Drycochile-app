@@ -40,10 +40,14 @@ function openSheet(html, onMount, onClose) {
   const f = sh.querySelector("input,select,textarea,button"); f && f.focus({ preventScroll: true });
   return sh;
 }
-function toast(msg) {
+/* aviso breve; con accion = [texto, función] muestra un botón (p. ej. Deshacer) y dura más */
+function toast(msg, accion) {
   document.querySelectorAll(".toast").forEach(x => x.remove());
-  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3500);
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+  const s = document.createElement("span"); s.textContent = msg; t.appendChild(s);
+  if (accion) { const b = document.createElement("button"); b.type = "button"; b.dataset.deshacer = ""; b.textContent = accion[0]; b.onclick = () => { t.remove(); accion[1](); }; t.appendChild(b); t.classList.add("con-accion"); }
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), accion ? 8000 : 3500);
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeLayer(); });
 
@@ -105,7 +109,7 @@ function draw() {
 function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dryco_tok"); localStorage.removeItem("dn_cache"); if (globalThis.caches) caches.delete("fotos-dn1"); } catch {} location.reload(); }
 async function start(tok) {
   store = createStore({ api, sandbox: SANDBOX, tok });
-  window.__dn = store;
+  window.__dn = store; window.__ctx = ctx;   /* para las pruebas */
   store.on(() => draw());
   try { await store.load(); }
   catch (e) { if (/AUTH/.test(e.message)) { logout(); return; } toast("No se pudieron cargar los datos"); }

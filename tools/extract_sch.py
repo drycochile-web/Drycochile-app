@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests/golden"))
 from make_old_harness import build
-COLS = ["materiales", "productos", "ventas", "plantillas", "servicios", "equipo"]
+COLS = ["materiales", "productos", "ventas", "plantillas", "servicios", "equipo", "clientes", "cotizaciones", "obras", "cobros", "gastos", "solicitudes", "agenda"]
 def main(out):
     build("/tmp/old_harness_sch.html")
     with sync_playwright() as p:

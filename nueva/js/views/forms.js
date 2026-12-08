@@ -13,7 +13,7 @@ function fieldHTML(f, v) {
   let inp;
   if (f.t === "multi") inp = `<div class="multi" id="${id}" data-multi="${f.k}">${(f.o || []).map(([k, n]) => `<label><input type="checkbox" value="${esc(k)}"${[].concat(v || []).includes(k) ? " checked" : ""}> ${esc(n)}</label>`).join("") || `<span class="d">Sin opciones</span>`}</div>`;
   else if (f.t === "select") inp = `<select id="${id}" name="${f.k}"${req}>${f.blank ? `<option value="">${esc(f.blank)}</option>` : ""}${opt(f.o, v)}</select>`;
-  else if (f.t === "file") inp = `<input id="${id}" name="${f.k}" type="file" accept="image/*" capture="environment">`;
+  else if (f.t === "file") inp = `<input id="${id}" name="${f.k}" type="file" accept="image/*"${f.varias ? " multiple" : ""}>`;   /* sin «capture»: el teléfono deja elegir entre cámara y galería */
   else if (f.t === "list") inp = `<input id="${id}" name="${f.k}" value="${esc([].concat(v || []).join(", "))}">`;
   else if (f.t === "area") inp = `<textarea id="${id}" name="${f.k}" rows="3">${esc(v ?? "")}</textarea>`;
   else if (f.t === "money") inp = `<input id="${id}" name="${f.k}" inputmode="numeric" value="${v != null && v !== "" ? esc(money(v)) : ""}"${req}>`;
@@ -29,24 +29,31 @@ export function openForm(ctx, { titulo, fields, values = {}, onSave, guardar = "
     if (onMount) onMount(sh, close);
     F.querySelectorAll("input[inputmode=numeric]").forEach(i => i.addEventListener("blur", () => { const n = parseMoney(i.value); i.value = n != null ? money(n) : ""; }));
     let guardando = false;
-    F.onsubmit = async e => {
-      e.preventDefault();
-      if (guardando) return;
-      const out = {}, err = sh.querySelector("[data-err]"), btn = sh.querySelector("[data-guardar]");
-      err.textContent = "";
+    /* lee el formulario; con validar = true se detiene en el primer campo obligatorio vacío */
+    const leer = validar => {
+      const out = {}, err = sh.querySelector("[data-err]");
       for (const f of fields) {
         const el = F.elements[f.k];
-        if (f.t === "file") { out[f.k] = el.files && el.files[0] || null; if (f.req && !out[f.k]) { err.textContent = `Falta: ${f.l}`; return; } continue; }
+        if (f.t === "file") { out[f.k] = f.varias ? [...(el.files || [])] : (el.files && el.files[0] || null); if (validar && f.req && !(f.varias ? out[f.k].length : out[f.k])) { err.textContent = `Falta: ${f.l}`; return null; } continue; }
         if (f.t === "multi") { out[f.k] = [...sh.querySelectorAll(`[data-multi="${f.k}"] input:checked`)].map(i => i.value); continue; }
         if (f.t === "list") { const t = el.value.trim(); out[f.k] = t ? t.split(",").map(x => x.trim()).filter(Boolean) : []; continue; }
         let v = el.value.trim();
         if (f.t === "money") v = parseMoney(v); else if (f.t === "number") v = v === "" ? null : +v; else if (v === "") v = null;
-        if (f.req && (v == null || v === "")) { sh.querySelector("[data-err]").textContent = `Falta: ${f.l}`; el.focus(); return; }
+        if (validar && f.req && (v == null || v === "")) { err.textContent = `Falta: ${f.l}`; el.focus(); return null; }
         out[f.k] = v;
       }
+      return out;
+    };
+    const inicial = leer(false);   /* lo que mostraba el formulario al abrir: sirve para guardar solo lo que cambió */
+    F.onsubmit = async e => {
+      e.preventDefault();
+      if (guardando) return;
+      const err = sh.querySelector("[data-err]"), btn = sh.querySelector("[data-guardar]");
+      err.textContent = "";
+      const out = leer(true); if (!out) return;
       guardando = true; btn.disabled = true; btn.textContent = "Guardando…";
       let r;
-      try { r = await onSave(out); }
+      try { r = await onSave(out, inicial); }
       catch (x) { r = "No se pudo guardar: " + mensaje(x); }
       guardando = false; btn.disabled = false; btn.textContent = guardar;
       if (typeof r === "string") { err.textContent = r; return; }
@@ -230,14 +237,17 @@ export function formBitacora(ctx, o) {
 }
 export function formFoto(ctx, o) {
   openForm(ctx, {
-    titulo: "Foto de la obra", values: {}, guardar: "Subir foto", fields: [
+    titulo: "Fotos de la obra", values: {}, guardar: "Subir fotos", fields: [
       { k: "etapa", l: "Etapa", t: "select", o: ["Antes", "Proceso", "Después"], d: "Proceso" },
-      { k: "archivo", l: "Foto", t: "file", full: 1 },
+      { k: "archivo", l: "Fotos (puedes elegir varias)", t: "file", varias: 1, full: 1 },
     ],
     onSave: async out => {
-      if (!out.archivo) return "Elige o toma una foto";
-      const src = await ctx.store.saveImage(await comprimir(out.archivo));
-      await ctx.store.add("fotos", { obraId: o.id, etapa: out.etapa, fecha: ctx.today, src, autor: (ctx.store.user && ctx.store.user.nombre) || "" });
+      if (!out.archivo.length) return "Elige o toma al menos una foto";
+      if (out.archivo.length > 12) return "Sube hasta 12 fotos por vez";
+      for (const f of out.archivo) {
+        const src = await ctx.store.saveImage(await comprimir(f));
+        await ctx.store.add("fotos", { obraId: o.id, etapa: out.etapa, fecha: ctx.today, src, autor: (ctx.store.user && ctx.store.user.nombre) || "" });
+      }
     },
   });
 }
