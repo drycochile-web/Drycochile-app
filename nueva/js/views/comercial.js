@@ -77,7 +77,7 @@ function cotizaciones(ctx, est) {
   const S = ctx.S, $m = n => ctx.privado ? OCULTO : money(n), nom = id => ((S.clientes || []).find(c => c.id === id) || {}).nombre;
   const L = (S.cotizaciones || []).filter(c => est === "todas" || c.estado === est).sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || String(b.numero).localeCompare(String(a.numero)));
   return `<div class="chips">${EST_COT.map(([k, n]) => `<button class="chip${k === est ? " on" : ""}" data-cest="${k}">${n} <span class="mini">${k === "todas" ? (S.cotizaciones || []).length : (S.cotizaciones || []).filter(c => c.estado === k).length}</span></button>`).join("")}</div>
-  <div class="actgrid"><a class="btn btn-pri" href="../#cotpdf">Crear cotización (PDF)</a></div>
+  <div class="actgrid"><a class="btn btn-pri" href="../?desde=nueva#cotpdf" data-legacy>Crear cotización (PDF)</a></div>
   <div class="list">${L.map(c => `<a class="item linkrow" href="#comercial/cotizaciones/${esc(c.id)}" data-cot="${esc(c.id)}"><div class="body"><div class="t">COT ${esc(c.numero || "")}, ${esc(nom(c.clienteId) || c.cliente || "")}</div><div class="d">${esc([c.servicio, c.m2 ? c.m2 + " m²" : "", fdate(c.fecha)].filter(Boolean).join(", "))}</div></div><div class="act" style="text-align:right"><b class="num">${$m(c.neto)}</b><br><span class="pill ${PILL[c.estado] || ""}">${esc(c.estado || "")}</span></div></a>`).join("") || `<div class="item"><div class="body"><div class="d">No hay cotizaciones en este estado.</div></div></div>`}</div>`;
 }
 function cotFicha(root, ctx, c) {

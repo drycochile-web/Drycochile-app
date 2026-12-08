@@ -2,7 +2,7 @@
 import { EXEC, SANDBOX } from "./config.js";
 import { createApi } from "./api.js";
 import { createStore } from "./store.js";
-import { registerView, render, current } from "./router.js";
+import { registerView, render, current, ROLES_LIMITADOS } from "./router.js";
 import { today, esc, fold } from "./util.js";
 import { makeMotor } from "./calc/motor.js";
 import { bloqueado, desbloquear } from "./priv.js";
@@ -56,10 +56,10 @@ const BUSCA = [
   ["solicitudes", "Solicitud", s => [s.nombre, s.telefono, s.comuna], s => s.nombre, s => "#comercial/solicitudes/" + s.id],
   ["gastos", "Gasto", g => [g.proveedor, g.descripcion, g.folio], g => [g.proveedor, g.descripcion].filter(Boolean).join(", "), g => "#dinero/gastos/" + String(g.fecha || "").slice(0, 7)],
 ];
-export function buscar(S, q) {
+export function buscar(S, q, limitado = false) {
   const k = fold(q).trim(); if (k.length < 2) return [];
   const out = [];
-  for (const [c, tipo, campos, titulo, ruta] of BUSCA) for (const x of S[c] || []) {
+  for (const [c, tipo, campos, titulo, ruta] of BUSCA.filter(b => !limitado || b[0] === "agenda")) for (const x of S[c] || []) {
     if (campos(x).some(v => fold(v).includes(k))) out.push({ tipo, titulo: titulo(x) || "(sin nombre)", ruta: ruta(x) });
     if (out.length >= 20) return out;
   }
@@ -69,7 +69,7 @@ function openSearch() {
   openSheet(`<input id="q" class="search" type="search" placeholder="Buscar cliente, obra, cotización, gasto o actividad" autocomplete="off"><div class="res list"></div>`, sh => {
     const q = sh.querySelector("#q"), res = sh.querySelector(".res");
     q.oninput = () => {
-      const R = buscar(store.state, q.value);
+      const R = buscar(store.state, q.value, ctx().limitado);
       res.innerHTML = R.length ? R.map(r => `<a class="item linkrow" href="${esc(r.ruta)}"><div class="body"><div class="t">${esc(r.titulo)}</div><div class="d">${esc(r.tipo)}</div></div></a>`).join("")
         : (q.value.trim().length >= 2 ? `<div class="item"><div class="body"><div class="d">Sin resultados para «${esc(q.value)}»</div></div></div>` : "");
       res.querySelectorAll("a").forEach(a => a.addEventListener("click", closeLayer));
@@ -88,14 +88,20 @@ function bars() {
 /* ---------- contexto para las vistas ---------- */
 function ctx() {
   const t = today();
-  const ro = !!(store.user && store.user.rol === "Solo lectura");
-  return { store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
+  const rol = store.user && store.user.rol, ro = rol === "Solo lectura", limitado = ROLES_LIMITADOS.includes(rol);
+  return { limitado, store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
     ro, privado: bloqueado(store.state), desbloquear: pin => desbloquear(store.state, pin), redraw: draw };
 }
-function draw() { if (store && store.error) { toast(store.error); store.error = ""; } bars(); const c = ctx(); $("#fab").hidden = c.ro; render(c); }
+function draw() {
+  if (store && store.error) { toast(store.error); store.error = ""; }
+  bars(); const c = ctx();
+  $("#fab").hidden = c.ro || c.limitado;
+  document.querySelectorAll(".tabbar a").forEach(a => { a.hidden = c.limitado && !["#agenda", "#mas"].includes(a.getAttribute("href")); });
+  render(c);
+}
 
 /* ---------- acceso ---------- */
-function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dn_cache"); } catch {} location.reload(); }
+function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dryco_tok"); localStorage.removeItem("dn_cache"); } catch {} location.reload(); }
 async function start(tok) {
   store = createStore({ api, sandbox: SANDBOX, tok });
   window.__dn = store;
@@ -110,7 +116,7 @@ function showLogin() {
     e.preventDefault(); const err = $("#login-err"); err.textContent = "";
     try {
       const r = await api.login($("#pin").value.trim());
-      try { localStorage.setItem("dn_tok", r.tok) } catch {}
+      try { localStorage.setItem("dn_tok", r.tok); localStorage.setItem("dryco_tok", r.tok); } catch {}  /* la app anterior (respaldo) queda con la misma sesión */
       await start(r.tok);
     } catch (x) { err.textContent = /NET/.test(x.message) ? "Sin conexión. Para entrar la primera vez necesitas señal." : "PIN incorrecto"; }
   };
@@ -134,5 +140,6 @@ $("#btn-buscar").onclick = () => store && openSearch();
 $("#fab").onclick = () => store && openQuick(ctx());
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-const tok = (() => { try { return localStorage.getItem("dn_tok") } catch { return null } })();
+/* misma sesión que la app anterior: si ya entraste ahí, no se vuelve a pedir el PIN */
+const tok = (() => { try { return localStorage.getItem("dn_tok") || localStorage.getItem("dryco_tok") } catch { return null } })();
 if (tok) start(tok); else showLogin();

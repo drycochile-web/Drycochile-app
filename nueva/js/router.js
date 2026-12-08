@@ -6,8 +6,13 @@ export function current() {
   const [r, ...rest] = (location.hash || "#hoy").slice(1).split("/");
   return { route: ROUTES.includes(r) ? r : "hoy", sub: rest.join("/") };
 }
+/* Acceso por rol, igual que la app anterior: estos roles solo ven agenda, servicios, Acrimper, ventas y tarjeta. */
+export const ROLES_LIMITADOS = ["Equipo", "Solo lectura", "Ventas", "Terreno"];
+export const LIM_MAS = ["c/servicios", "c/productos", "c/ventas"];
+const limOk = (route, sub) => route === "agenda" || (route === "mas" && (!sub || LIM_MAS.includes(sub)));
 export function render(ctx) {
-  const { route, sub } = current(), root = document.getElementById("view");
+  let { route, sub } = current(); const root = document.getElementById("view");
+  if (ctx.limitado && !limOk(route, sub)) { history.replaceState(null, "", "#agenda"); route = "agenda"; sub = ""; }
   root.dataset.route = route;
   const tab = route === "comercial" ? "mas" : route;
   document.querySelectorAll(".tabbar a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));

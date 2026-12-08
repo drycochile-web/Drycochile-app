@@ -45,14 +45,14 @@ def mock_endpoint(page, D, calls, rol="Administrador"):
         route.fulfill(status=200, content_type="application/json", body=json.dumps(out))
     page.route(EXEC_GLOB, handle)
 
-def open_app(browser, base, D, calls, width=390, login=True, rol="Administrador"):
+def open_app(browser, base, D, calls, width=390, login=True, rol="Administrador", sandbox=True):
     ctx = browser.new_context(viewport={"width": width, "height": 844}, service_workers="allow")
-    ctx.add_init_script(f"globalThis.__TODAY={json.dumps(TODAY)}")
+    ctx.add_init_script(f"globalThis.__TODAY={json.dumps(TODAY)}; globalThis.__DN_SANDBOX={'true' if sandbox else 'false'};")
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
     mock_endpoint(pg, D, calls, rol)
     pg.goto(base + "/nueva/")
     if login:
         pg.fill("#pin", "1234"); pg.click("#entrar")
-        pg.wait_for_selector("#view[data-route=hoy]", timeout=8000)
+        pg.wait_for_selector("#view[data-route=agenda]" if rol in ("Equipo", "Solo lectura", "Ventas", "Terreno") else "#view[data-route=hoy]", timeout=8000)  # roles limitados entran a Agenda, como en la app anterior
     return ctx, pg, errs
