@@ -18,11 +18,24 @@ def main():
         ctx, pg, errs = open_app(b, base, D, calls)
         ev = lambda js: pg.evaluate(js)
         pg.goto(base + "/nueva/#hoy"); pg.wait_for_selector("#atencion")
-        txt = pg.text_content("#atencion")
-        for t in ("COT 9100", "Factura por recibir", "Obra Clima Prueba", "Opciones no elegidas"): assert t in txt, (t, txt[:800])
-        pg.locator("#atencion [hidden]").evaluate_all("els => els.forEach(e => e.hidden = false)")
-        pg.click("[data-cotext='t-cv']"); pg.wait_for_timeout(200)
+        # por defecto, solo lo urgente: lo rojo, lo que vence en estos días y las solicitudes sin atender
+        assert "on" in pg.get_attribute("[data-fa=urgente]", "class")
+        urg = pg.text_content("#atencion")
+        for t in ("COT 9100", "Obra Clima Prueba", "Proyecto aceptado sin obra"): assert t in urg, (t, urg[600:1600])
+        for t in ("Factura por recibir", "Opciones no elegidas", "sin respuesta", "Cierre de obra"): assert t not in urg, ("no es urgente", t)
+        # una categoría: todos sus avisos, sin «ver más»
+        pg.click("[data-fa=gastos]"); g = pg.text_content("#atencion")
+        assert "Factura por recibir" in g and "COT 9100" not in g and pg.locator("#atencion [data-mas]").count() == 0
+        pg.click("[data-fa=cotizaciones]"); c = pg.text_content("#atencion")
+        assert "COT 9100" in c and "Opciones no elegidas" in c and "sin respuesta" in c and "Factura por recibir" not in c
+        n_cot = pg.locator("#atencion > .item").count(); assert str(n_cot) in pg.inner_text("[data-fa=cotizaciones]")
+        pg.click("[data-cotext='t-cv']"); pg.wait_for_timeout(200)   # el filtro se mantiene después de una acción
+        assert "on" in pg.get_attribute("[data-fa=cotizaciones]", "class")
         assert ev("() => window.__dn.byId('cotizaciones','t-cv').validez") == 30
+        pg.click("[data-fa=todo]")
+        txt = pg.text_content("#atencion")
+        for t in ("Cotización 9100 lleva", "Factura por recibir", "Obra Clima Prueba", "Opciones no elegidas"): assert t in txt, t   # la 9100 ya no vence: se extendió 10 días
+        pg.locator("#atencion [hidden]").evaluate_all("els => els.forEach(e => e.hidden = false)")
         pg.click("[data-clima='t-clima']"); pg.wait_for_timeout(200)
         assert ev("() => window.__dn.byId('obras','t-clima').climaOk") == "2026-12-09"
         pg.click("[data-opc='t-op1']"); pg.wait_for_timeout(200)

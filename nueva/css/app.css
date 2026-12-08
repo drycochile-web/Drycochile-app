@@ -264,3 +264,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:650;font-size:va
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .item:has(.actsw):not(:has(.mark)) .actsw{padding-left:0}
 .linkbtn{all:unset;cursor:pointer;color:var(--ink-action);text-decoration:underline}
+
+.chips.tabs::-webkit-scrollbar{display:none}
+.chip .mini{opacity:.75;margin-left:2px}
+.mark.ok{background:var(--ok)}

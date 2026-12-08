@@ -1,6 +1,6 @@
 /* Pestaña Hoy: el día, tus cifras, lo que requiere atención y lo próximo. */
 import { esc, fdate, money, addDays, dayName } from "../util.js";
-import { alertas, kpisHoy, cotValidez } from "../calc/alertas.js";
+import { alertas, kpisHoy, cotValidez, esUrgente, CATEGORIA } from "../calc/alertas.js";
 import { expandir } from "../calc/agenda.js";
 import { OCULTO, ocultarMontos } from "../priv.js";
 import { abrirPin } from "./pin.js";
@@ -45,6 +45,9 @@ function accion(ctx, a) {
 
 const maxG = n => n > 6 ? 1 : n > 4 ? 2 : 3;   /* con muchos tipos de aviso, menos filas por tipo: la lista sigue cabiendo en la pantalla */
 const NOMBRE = { cotVence: ["cotización", "cotizaciones"], factura: ["factura", "facturas"], fijo: ["gasto fijo", "gastos fijos"], flow: ["comisión", "comisiones"], cierre: ["obra", "obras"], sinObra: ["proyecto", "proyectos"], clima: ["obra", "obras"], opciones: ["grupo", "grupos"], solicitud: ["solicitud", "solicitudes"], cotFria: ["cotización", "cotizaciones"], cobroVisita: ["visita", "visitas"], cobro: ["cobro", "cobros"], obraCosto: ["obra", "obras"], faltaPrevisto: ["obra", "obras"] };
+/* qué avisos se ven en Hoy: por defecto solo lo urgente; se recuerda mientras la app está abierta */
+const FILTROS = [["urgente", "Urgente"], ["todo", "Todo"], ["solicitudes", "Solicitudes"], ["cotizaciones", "Cotizaciones"], ["obras", "Obras"], ["cobros", "Cobros"], ["gastos", "Gastos"]];
+let FILTRO = "urgente";
 const verMas = (tipo, n) => `Ver ${n} ${(NOMBRE[tipo] || ["", ""])[n === 1 ? 0 : 1]} más`.replace("  ", " ");
 /* Agrupa por tipo en el orden de gravedad; dentro de cada tipo, lo más importante primero. */
 function grupos(A) {
@@ -61,7 +64,11 @@ export function vHoy(root, ctx) {
   const k = kpisHoy(M, t);
   const tramos = M.cobTramos(), viejo = tramos.slice(1).flatMap(x => x[1]).reduce((s, x) => s + (+x.exig || 0), 0);
   const mes = fdate(t, true).split(" de ")[1];
-  const A = alertas(M, t);
+  const A = alertas(M, t), cuenta = { urgente: 0, todo: A.length };
+  A.forEach(a => { if (esUrgente(a)) cuenta.urgente++; const c = CATEGORIA[a.tipo]; if (c) cuenta[c] = (cuenta[c] || 0) + 1; });
+  const filtro = FILTRO === "urgente" || FILTRO === "todo" || cuenta[FILTRO] ? FILTRO : "urgente";
+  const V = filtro === "todo" ? A : filtro === "urgente" ? A.filter(esUrgente) : A.filter(a => CATEGORIA[a.tipo] === filtro);
+  const tope = n => filtro === "urgente" || filtro === "todo" ? maxG(n) : Infinity;   /* al elegir una categoría se ven todos sus avisos */
   const now = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
   const prox = expandir((S.agenda || []).filter(a => !a.hecho), t, addDays(t, 7)).filter(o => o.primero || o.dia === t).slice(0, 8);
 
@@ -83,12 +90,15 @@ export function vHoy(root, ctx) {
     <div class="row"><span>Debes, próximos 30 días</span><b class="num" id="k-porpagar">${$m(k.porPagar)}</b></div>
     <div class="row"><span>Ganancia de ${esc(mes)}</span><b class="num" id="k-ganancia" style="color:var(${P ? "--muted" : k.gananciaMes >= 0 ? "--ok" : "--bad"})">${$m(k.gananciaMes)}</b></div>
   </div>
-  ${A.length ? `<div class="sec">Atención</div><div class="list" id="atencion">${grupos(A).map((g, _, GG) => g.items.map((a, i) => `<div class="item"${i >= maxG(GG.length) ? ` data-g="${g.tipo}" hidden` : ""}><div class="mark ${a.nivel}"></div><div class="body"><div class="t">${esc(tx(a.titulo))}</div>${a.detalle ? `<div class="d">${esc(tx(a.detalle))}</div>` : ""}</div>${accion(ctx, a)}</div>`).join("") + (g.items.length > maxG(GG.length) ? `<button class="item linkrow masrow" data-mas="${g.tipo}"><div class="body"><div class="d">${verMas(g.tipo, g.items.length - maxG(GG.length))}</div></div></button>` : "")).join("")}</div>` : ""}
+  ${A.length ? `<div class="sec">Atención</div>
+  <div class="chips tabs" role="tablist" aria-label="Qué avisos ver">${FILTROS.filter(([k]) => k === "urgente" || k === "todo" || cuenta[k]).map(([k, n]) => `<button class="chip${k === filtro ? " on" : ""}" role="tab" aria-selected="${k === filtro}" data-fa="${k}">${n} <span class="mini">${cuenta[k] || 0}</span></button>`).join("")}</div>
+  <div class="list" id="atencion">${!V.length ? `<div class="item"><div class="mark ok"></div><div class="body"><div class="t">Nada urgente</div><div class="d">Toca «Todo» o una categoría para ver los demás avisos.</div></div></div>` : ""}${grupos(V).map((g, _, GG) => g.items.map((a, i) => `<div class="item"${i >= tope(GG.length) ? ` data-g="${g.tipo}" hidden` : ""}><div class="mark ${a.nivel}"></div><div class="body"><div class="t">${esc(tx(a.titulo))}</div>${a.detalle ? `<div class="d">${esc(tx(a.detalle))}</div>` : ""}</div>${accion(ctx, a)}</div>`).join("") + (g.items.length > tope(GG.length) ? `<button class="item linkrow masrow" data-mas="${g.tipo}"><div class="body"><div class="d">${verMas(g.tipo, g.items.length - tope(GG.length))}</div></div></button>` : "")).join("")}</div>` : ""}
   <div class="sec">Próximo</div>
   <div class="list" id="proximo">${prox.length ? prox.map(({ dia, act: a }) => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="mark" style="background:var(--t-${tipoVar(a.tipo)})"></div><span class="time"${dia === t ? "" : ' style="color:var(--muted)"'}>${dia === t ? esc(a.hora || "Hoy") : esc(dayName(dia).slice(0, 3)[0].toUpperCase() + dayName(dia).slice(1, 3))}</span><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([dia === t ? "" : fdate(dia) + (a.hora ? ", " + a.hora : ""), a.direccion].filter(Boolean).join(", "))}</div></div></a>`).join("")
     : `<div class="item"><div class="body"><div class="d">Nada agendado para los próximos 7 días.</div></div><button class="btn act" data-nueva>Agendar</button></div>`}</div>`;
 
   const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
+  root.querySelectorAll("[data-fa]").forEach(b => b.onclick = () => { FILTRO = b.dataset.fa; const y = scrollY; vHoy(root, ctx); scrollTo(0, y); });
   root.querySelectorAll("[data-mas]").forEach(b => b.onclick = () => { root.querySelectorAll(`[data-g="${b.dataset.mas}"]`).forEach(x => x.hidden = false); b.remove(); });
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
   root.querySelectorAll("[data-cotext]").forEach(b => b.onclick = () => { const c = ctx.store.byId("cotizaciones", b.dataset.cotext); if (c) ctx.store.set("cotizaciones", c.id, { validez: cotValidez(c) + 10 }).then(() => ctx.toast("Validez extendida 10 días"), nog); });

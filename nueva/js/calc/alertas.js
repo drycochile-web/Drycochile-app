@@ -10,6 +10,10 @@ const ACTIVA = { "Programada": 1, "En curso": 1 };
 export const solTipo = r => r.tipoCaso || (/REPORTE EN GARANT/i.test((r.mensaje || "") + " " + (r.origen || "")) ? "Garantía (postventa)" : (/activa/i.test(r.urgencia || "") ? "Filtración activa" : ""));
 const solPrio = r => { const t = solTipo(r); return t === "Garantía (postventa)" ? 2 : t === "Filtración activa" ? 1 : 0; };
 
+/* Urgente: lo rojo, lo que vence en estos días (cotización por vencer, pronóstico de un inicio) y las solicitudes sin atender. */
+export const esUrgente = a => a.nivel === "bad" || a.tipo === "cotVence" || a.tipo === "clima" || a.tipo === "solicitud";
+/* categorías para filtrar los avisos de Hoy */
+export const CATEGORIA = { solicitud: "solicitudes", cotVence: "cotizaciones", cotFria: "cotizaciones", opciones: "cotizaciones", sinObra: "obras", faltaPrevisto: "obras", obraCosto: "obras", clima: "obras", cierre: "obras", cobro: "cobros", cobroVisita: "cobros", flow: "cobros", factura: "gastos", fijo: "gastos", gastoSinObra: "gastos" };
 export const cotValidez = c => +(c.validez || (c.pdf && c.pdf.validez) || 20);
 export function alertas(M, today) {
   const S = M.S, out = [];
