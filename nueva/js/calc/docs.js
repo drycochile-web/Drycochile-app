@@ -3,7 +3,8 @@
 export function makeDocs(opts = {}) {
   var __today = opts.today, S = opts.S || {};
   function today(){return __today||iso(new Date())}
-  var downloads = opts.downloads || null;  /* {save({filename,data})}: la app nueva descarga o comparte el PDF */
+  var downloads = opts.downloads || null;
+  var fetch = opts.fetch || globalThis.fetch;  /* fotos «img/…»: la app nueva las pide a la planilla */  /* {save({filename,data})}: la app nueva descarga o comparte el PDF */
   function toast(m){opts.toast && opts.toast(m)}
   function byId(c,id){return (S[c]||[]).filter(function(x){return x.id===id})[0]||null}
   var qp=null,cz=null,czTouched=false,ip=null,ipTouched=false,ks=null;
@@ -417,7 +418,19 @@ function solServ(x){var l=Array.isArray(x.servicios)?x.servicios:[x.servicios];f
 function costoReal(o){var G=S.gastos.filter(function(x){return x.obraId===o.id}),mo=sum(G.filter(function(x){return x.categoria==="Mano de obra"}),function(x){return x.monto});var tot=obraCalc(o).gastos;return {mo:mo,mat:tot-mo,tot:tot}}
 function costoM2Data(){var G={},fuera=0;S.obras.forEach(function(o){if(o.estado!=="Terminada")return;var r=costoReal(o);if(!(+o.m2>0)||!(r.tot>0)){fuera++;return}var k=o.sistema||("Sin sistema · "+(o.servicio||"sin servicio"));var g=G[k]||(G[k]={k:k,sis:!!o.sistema,n:0,m2:0,mat:0,mo:0,tot:0,venta:0});g.n++;g.m2+=+o.m2;g.mat+=r.mat;g.mo+=r.mo;g.tot+=r.tot;g.venta+=+o.neto||0});
   return {L:Object.keys(G).map(function(k){return G[k]}).sort(function(a,b){return (b.sis-a.sis)||(b.m2-a.m2)}),fuera:fuera}}
-  return { buildCotPDF, cotTotals, cotFileName, nextCot, qpInit, qpTplFor, qpApplyTpl, qpSetClient, qpFromCot, qpFull, czInit, czCalc, czMats, czOn, sistList, ipInit, ipCalc, ipItems, ipRango, ipDefImp, ipDefManos, ipManosTxt, ksLoad, ksSim, ksCots, ksCost, ksMin, fichaPDF, buildFichaPDF, actaPDF, SERV, SIST, CZD, IPT, IPP, IPK, IPTXT, IPSERV, IPMANOS, SERVMAP, EMP, obsFormat, plItems, sorter, clean, money, num, costoM2Data, solServ,
+function mdHTML(t){var L=String(t||"").split("\n"),h="",tb=[],ul=null;
+  function flush(){if(ul){h+="</"+ul+">";ul=null}if(tb.length){h+='<div class="tw"><table class="mt" style="min-width:0"><thead><tr>'+tb[0].map(function(c){return "<th>"+esc(c)+"</th>"}).join("")+'</tr></thead><tbody>'+tb.slice(1).map(function(r){return "<tr>"+r.map(function(c){return "<td>"+esc(c)+"</td>"}).join("")+"</tr>"}).join("")+'</tbody></table></div>';tb=[]}}
+  L.forEach(function(l){var x=l.trim();if(!x){flush();return}
+    if(/^###\s/.test(x)){flush();h+="<h5>"+esc(x.slice(4))+"</h5>";return}
+    if(/^##\s/.test(x)){flush();h+="<h4>"+esc(x.slice(3))+"</h4>";return}
+    if(x.indexOf(" | ")>0){if(ul){h+="</"+ul+">";ul=null}tb.push(x.split("|").map(function(c){return c.trim()}));return}
+    if(/^-\s/.test(x)){if(tb.length)flush();if(ul!=="ul"){if(ul)h+="</"+ul+">";h+="<ul>";ul="ul"}h+="<li>"+esc(x.slice(2))+"</li>";return}
+    if(/^\d+\.\s/.test(x)){if(tb.length)flush();if(ul!=="ol"){if(ul)h+="</"+ul+">";h+="<ol>";ul="ol"}h+="<li>"+esc(x.replace(/^\d+\.\s/,""))+"</li>";return}
+    flush();h+="<p>"+esc(x)+"</p>"});flush();return h}
+function flush(){if(ul){h+="</"+ul+">";ul=null}if(tb.length){h+='<div class="tw"><table class="mt" style="min-width:0"><thead><tr>'+tb[0].map(function(c){return "<th>"+esc(c)+"</th>"}).join("")+'</tr></thead><tbody>'+tb.slice(1).map(function(r){return "<tr>"+r.map(function(c){return "<td>"+esc(c)+"</td>"}).join("")+"</tr>"}).join("")+'</tbody></table></div>';tb=[]}}
+function matLinks(m){var out=[],re=/(?:([A-Za-zÁÉÍÓÚáéíóúñ]+(?:\s[A-Za-zÁÉÍÓÚáéíóúñ]+)?)\s*:\s*)?(https?:\/\/[^\s·]+)/g,x;var n=String(m.notas||"");while((x=re.exec(n))){out.push({l:x[1]&&x[1].length<22?x[1]:"Ficha",u:x[2].replace(/[.,;)]+$/,"")})}
+  if(m.fichaUrl)out.push({l:"Ficha técnica",u:m.fichaUrl});if(m.sdsUrl)out.push({l:"Hoja de seguridad",u:m.sdsUrl});return out}
+  return { buildCotPDF, cotTotals, cotFileName, nextCot, qpInit, qpTplFor, qpApplyTpl, qpSetClient, qpFromCot, qpFull, czInit, czCalc, czMats, czOn, sistList, ipInit, ipCalc, ipItems, ipRango, ipDefImp, ipDefManos, ipManosTxt, ksLoad, ksSim, ksCots, ksCost, ksMin, fichaPDF, buildFichaPDF, actaPDF, SERV, SIST, CZD, IPT, IPP, IPK, IPTXT, IPSERV, IPMANOS, SERVMAP, EMP, obsFormat, plItems, sorter, clean, money, num, costoM2Data, solServ, ksLow, matLinks, mdHTML,
     get qp(){return qp}, set qp(v){qp=v}, get cz(){return cz}, set cz(v){cz=v}, get ip(){return ip}, set ip(v){ip=v}, get ks(){return ks}, set ks(v){ks=v},
     tocarCz(){czTouched=true}, tocarIp(){ipTouched=true} };
 }

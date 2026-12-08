@@ -7,8 +7,8 @@ s = (ROOT / "index.html").read_text(encoding="utf-8")
 body = s[s.find("})();") + 5:]
 ROOTS = ("buildCotPDF,cotTotals,cotFileName,nextCot,qpInit,qpTplFor,qpApplyTpl,qpSetClient,qpFromCot,qpFull,czInit,czCalc,czMats,czOn,sistList,"
          "ipInit,ipCalc,ipItems,ipRango,ipDefImp,ipDefManos,ipManosTxt,ksLoad,ksSim,ksCots,ksCost,ksMin,fichaPDF,buildFichaPDF,actaPDF").split(",")
-EXTRA_EXPORTS = ["SERV", "SIST", "CZD", "IPT", "IPP", "IPK", "IPTXT", "IPSERV", "IPMANOS", "SERVMAP", "EMP", "obsFormat", "plItems", "sorter", "clean", "money", "num", "costoM2Data", "solServ"]
-SKIP = {"downloads", "toast", "byId", "qp", "cz", "ip", "ks", "czTouched", "ipTouched", "today", "toast", "render", "go", "save", "patch", "byId", "closeSheet", "openSheet", "esc", "header", "need", "secTitle", "add", "push", "m", "cb", "obj", "calcH", "thead", "rowMet"}
+EXTRA_EXPORTS = ["SERV", "SIST", "CZD", "IPT", "IPP", "IPK", "IPTXT", "IPSERV", "IPMANOS", "SERVMAP", "EMP", "obsFormat", "plItems", "sorter", "clean", "money", "num", "costoM2Data", "solServ", "ksLow", "matLinks", "mdHTML"]
+SKIP = {"fetch", "downloads", "toast", "byId", "qp", "cz", "ip", "ks", "czTouched", "ipTouched", "today", "toast", "render", "go", "save", "patch", "byId", "closeSheet", "openSheet", "esc", "header", "need", "secTitle", "add", "push", "m", "cb", "obj", "calcH", "thead", "rowMet"}
 EXTRA_VARS = {"PDFDoc"}
 IDN = re.compile(r'\b([A-Za-z_$][\w$]*)\b')
 
@@ -68,7 +68,8 @@ out = f"""/* Generado por tools/extract_docs.py desde index.html (app anterior).
 export function makeDocs(opts = {{}}) {{
   var __today = opts.today, S = opts.S || {{}};
   function today(){{return __today||iso(new Date())}}
-  var downloads = opts.downloads || null;  /* {{save({{filename,data}})}}: la app nueva descarga o comparte el PDF */
+  var downloads = opts.downloads || null;
+  var fetch = opts.fetch || globalThis.fetch;  /* fotos «img/…»: la app nueva las pide a la planilla */  /* {{save({{filename,data}})}}: la app nueva descarga o comparte el PDF */
   function toast(m){{opts.toast && opts.toast(m)}}
   function byId(c,id){{return (S[c]||[]).filter(function(x){{return x.id===id}})[0]||null}}
   var qp=null,cz=null,czTouched=false,ip=null,ipTouched=false,ks=null;
