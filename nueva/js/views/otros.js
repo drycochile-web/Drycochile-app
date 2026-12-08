@@ -2,6 +2,7 @@
 export const LEGACY = sec => "../?desde=nueva#" + sec;
 import { esc } from "../util.js";
 import { vColeccion, vCambios } from "./coleccion.js";
+import { vAnalisis } from "./analisis.js";
 const SEC = {
   obras: ["Obras", "Avance, gastos, cobros y cierre de cada obra.", [["Obras", LEGACY("obras")], ["Compras y gastos", LEGACY("gastos")]]],
   dinero: ["Dinero", "Cobros, gastos, caja, Mis números y contabilidad.", [["Cobros", LEGACY("cobros")], ["Mis números", LEGACY("misnum")], ["Contabilidad", LEGACY("conta")], ["Gastos fijos", LEGACY("fijos")]]],
@@ -15,9 +16,10 @@ export function vMas(root, ctx, sub) {
   const [a, b] = String(sub || "").split("/");
   if (a === "c" && b) return vColeccion(root, ctx, b);
   if (a === "cambios") return vCambios(root, ctx);
+  if (a === "analisis") return vAnalisis(root, ctx);
   const th = ctx.theme();
   const items = [["Comercial", "Solicitudes, clientes y cotizaciones", "#comercial"], ["Materiales y precios", "Precios, rendimientos y stock", "#mas/c/materiales"], ["Servicios", "Fichas para el cliente", "#mas/c/servicios"], ["Plantillas de cotización", "Ítems, beneficios y observaciones", "#mas/c/plantillas"],
-    ["Acrimper", "Productos y stock", "#mas/c/productos"], ["Ventas Acrimper", "Ventas de productos", "#mas/c/ventas"], ["Equipo", "Personas que trabajan contigo", "#mas/c/equipo"], ["Registro de cambios", "Quién cambió qué", "#mas/cambios"],
+    ["Acrimper", "Productos y stock", "#mas/c/productos"], ["Ventas Acrimper", "Ventas de productos", "#mas/c/ventas"], ["Equipo", "Personas que trabajan contigo", "#mas/c/equipo"], ["Análisis", "Ganancia por servicio, comuna y origen; duplicados", "#mas/analisis"], ["Registro de cambios", "Quién cambió qué", "#mas/cambios"],
     ["Biblioteca técnica", "Guías y fichas técnicas (app anterior)", LEGACY("biblioteca")], ["Cotizador rápido y costos", "Cotización en PDF, costos y margen, Impelast (app anterior)", LEGACY("cotpdf")], ["Marketing", "Google, reseñas y redes (app anterior)", LEGACY("marketing")], ["Simulador de caja", "Escenarios de caja (app anterior)", LEGACY("caja")], ["Mi tarjeta", "Tarjeta digital", "../tarjeta/"], ["Usuarios y respaldo", "Solo tú das acceso (app anterior)", LEGACY("usuarios")]];
   const LIM = ["#mas/c/servicios", "#mas/c/productos", "#mas/c/ventas", "../tarjeta/"];
   const vis = ctx.limitado ? items.filter(i => LIM.includes(i[2])) : items;

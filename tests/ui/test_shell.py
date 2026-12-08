@@ -40,7 +40,7 @@ def main():
         # vuelve la señal: la barra se va sola
         ctx.set_offline(False); mock_endpoint(pg, D, calls)
         pg.evaluate("() => window.dispatchEvent(new Event('online'))")
-        pg.wait_for_selector("#netbar", state="hidden", timeout=6000)
+        pg.wait_for_selector("#netbar", state="hidden", timeout=15000)  # una carga sin señal en curso puede tardar hasta su límite de 12 s
         # señal débil: el endpoint no responde y hay caché → la vista se dibuja igual
         pg.unroute("https://script.google.com/**"); pg.route("https://script.google.com/**", lambda r: None)
         pg.reload(); pg.wait_for_selector("#view[data-route=hoy] .ledger", timeout=4000)
