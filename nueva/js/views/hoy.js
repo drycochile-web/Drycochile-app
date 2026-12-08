@@ -1,6 +1,6 @@
 /* Pestaña Hoy: el día, tus cifras, lo que requiere atención y lo próximo. */
 import { esc, fdate, money, addDays, dayName } from "../util.js";
-import { alertas, kpisHoy } from "../calc/alertas.js";
+import { alertas, kpisHoy, cotValidez } from "../calc/alertas.js";
 import { expandir } from "../calc/agenda.js";
 import { OCULTO, ocultarMontos } from "../priv.js";
 import { abrirPin } from "./pin.js";
@@ -36,11 +36,15 @@ function accion(ctx, a) {
   if (a.tipo === "obraCosto" || a.tipo === "faltaPrevisto") return `<a class="btn act" href="#obras/${esc(a.id)}">Ver</a>`;
   if (a.tipo === "solicitud") return `<a class="btn act" href="#comercial/solicitudes/${esc(a.id)}">Atender</a>`;
   if (a.tipo === "gastoSinObra") return `<a class="btn act" href="#dinero/gastos">Revisar</a>`;
+  if (a.tipo === "cotVence") { const u = waCot(S, a); return `<span class="act acts2">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : ""}<button class="btn" data-cotext="${esc(a.id)}">+10 días</button><button class="btn" data-cotsr="${esc(a.id)}">Sin respuesta</button></span>`; }
+  if (a.tipo === "clima") { const o = (S.obras || []).find(x => x.id === a.id) || {}; const u = "https://www.google.com/search?q=" + encodeURIComponent("pronóstico lluvia " + (o.comuna || "Santiago") + " " + fdate(o.inicio, true)); return `<span class="act acts2"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Pronóstico</a><button class="btn" data-clima="${esc(a.id)}">Revisado</button></span>`; }
+  if (a.tipo === "opciones") return `<button class="btn act" data-opc="${esc(a.id)}">Cerrar las otras</button>`;
+  if (a.ruta && ["sinObra", "factura", "fijo", "flow", "cierre"].includes(a.tipo)) return `<a class="btn act" href="${esc(a.ruta)}">${a.tipo === "sinObra" ? "Crear obra" : "Ver"}</a>`;
   return "";
 }
 
-const MAXG = 3;
-const NOMBRE = { solicitud: "solicitudes más", cotFria: "cotizaciones más", cobroVisita: "visitas más", cobro: "cobros más", obraCosto: "obras más", faltaPrevisto: "obras más" };
+const maxG = n => n > 6 ? 1 : n > 4 ? 2 : 3;   /* con muchos tipos de aviso, menos filas por tipo: la lista sigue cabiendo en la pantalla */
+const NOMBRE = { cotVence: "cotizaciones más", factura: "facturas más", fijo: "gastos fijos más", flow: "comisiones más", cierre: "obras más", sinObra: "proyectos más", clima: "obras más", opciones: "grupos más", solicitud: "solicitudes más", cotFria: "cotizaciones más", cobroVisita: "visitas más", cobro: "cobros más", obraCosto: "obras más", faltaPrevisto: "obras más" };
 /* Agrupa por tipo en el orden de gravedad; dentro de cada tipo, lo más importante primero. */
 function grupos(A) {
   const G = [], idx = {};
@@ -78,13 +82,20 @@ export function vHoy(root, ctx) {
     <div class="row"><span>Debes, próximos 30 días</span><b class="num" id="k-porpagar">${$m(k.porPagar)}</b></div>
     <div class="row"><span>Ganancia de ${esc(mes)}</span><b class="num" id="k-ganancia" style="color:var(${P ? "--muted" : k.gananciaMes >= 0 ? "--ok" : "--bad"})">${$m(k.gananciaMes)}</b></div>
   </div>
-  ${A.length ? `<div class="sec">Atención</div><div class="list" id="atencion">${grupos(A).map(g => g.items.map((a, i) => `<div class="item"${i >= MAXG ? ` data-g="${g.tipo}" hidden` : ""}><div class="mark ${a.nivel}"></div><div class="body"><div class="t">${esc(tx(a.titulo))}</div>${a.detalle ? `<div class="d">${esc(tx(a.detalle))}</div>` : ""}</div>${accion(ctx, a)}</div>`).join("") + (g.items.length > MAXG ? `<button class="item linkrow masrow" data-mas="${g.tipo}"><div class="body"><div class="d">Ver ${g.items.length - MAXG} ${NOMBRE[g.tipo] || "más"}</div></div></button>` : "")).join("")}</div>` : ""}
+  ${A.length ? `<div class="sec">Atención</div><div class="list" id="atencion">${grupos(A).map((g, _, GG) => g.items.map((a, i) => `<div class="item"${i >= maxG(GG.length) ? ` data-g="${g.tipo}" hidden` : ""}><div class="mark ${a.nivel}"></div><div class="body"><div class="t">${esc(tx(a.titulo))}</div>${a.detalle ? `<div class="d">${esc(tx(a.detalle))}</div>` : ""}</div>${accion(ctx, a)}</div>`).join("") + (g.items.length > maxG(GG.length) ? `<button class="item linkrow masrow" data-mas="${g.tipo}"><div class="body"><div class="d">Ver ${g.items.length - maxG(GG.length)} ${NOMBRE[g.tipo] || "más"}</div></div></button>` : "")).join("")}</div>` : ""}
   <div class="sec">Próximo</div>
   <div class="list" id="proximo">${prox.length ? prox.map(({ dia, act: a }) => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="mark" style="background:var(--t-${tipoVar(a.tipo)})"></div><span class="time"${dia === t ? "" : ' style="color:var(--muted)"'}>${dia === t ? esc(a.hora || "Hoy") : esc(dayName(dia).slice(0, 3)[0].toUpperCase() + dayName(dia).slice(1, 3))}</span><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([dia === t ? "" : fdate(dia) + (a.hora ? ", " + a.hora : ""), a.direccion].filter(Boolean).join(", "))}</div></div></a>`).join("")
     : `<div class="item"><div class="body"><div class="d">Nada agendado para los próximos 7 días.</div></div><button class="btn act" data-nueva>Agendar</button></div>`}</div>`;
 
   const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
   root.querySelectorAll("[data-mas]").forEach(b => b.onclick = () => { root.querySelectorAll(`[data-g="${b.dataset.mas}"]`).forEach(x => x.hidden = false); b.remove(); });
+  const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
+  root.querySelectorAll("[data-cotext]").forEach(b => b.onclick = () => { const c = ctx.store.byId("cotizaciones", b.dataset.cotext); if (c) ctx.store.set("cotizaciones", c.id, { validez: cotValidez(c) + 10 }).then(() => ctx.toast("Validez extendida 10 días"), nog); });
+  root.querySelectorAll("[data-cotsr]").forEach(b => b.onclick = () => ctx.store.set("cotizaciones", b.dataset.cotsr, { estado: "Rechazada", motivoRechazo: "Sin respuesta" }).then(() => ctx.toast("Marcada como sin respuesta"), nog));
+  root.querySelectorAll("[data-clima]").forEach(b => b.onclick = () => { const o = ctx.store.byId("obras", b.dataset.clima); if (o) ctx.store.set("obras", o.id, { climaOk: o.inicio }).catch(nog); });
+  root.querySelectorAll("[data-opc]").forEach(b => b.onclick = async () => { const c = ctx.store.byId("cotizaciones", b.dataset.opc); if (!c) return;
+    const L = ctx.S.cotizaciones.filter(x => x.opciones === c.opciones && x.id !== c.id && (x.estado === "Enviada" || x.estado === "Borrador"));
+    try { for (const x of L) await ctx.store.set("cotizaciones", x.id, { estado: "Rechazada", motivoRechazo: "Se eligió la COT " + c.numero }); ctx.toast("Opciones cerradas"); } catch { nog(); } });
   root.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => ctx.store.set("agenda", b.dataset.id, { cobroVisita: b.dataset.cv }).catch(() => ctx.toast("No se pudo guardar. Revisa tu conexión.")));
   const nv = root.querySelector("[data-nueva]"); if (nv) nv.onclick = () => ctx.go("#agenda");
 }

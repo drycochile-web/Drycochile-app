@@ -4,7 +4,7 @@ import { esc, addDays } from "../util.js";
 import { makeDocs } from "../calc/docs.js";
 import { guardarPdf, descargas } from "../pdf.js";
 import { OCULTO } from "../priv.js";
-import { mensaje, clienteDeSolicitud } from "./forms.js";
+import { mensaje } from "./forms.js";
 
 let QP = null, CZ = null, IP = null, cargado = "";
 export let simPreset = null;
@@ -143,9 +143,12 @@ async function generar(ctx, D, conPdf, btn) {
   try {
     let cid = q.clienteId;
     if (!cid) {
-      const c = q.cliente;
-      cid = await ctx.store.add("clientes", { nombre: c.empresa || c.nombre, tipo: c.empresa ? "Comunidad / edificio" : "Persona", contacto: c.empresa ? c.nombre : null, rut: c.rut || null, telefono: c.telefono || null, email: c.email || null, comuna: c.comuna || null, direccion: c.direccion || null, notas: null });
+      const c = q.cliente, sol = q.solId ? ctx.store.byId("solicitudes", q.solId) : null;
+      const tipoSol = sol && { "Comunidad o edificio": "Comunidad / edificio", "Comunidad": "Comunidad / edificio", "Empresa": "Empresa", "Empresa o industria": "Empresa" }[sol.tipoCliente];
+      cid = await ctx.store.add("clientes", { nombre: c.empresa || c.nombre, tipo: c.empresa ? (tipoSol || "Comunidad / edificio") : (tipoSol || "Persona"), contacto: c.empresa ? c.nombre : null, rut: c.rut || null, telefono: c.telefono || null, email: c.email || null, comuna: c.comuna || null, direccion: c.direccion || null,
+        origen: sol ? sol.canal || sol.origen || "Solicitud" : null, notas: sol ? "Desde la solicitud del " + (sol.fecha || "") + "." : null });
       q.clienteId = cid;
+      if (sol) await ctx.store.set("solicitudes", sol.id, { clienteId: cid });
     }
     const S = ctx.S, ex = q.cotId ? ctx.store.byId("cotizaciones", q.cotId) : (S.cotizaciones || []).find(c => String(c.numero) === numero);
     const tp = ctx.store.byId("plantillas", q.plantillaId);
@@ -170,8 +173,8 @@ async function generar(ctx, D, conPdf, btn) {
 
 async function desdeSolicitud(root, ctx, solId) {
   const r = ctx.store.byId("solicitudes", solId); if (!r) return ctx.go("#comercial/cotizar");
-  let cid = null;
-  try { cid = await clienteDeSolicitud(ctx, r); } catch (e) { ctx.toast("No se pudo crear el cliente: " + mensaje(e)); }
+  /* abrir el enlace no guarda nada: si la solicitud no tiene cliente, se crea al guardar la cotización (con su origen) */
+  const cid = r.clienteId && ctx.store.byId("clientes", r.clienteId) ? r.clienteId : null;
   QP = null; const D = docs(ctx); D.qpInit(); const q = D.qp;
   q.servicio = D.solServ(r); D.qpApplyTpl(D.qpTplFor(q.servicio)); if (cid) D.qpSetClient(cid);
   if (!q.cliente.nombre) Object.assign(q.cliente, { nombre: r.nombre || "", comuna: r.comuna || "", telefono: r.telefono || "", email: r.email || "" });

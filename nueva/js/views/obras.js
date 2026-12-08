@@ -3,6 +3,7 @@ import { esc, fdate, money } from "../util.js";
 import { partidas, adicional, ordenarObras } from "../calc/obras.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
+import { docs } from "./cotizador.js";
 import { formGasto, formCobro, formActividad, formPrevisto, formManoObra, formAdicional, formBitacora, formFoto } from "./forms.js";
 
 const RESENA_URL = "https://search.google.com/local/writereview?placeid=ChIJS-vVZ-v5568RS-foBlQcE-k";
@@ -67,6 +68,7 @@ function ficha(root, ctx, o) {
   <div class="sec">Bitácora</div><div class="list">${bit.length ? bit.map(x => `<div class="item"><div class="body"><div class="t">${esc(x.tipo || "Registro")}${x.valor ? ": " + esc(x.valor) : ""}</div><div class="d">${esc(fdate(x.fecha))}${x.nota ? ", " + esc(x.nota) : ""}</div></div></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin registros.</div></div></div>`}</div>
   <div class="sec">Cierre de obra <span class="mini">${ci.n} de ${ci.tot}</span></div>
   <div class="list ckl">${ci.it.map(x => `<label class="item"><input type="checkbox" data-cie="${x.k}"${x.ok ? " checked" : ""}${x.auto || ro ? " disabled" : ""}><span class="body"><span class="t">${esc(x.l)}</span>${x.auto ? `<span class="d"> automático</span>` : ""}</span></label>`).join("")}</div>
+  <div class="actgrid"><button class="btn" data-acta="acta">Acta de entrega (PDF)</button><button class="btn" data-acta="garantia">Certificado de garantía (PDF)</button></div>
   <div class="actgrid">${ci.it.some(x => x.k === "revision" && !x.ok) && !ro ? `<button class="btn" data-revanual>Agendar revisión anual</button>` : ""}${o.estado === "Terminada" && tel && !ro ? `<a class="btn" data-resena href="https://wa.me/${tel}?text=${encodeURIComponent(resena)}" target="_blank" rel="noopener">${o.resenaPedida ? "Volver a pedir reseña" : "Pedir reseña en Google"}</a>` : ""}</div>
   ${ag.length ? `<div class="sec">Agenda de la obra</div><div class="list">${ag.map(a => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc(fdate(a.fecha))}${a.hora ? ", " + esc(a.hora) : ""}${a.hecho ? ", hecha" : ""}</div></div></a>`).join("")}</div>` : ""}
   ${o.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(o.notas)}</p></details>` : ""}`;
@@ -77,6 +79,7 @@ function ficha(root, ctx, o) {
   const A = { gasto: () => formGasto(ctx, { obraId: o.id }), mo: () => formManoObra(ctx, o), cobro: () => formCobro(ctx, { obraId: o.id, estado: "Pendiente" }), adicional: () => formAdicional(ctx, o, adicional), bitacora: () => formBitacora(ctx, o), foto: () => formFoto(ctx, o) };
   root.querySelectorAll("[data-add]").forEach(b => b.onclick = () => A[b.dataset.add]());
   root.querySelectorAll("[data-cie]").forEach(cb => cb.onchange = () => { const c = { ...(o.cierre || {}) }; if (cb.checked) c[cb.dataset.cie] = ctx.today; else delete c[cb.dataset.cie]; ctx.store.set("obras", o.id, { cierre: c }).catch(nog); });
+  root.querySelectorAll("[data-acta]").forEach(b => b.onclick = () => { try { docs(ctx).actaPDF(o, b.dataset.acta); } catch (e) { ctx.toast("No se pudo crear el PDF"); } });
   const rv = root.querySelector("[data-revanual]"); if (rv) rv.onclick = () => formActividad(ctx, { tipo: "Revisión de obra", titulo: `Revisión anual, ${o.nombre || ""}`.trim(), obraId: o.id, clienteId: o.clienteId || null, direccion: [o.direccion, o.comuna].filter(Boolean).join(", ") || null });
   const rs = root.querySelector("[data-resena]"); if (rs) rs.addEventListener("click", () => setTimeout(() => ctx.store.set("obras", o.id, { resenaPedida: ctx.today }).catch(nog), 300));
   root.querySelectorAll("img[data-src]").forEach(im => ctx.store.img(im.dataset.src).then(u => { if (u) im.src = u; }));

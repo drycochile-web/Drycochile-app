@@ -35,9 +35,9 @@ def main():
         vis = pg.locator("#atencion > .item:visible").count()
         assert vis <= 14, f"Atención muestra {vis} filas; debe agrupar"
         if pg.locator("[data-mas]").count():
-            n = pg.locator("#atencion .item:visible").count()
+            g = pg.locator("[data-mas]").first.get_attribute("data-mas")
             pg.locator("[data-mas]").first.click(); pg.wait_for_timeout(150)
-            assert pg.locator("#atencion .item:visible").count() > n
+            assert pg.locator(f"[data-g={g}]").count() > 0 and pg.locator(f"[data-g={g}]:visible").count() == pg.locator(f"[data-g={g}]").count()
         txt = pg.inner_text("body").lower()
         for x in PROHIBIDAS: assert x not in txt, x
         # carga rápida de gasto en modo prueba

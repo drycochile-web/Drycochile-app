@@ -1,3 +1,4 @@
+import json
 """Cotizadores en la app nueva: cotización con PDF (desde cero, desde una solicitud y editando), costos y margen, e Impelast."""
 from playwright.sync_api import sync_playwright
 from helpers import serve, data, open_app, with_all
@@ -33,12 +34,15 @@ def main():
         assert ev(f"() => window.__dn.byId('cotizaciones','{c['id']}').neto") == 60 * 30000 + 50000
         n_cot = ev("() => window.__dn.state.cotizaciones.length")
         # desde una solicitud: crea el cliente y deja la solicitud «Cotizada»
+        n_cli = ev("() => window.__dn.state.clientes.length")
         pg.goto(base + "/nueva/#comercial/solicitudes/t-sol"); pg.click("a[href='#comercial/cotizar/s=t-sol']"); pg.wait_for_selector("#q_cliente_nombre")
         pg.wait_for_function("() => document.querySelector('#q_cliente_nombre') && document.querySelector('#q_cliente_nombre').value === 'Solicitud Prueba Beto'")
         assert pg.input_value("#q_m2") == "40"
+        assert ev("() => window.__dn.state.clientes.length") == n_cli and not ev("() => window.__dn.byId('solicitudes','t-sol').clienteId"), "abrir el enlace no debe guardar nada"
         pg.fill("#q_cliente_direccion", "Av. Prueba 1"); pg.fill("#q_valorM2", "25000"); pg.click("[data-qgo=save]"); pg.wait_for_selector("[data-cotficha]")
         assert ev("() => window.__dn.state.cotizaciones.length") == n_cot + 1
         s = ev("() => window.__dn.byId('solicitudes','t-sol')"); assert s["estado"] == "Cotizada" and s["cotizacionId"] and s["clienteId"], s
+        cl = ev(f"() => window.__dn.byId('clientes', {json.dumps(s['clienteId'])})"); assert cl["origen"] and cl["direccion"] == "Av. Prueba 1" and ev("() => window.__dn.state.clientes.length") == n_cli + 1, cl
         # costos y margen → cotización
         pg.goto(base + "/nueva/#comercial/costos"); pg.wait_for_selector("[data-czres]")
         antes = pg.locator("[data-czres]").inner_text()
