@@ -20,6 +20,7 @@ JS = """ms=>{var T=__T,o={cot:{},cz:[],ip:[],ks:[],qp:T.qpInit(),next:T.nextCot(
   ms.cz.forEach(function(x){T.setCz(x);o.cz.push(T.czCalc())});
   ms.ip.forEach(function(x){T.setIp(x);o.ip.push([T.ipCalc(),T.ipItems()])});
   ms.ks.forEach(function(k){o.ks.push(T.ksSim(k[0],k[1],k[2],k[3]))});
+  o.emb=T.S.solicitudes.map(function(r){return [T.solEtapas(r),T.solPagina(r),T.canalNorm([r.canal,r.origen].filter(Boolean).join(" "))]});o.cc=T.S.clientes.map(function(c){return T.canalCli(c.id)});o.cp=T.cotProy(T.S.cotizaciones);
   o.tpl={};T.S.plantillas.forEach(function(t,i){var q=T.qpTpl(t.id);Object.assign(q,ms.q[i%ms.q.length]);o.tpl[t.id]={tot:T.cotTotals(q),name:T.cotFileName(q),pdf:Array.from(T.buildCotPDF(q)).join(",")}});
   return JSON.parse(JSON.stringify(o))}"""
 NODE = """import { makeDocs } from "%s";
@@ -31,6 +32,7 @@ for (const c of data.cotizaciones) if (c.pdf) { const b = D.buildCotPDF(JSON.par
 for (const x of ms.cz) { D.cz = null; D.czInit(); Object.assign(D.cz, x); o.cz.push(D.czCalc()); }
 for (const x of ms.ip) { D.ip = null; D.ipInit(); Object.assign(D.ip, x); o.ip.push([D.ipCalc(), D.ipItems()]); }
 for (const k of ms.ks) o.ks.push(D.ksSim(k[0], k[1], k[2], k[3]));
+o.emb = data.solicitudes.map(r => [D.solEtapas(r), D.solPagina(r), D.canalNorm([r.canal, r.origen].filter(Boolean).join(" "))]); o.cc = data.clientes.map(c => D.canalCli(c.id)); o.cp = D.cotProy(data.cotizaciones);
 o.tpl = {}; data.plantillas.forEach((t, i) => { D.qp = null; D.qpInit(); D.qpApplyTpl(data.plantillas.find(x => x.id === t.id)); const q = JSON.parse(JSON.stringify(D.qp)); Object.assign(q, ms.q[i %% ms.q.length]); o.tpl[t.id] = { tot: D.cotTotals(q), name: D.cotFileName(q), pdf: Array.from(D.buildCotPDF(q)).join(",") }; });
 process.stdout.write(JSON.stringify(o));"""
 def main():
@@ -52,6 +54,8 @@ def main():
     new = json.loads(r.stdout)
     assert old["next"] == new["next"], (old["next"], new["next"])
     assert old["qp"] == new["qp"], "qpInit distinto"
+    assert len(old["emb"]) > 0 and old["emb"] == new["emb"], "embudo distinto"
+    assert old["cc"] == new["cc"] and old["cp"] == new["cp"], "origen de clientes distinto"
     assert old["cot"].keys() == new["cot"].keys() and len(old["cot"]) > 0
     for k in old["cot"]:
         assert old["cot"][k]["tot"] == new["cot"][k]["tot"], k

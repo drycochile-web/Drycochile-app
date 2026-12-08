@@ -86,7 +86,7 @@ export function vCotizar(root, ctx, arg = "") {
     ${campo(q, "cliente.direccion", "Dirección de la obra *", { full: 1 })}</div>${q.clienteId ? "" : `<p class="mini" style="margin-top:8px">Al guardar, el cliente nuevo queda en Clientes.</p>`}</div>
   <div class="sec">Servicio</div><div class="card pad"><div class="form" style="margin-top:0">
     ${campo(q, "servicio", "Servicio", { sel: D.SERV })}${campo(q, "plantillaId", "Plantilla del sistema", { sel: [["", "Sin plantilla"]].concat(tpls.map(t => [t.id, t.nombre])) })}
-    ${campo(q, "proyecto", "Título del proyecto", { full: 1, ph: "Ej: Impermeabilización de cubierta asfáltica, Brasilia 1145" })}</div>
+    ${campo(q, "proyecto", "Título del proyecto", { full: 1, ph: "Ej: Impermeabilización de cubierta asfáltica, Calle Ejemplo 100" })}</div>
     ${q.items.length ? `<div class="ckl list" style="margin:var(--sp-3) 0 0">${q.items.map((it, i) => `<label class="item"><input type="checkbox" data-q="items.${i}.on"${it.on === false ? "" : " checked"} style="width:20px;height:20px;flex:none;margin-top:3px"><div class="body"><div class="t">${esc(it.t)}</div><div class="d">${esc(it.d)}, ${esc(it.ud)}</div></div></label>`).join("")}</div>`
       : `<p class="mini" style="margin-top:8px">Sin ítems de sistema: la cotización muestra solo la mano de obra y gastos operacionales por m².</p>`}</div>
   ${referencia(D, ctx)}

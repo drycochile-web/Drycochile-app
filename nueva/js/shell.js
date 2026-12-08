@@ -9,7 +9,7 @@ import { bloqueado, desbloquear } from "./priv.js";
 import { vHoy } from "./views/hoy.js";
 import { vAgenda } from "./views/agenda.js";
 import { openQuick } from "./views/forms.js";
-import { seccionPendiente, vMas } from "./views/otros.js";
+import { vMas } from "./views/otros.js";
 import { vObras } from "./views/obras.js";
 import { vDinero } from "./views/dinero.js";
 import { vComercial } from "./views/comercial.js";
@@ -89,7 +89,7 @@ function bars() {
 function ctx() {
   const t = today();
   const rol = store.user && store.user.rol, ro = rol === "Solo lectura", limitado = ROLES_LIMITADOS.includes(rol);
-  return { limitado, store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
+  return { limitado, sandbox: SANDBOX, run: (fn, ...a) => api.run(fn, store.tok, ...a), store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
     ro, privado: bloqueado(store.state), desbloquear: pin => desbloquear(store.state, pin), redraw: draw };
 }
 function draw() {

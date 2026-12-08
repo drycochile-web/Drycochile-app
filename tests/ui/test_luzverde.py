@@ -33,10 +33,9 @@ def main():
         # 3. el ícono (raíz, sin sección) abre la app nueva
         pg.goto(base + "/"); pg.wait_for_url("**/nueva/**", timeout=8000)
         pg.wait_for_selector("#view[data-route=hoy]")
-        # 4. lo que aún vive en la app anterior se abre ahí, con botón para volver
-        pg.goto(base + "/nueva/#mas"); pg.wait_for_selector("[data-legacy]")
-        hrefs = [a.get_attribute("href") for a in pg.locator("[data-legacy]").all()]
-        assert hrefs and all(h.startswith("../?desde=nueva#") for h in hrefs), hrefs
+        # 4. todo está en la app nueva: Más ya no manda a la app anterior; si se abre desde ahí, trae botón para volver
+        pg.goto(base + "/nueva/#mas"); pg.wait_for_selector("a[href='#mas/marketing']")
+        assert pg.locator("a[href*='desde=nueva']").count() == 0
         pg.goto(base + "/?desde=nueva#cotpdf"); pg.wait_for_selector("#dn-volver", timeout=8000)
         assert "/nueva/" in pg.locator("#dn-volver").get_attribute("href")
         assert pg.url.endswith("#cotpdf"), pg.url

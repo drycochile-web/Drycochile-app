@@ -40,6 +40,10 @@ def mock_endpoint(page, D, calls, rol="Administrador"):
             out = {"ok": True, "r": r} if r else {"ok": False, "e": "PIN"}
         elif fn == "getAll":
             out = {"ok": True, "r": json.dumps({"user": {"nombre": "Nicolás", "rol": rol}, "data": D})}
+        elif fn in ("listUsers", "saveUser", "delUser"):
+            out = {"ok": True, "r": json.dumps([{"id": "u-nico", "nombre": "Nicolás", "rol": "Administrador", "activo": True}, {"id": "u-prueba", "nombre": "Usuario Prueba", "rol": "Equipo", "activo": True}])}
+        elif fn == "saveFile":
+            out = {"ok": True, "r": "https://drive.google.com/prueba"}
         else:
             out = {"ok": True, "r": "ok"}
         route.fulfill(status=200, content_type="application/json", body=json.dumps(out))

@@ -642,7 +642,7 @@ var SCH={
   {k:"descripcion",l:"Descripción del trabajo",t:"area",full:1},
   {k:"notas",l:"Notas internas",t:"area",full:1}]},
  obras:{label:"Obras",one:"obra",icon:"obra",filter:"estado",fields:[
-  {k:"nombre",l:"Nombre de la obra",t:"text",req:1,full:1,hint:"Ej: Cubierta Brasilia 1145"},
+  {k:"nombre",l:"Nombre de la obra",t:"text",req:1,full:1,hint:"Ej: Cubierta Calle Ejemplo 100"},
   {k:"clienteId",l:"Cliente",t:"ref",ref:"clientes"},
   {k:"cotizacionId",l:"Cotización",t:"ref",ref:"cotizaciones"},
   {k:"servicio",l:"Servicio",t:"select",o:SERV},
@@ -1659,7 +1659,7 @@ function vCotPdf(){qpInit();if(!qp.cotId&&!qp._numEdited){var nx=nextCot();if(nx
   h+='<div class="card"><div class="ch"><h3>Cliente</h3></div><div class="cb"><div class="form">'+qs("clienteId","Cliente guardado",[["","— Cliente nuevo —"]].concat(cls.map(function(c){return [c.id,c.nombre]})),{full:1})+
     qi("cliente.nombre","Nombre de contacto *")+qi("cliente.empresa","Empresa / comunidad")+qi("cliente.rut","RUT")+qi("cliente.telefono","Teléfono",{type:"tel"})+qi("cliente.email","Email",{type:"email"})+qi("cliente.comuna","Comuna")+qi("cliente.direccion","Dirección",{full:1})+'</div>'+(qp.clienteId?'':'<p class="mini" style="margin:8px 0 0">Al generar, el cliente nuevo se guarda en Clientes.</p>')+'</div></div>';
   var tpls=S.plantillas.slice().sort(sorter("plantillas"));
-  h+='<div class="card"><div class="ch"><h3>Servicio</h3><a class="mini" href="#plantillas">Editar plantillas</a></div><div class="cb"><div class="form">'+qs("servicio","Servicio requerido",SERV)+qs("plantillaId","Plantilla del sistema",[["","— Sin plantilla —"]].concat(tpls.map(function(t){return [t.id,t.nombre]})))+qi("proyecto","Título del proyecto",{full:1,ph:"Ej: Impermeabilización de cubierta asfáltica · Brasilia 1145"})+'</div>';
+  h+='<div class="card"><div class="ch"><h3>Servicio</h3><a class="mini" href="#plantillas">Editar plantillas</a></div><div class="cb"><div class="form">'+qs("servicio","Servicio requerido",SERV)+qs("plantillaId","Plantilla del sistema",[["","— Sin plantilla —"]].concat(tpls.map(function(t){return [t.id,t.nombre]})))+qi("proyecto","Título del proyecto",{full:1,ph:"Ej: Impermeabilización de cubierta asfáltica · Calle Ejemplo 100"})+'</div>';
   h+=qp.items.length?'<div class="sec" style="margin-top:12px">Ítems incluidos</div><div>'+qp.items.map(function(it,i){return '<label class="qpit'+(it.on===false?" off":"")+'"><input type="checkbox" data-qp="items.'+i+'.on"'+(it.on===false?"":" checked")+'><span><b>'+esc(it.t)+'</b><span class="mini">'+esc(it.d)+' · '+esc(it.ud)+'</span></span></label>'}).join("")+'</div>':'<p class="mini" style="margin:10px 0 0">Sin ítems de sistema: la cotización mostrará solo la mano de obra y gastos operacionales por m².</p>';
   h+='</div></div>';
   h+='<div class="card"><div class="ch"><h3>Valor</h3></div><div class="cb"><div class="form">'+qi("m2","Superficie (m²) *",{num:1})+qi("valorM2","Valor neto por m² *",{num:1,money:1,hint:"Incluye materiales y mano de obra"})+qi("dcto","Descuento (%)",{num:1})+qs("iva","Cobrar IVA",[["Sí","Sí, 19 %"],["No","No (valor sin IVA)"]])+'</div>';
