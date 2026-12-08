@@ -4,6 +4,7 @@ import { renta, comisionFlow, pagoFijo, MESES_DINERO } from "../calc/dinero.js";
 import { parseRCV, cuadrar, gastoDesdeSII } from "../calc/sii.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
+import { docs } from "./cotizador.js";
 import { formGasto, formCobro, openForm, parseMoney } from "./forms.js";
 
 const TABS = [["resumen", "Mis números"], ["cobros", "Cobros"], ["gastos", "Gastos"], ["fijos", "Fijos"], ["caja", "Caja"], ["conta", "Contabilidad"]];
@@ -209,11 +210,12 @@ export function vDinero(root, ctx, sub) {
   const tab = TABS.some(([k]) => k === t) ? t : "resumen", m = /^\d{4}-\d{2}$/.test(mm || "") ? mm : ctx.today.slice(0, 7);
   const $m = n => ctx.privado ? OCULTO : money(n), conMes = ["resumen", "gastos", "conta"].includes(tab);
   const cuerpo = { resumen: () => resumen(ctx, m, $m), cobros: () => cobros(ctx, $m), gastos: () => gastos(ctx, m, $m), fijos: () => fijos(ctx, $m), caja: () => caja(ctx, m, $m), conta: () => conta(ctx, m, $m) }[tab]();
-  root.innerHTML = cabecera(ctx, tab, m, conMes) + `<div data-dtab="${tab}">${cuerpo}</div>`;
+  root.innerHTML = cabecera(ctx, tab, m, conMes) + `<div data-dtab="${tab}">${cuerpo}</div>` + (tab === "resumen" ? `<div class="actgrid" style="grid-template-columns:1fr"><button class="btn" data-xlsx>Exportar todo a Excel (para tu contador)</button></div>` : "");
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => ctx.go(`#dinero/${b.dataset.tab}${["resumen", "gastos", "conta", "caja"].includes(b.dataset.tab) ? "/" + m : ""}`));
   const sm = root.querySelector("[data-mes]"); if (sm) sm.onchange = () => ctx.go(`#dinero/${tab}/${sm.value}`);
   const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
+  const xb = root.querySelector("[data-xlsx]"); if (xb) xb.onclick = () => { if (ctx.privado) { ctx.toast("El Excel lleva montos: ingresa tu PIN privado"); return abrirPin(ctx); } docs(ctx).exportXlsx(null); };
   root.querySelectorAll("[data-nuevo]").forEach(b => b.onclick = () => ({ cobro: () => formCobro(ctx), gasto: () => formGasto(ctx), fijo: () => formFijo(ctx) })[b.dataset.nuevo]());
   root.querySelectorAll("[data-flowcom]").forEach(b => b.onclick = () => { const c = ctx.store.byId("cobros", b.dataset.flowcom); if (c) ctx.store.add("gastos", comisionFlow(ctx.motor, c, ctx.today)).then(() => ctx.toast("Comisión registrada como factura por recibir")).catch(nog); });
   root.querySelectorAll("[data-flowno]").forEach(b => b.onclick = () => ctx.store.set("cobros", b.dataset.flowno, { sinComision: true }).catch(nog));

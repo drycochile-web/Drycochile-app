@@ -2,7 +2,8 @@
 import { esc, fdate, money, fold, addDays } from "../util.js";
 import { aceptacion, paquete, obraDe } from "../calc/comercial.js";
 import { OCULTO } from "../priv.js";
-import { vCotizar, vCostos, vImpelast, descargarCot } from "./cotizador.js";
+import { abrirPin } from "./pin.js";
+import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js";
 import { formActividad, formCliente, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
 const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
@@ -102,12 +103,16 @@ function cotFicha(root, ctx, c) {
   ${c.motivoRechazo ? `<div class="warnbox" style="margin:12px 16px"><span>Motivo de rechazo: ${esc(c.motivoRechazo)}</span></div>` : ""}
   ${o ? `<div class="okbox" style="margin:12px 16px"><span>Obra creada: <a class="link" href="#obras/${esc(o.id)}">${esc(o.nombre)}</a></span></div>` : ""}
   <div class="actgrid">${c.pdf ? `<button class="btn" data-cotpdf>PDF</button>` : ""}${ctx.ro ? "" : `<a class="btn" href="#comercial/cotizar/c=${esc(c.id)}">Editar</a>`}</div>
+  ${c.paquete && (S.cotizaciones || []).filter(x => x.paquete === c.paquete && x.estado !== "Rechazada").length > 1 ? `<div class="sec">Propuestas que van juntas: ${esc(c.paquete)}</div><div class="actgrid"><button class="btn" data-paqpdf>Resumen de propuestas (PDF)</button><button class="btn" data-paqcopy>Copiar resumen</button></div>` : ""}
   ${ctx.ro ? "" : `<div class="actgrid">${seg && c.estado === "Enviada" ? `<a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn btn-pri" data-aceptar>${c.estado === "Aceptada" ? "Crear la obra" : "Aceptar proyecto"}</button>` : ""}${c.estado === "Enviada" || c.estado === "Borrador" || c.estado === "Vencida" ? `<button class="btn" data-rechazar>No aceptada</button>` : ""}</div>`}
   ${c.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(c.notas)}</p></details>` : ""}`;
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
   const r = root.querySelector("[data-rechazar]"); if (r) r.onclick = () => openForm(ctx, { titulo: "Cotización no aceptada", values: {}, guardar: "Guardar", fields: [{ k: "motivoRechazo", l: "Motivo", t: "text", full: 1, hint: "Ej: precio, plazo, eligió otra empresa" }], onSave: async out => { await ctx.store.set("cotizaciones", c.id, { estado: "Rechazada", motivoRechazo: out.motivoRechazo || null }); } });
   const a = root.querySelector("[data-aceptar]"); if (a) a.onclick = () => aceptar(ctx, c);
   const p = root.querySelector("[data-cotpdf]"); if (p) p.onclick = () => descargarCot(ctx, c);
+  const conPin = fn => () => { if (ctx.privado) { ctx.toast("El resumen lleva montos: ingresa tu PIN privado"); return abrirPin(ctx); } fn(); };
+  const pp = root.querySelector("[data-paqpdf]"); if (pp) pp.onclick = conPin(() => docs(ctx).paqPDF(c.paquete));
+  const pc = root.querySelector("[data-paqcopy]"); if (pc) pc.onclick = conPin(() => { const t = docs(ctx).paqText(c.paquete); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => ctx.toast("Resumen copiado"), () => ctx.toast("No se pudo copiar")); });
 }
 function aceptar(ctx, c) {
   const S = ctx.S, L = paquete(S, c), cl = (S.clientes || []).find(x => x.id === c.clienteId) || {}, p = c.pdf || {};

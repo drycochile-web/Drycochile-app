@@ -3,6 +3,7 @@
 import { esc, addDays } from "../util.js";
 import { makeDocs } from "../calc/docs.js";
 import { guardarPdf, descargas } from "../pdf.js";
+import { XLSX } from "../xlsx-mini.js";
 import { OCULTO } from "../priv.js";
 import { mensaje } from "./forms.js";
 
@@ -13,7 +14,7 @@ const NUM = { m2: 1, valorM2: 1, dcto: 1, validez: 1, garantia: 1, anticipo: 1, 
 const VACIO = () => ({ nombre: "", empresa: "", rut: "", direccion: "", comuna: "", telefono: "", email: "" });
 
 export function docs(ctx) {
-  const D = makeDocs({ today: ctx.today, S: ctx.S, downloads: descargas, toast: ctx.toast });
+  const D = makeDocs({ today: ctx.today, S: ctx.S, downloads: descargas, toast: ctx.toast, XLSX });
   D.qp = QP; D.cz = CZ; D.ip = IP; return D;
 }
 const guardarEstado = D => { QP = D.qp; CZ = D.cz; IP = D.ip; };

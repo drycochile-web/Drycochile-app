@@ -17,3 +17,10 @@ LUZ VERDE (08-12-2026): la app nueva está en uso real en app.drycochile.cl/nuev
 - (hecho) Análisis en Más: rentabilidad por servicio, comuna y origen; duplicados de clientes y solicitudes.
 - Ajustes de IVA: la app anterior tampoco tiene editor; la nueva ya los muestra en Contabilidad (paridad).
 - Pendiente de decisión registrada: reglas de diseño aprobadas (B claro / C oscuro).
+
+## 08-12-2026, app nueva definitiva
+- Avisos de Hoy de la app anterior (cotización por vencer, aceptado sin obra, opciones, pronóstico, facturas por recibir, fijos, Flow, cierre de obra).
+- Obra: acta de entrega, certificado de garantía y Excel de la obra. Dinero: Excel completo (nueva/js/xlsx-mini.js, sin librerías externas; exportXlsx copiado de la app anterior).
+- Cotización: resumen de propuestas del paquete (PDF y copiar). Usuarios y respaldo: descargar respaldo al teléfono.
+- Agenda → Google Calendar cada hora con una tarea programada (no toca el Apps Script).
+- La app anterior queda de respaldo en /#panel.

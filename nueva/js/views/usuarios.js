@@ -2,6 +2,7 @@
    listUsers, saveUser, delUser, saveFile (respaldo en Drive) e importar (cargar un respaldo). */
 import { esc } from "../util.js";
 import { mensaje } from "./forms.js";
+import { guardarPdf } from "../pdf.js";
 
 const RO = ["Administrador", "Equipo", "Solo lectura"];
 const RDESC = { "Administrador": "Todo: montos, cotizaciones, proyectos, cobros, firmas y usuarios", "Equipo": "Agenda, clientes, fichas y venta de Acrimper. Sin montos de proyectos, costos ni firmas", "Solo lectura": "Ve agenda, clientes, fichas y Acrimper. No modifica nada" };
@@ -26,7 +27,7 @@ export function vUsuarios(root, ctx) {
   <p class="mini" style="margin:var(--sp-3) var(--sp-4)">${RO.map(r => `<b>${r}:</b> ${RDESC[r]}`).join("<br>")}<br>Si alguien deja de trabajar contigo, desactívalo y su acceso se corta de inmediato.</p>
   <div class="sec">Respaldo de datos</div><div class="card pad">
     <p class="d">Respaldo automático: todos los domingos a las 22:00 se guarda una copia completa en tu Drive (carpeta Respaldos, se conservan las últimas 12). Antes de un cambio grande puedes hacer una copia adicional.</p>
-    <div class="actgrid" style="margin:var(--sp-3) 0 0;grid-template-columns:1fr 1fr"><button class="btn" data-backup>Respaldar ahora</button><label class="btn">Cargar un respaldo<input type="file" id="impfile" accept=".json,application/json" hidden></label></div>
+    <div class="actgrid" style="margin:var(--sp-3) 0 0;grid-template-columns:1fr 1fr"><button class="btn" data-backup>Respaldar en Drive</button><button class="btn" data-bkdl>Descargar al teléfono</button><label class="btn">Cargar un respaldo<input type="file" id="impfile" accept=".json,application/json" hidden></label></div>
     <p class="mini" data-impmsg style="margin-top:8px">${impMsg}</p>${IMP ? `<button class="btn btn-pri btn-big" data-impgo>Cargar respaldo</button>` : ""}</div>
   <div style="height:var(--sp-6)"></div>`;
   const otra = () => vUsuarios(root, ctx), $ = s => root.querySelector(s), err = t => { const e = $("[data-uerr]"); if (e) e.textContent = t; };
@@ -52,6 +53,14 @@ export function vUsuarios(root, ctx) {
     try { const url = await ctx.run("saveFile", n, b64(JSON.stringify({ app: "DrycoChile", fecha: t.toISOString(), datos: ctx.S })), "application/json"); impMsg = `Listo: <a class="link" href="${esc(url)}" target="_blank" rel="noopener">abrir en Drive</a>`; }
     catch (x) { impMsg = esc("No se pudo respaldar: " + mensaje(x)); }
     otra();
+  };
+  $("[data-bkdl]").onclick = async () => {   /* igual que backupJSON de la app anterior */
+    const o = { app: "DrycoChile app", creado: new Date().toISOString(), datos: {} };
+    Object.keys(ctx.S).forEach(c => { if (Array.isArray(ctx.S[c])) o.datos[c] = ctx.S[c]; });
+    const n = Object.keys(o.datos).reduce((a, c) => a + o.datos[c].length, 0);
+    await guardarPdf(new TextEncoder().encode(JSON.stringify(o)), "Respaldo_DrycoChile_" + ctx.today + ".json", { tipo: "application/json" });
+    if (!ctx.sandbox) ctx.store.set("config", "respaldo", { ultimo: ctx.today, registros: n }).catch(() => {});
+    ctx.toast("Respaldo descargado");
   };
   $("#impfile").onchange = e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
