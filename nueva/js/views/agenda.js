@@ -3,6 +3,7 @@ import { esc, fdate, addDays, weekday, dayName, monthName } from "../util.js";
 import { expandir, conflictos, enlaces, region, PLANTILLAS } from "../calc/agenda.js";
 import { formActividad } from "./forms.js";
 import { eliminar } from "./registros.js";
+import { atrasadas } from "../calc/edicion.js";
 import { visitaDeActividad } from "../calc/comercial.js";
 
 const H0 = 7, H1 = 20;
@@ -59,7 +60,7 @@ function celdaMes(L) {
   return o.slice(0, 3).map(x => evHTML(x.act, (x.primero ? "" : " cont") + (x.act.hecho ? " done" : ""), esc(corto(x.act.titulo)))).join("") + (o.length > 3 ? `<span class="masev">+${o.length - 3}</span>` : "");
 }
 function vLista(S, today) {
-  const pend = S.agenda.filter(a => a.fecha && a.fecha < today && !a.hecho).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const pend = atrasadas(S, today);
   const occ = expandir(S.agenda, today, addDays(today, 60)).filter(o => o.primero || o.dia === today);
   const fila = (a, dia) => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="mark" style="background:var(--t-${tv(a.tipo)})"></div><span class="time">${esc(a.hora || "")}</span><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([a.tipo, a.direccion].filter(Boolean).join(", "))}</div></div>${a.hecho ? '<span class="pill ok">Hecha</span>' : ""}</a>`;
   let h = pend.length ? `<div class="sec">Atrasadas</div><div class="list">${pend.map(a => fila(a)).join("")}</div>` : "";

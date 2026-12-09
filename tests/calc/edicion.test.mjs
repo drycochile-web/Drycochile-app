@@ -69,3 +69,43 @@ test("marcar un cobro como pagado deja fecha, medio y documento", () => {
   assert.deepEqual(pagarCobro({ estado: "Pendiente", medio: "Transferencia" }, { fecha: null, medio: "Efectivo", documento: "Factura N° 30" }, HOY), { estado: "Pagado", fecha: HOY, medio: "Efectivo", documento: "Factura N° 30" });
   assert.deepEqual(pagarCobro({ estado: "Pendiente", documento: "Factura N° 9" }, { fecha: "2026-12-07", medio: "Transferencia", documento: null }, HOY), { estado: "Pagado", fecha: "2026-12-07", medio: "Transferencia" });
 });
+
+/* Actualización automática: reemplazo, cobro pagado y obra pausada (pedido de Nicolás, 09-12-2026) */
+import { reemplazadas, efectosCobro, atrasadas } from "../../nueva/js/calc/edicion.js";
+
+const cots = () => ({ ...base(), cotizaciones: [
+  { id: "q1", numero: "1343", clienteId: "c1", estado: "Enviada", seguimiento: "2026-12-02", notas: "Nota." },
+  { id: "q2", numero: "1344", clienteId: "c1", estado: "Vencida", seguimiento: null },
+  { id: "q3", numero: "1300", clienteId: "c1", estado: "Aceptada" },
+  { id: "q4", numero: "1301", clienteId: "c9", estado: "Enviada" }] });
+
+test("reemplazo: la COT que dice «Reemplaza las COT 1343 y 1344» deja esas dos como reemplazadas y sin seguimiento", () => {
+  const ops = reemplazadas(cots(), "n1", { numero: "1405", clienteId: "c1", descripcion: "Propuesta unificada. Reemplaza las COT 1343 y 1344, con 10 % de descuento." }, HOY);
+  assert.deepEqual(ops.map(o => o.id).sort(), ["q1", "q2"]);
+  for (const o of ops) { assert.equal(o.op, "set"); assert.equal(o.c, "cotizaciones"); assert.equal(o.data.estado, "Rechazada"); assert.equal(o.data.seguimiento, null); assert.match(o.data.motivoRechazo, /Reemplazada por la COT 1405/); }
+  assert.match(ops.find(o => o.id === "q1").data.notas, /^Nota\.\n08-12-2026: reemplazada por la COT 1405/);
+});
+test("reemplazo: también en el sector del PDF y con «reemplaza la COT»; no toca aceptadas, otros clientes ni a sí misma", () => {
+  const S = cots();
+  assert.deepEqual(reemplazadas(S, "n1", { numero: "1406", clienteId: "c1", pdf: { sector: "Terraza, 80 m² (reemplaza la COT 1343)." } }, HOY).map(o => o.id), ["q1"]);
+  assert.deepEqual(reemplazadas(S, "n1", { numero: "1407", clienteId: "c1", descripcion: "Reemplaza la COT 1300 y la COT 1301" }, HOY), []);
+  assert.deepEqual(reemplazadas(S, "q1", { numero: "1343", clienteId: "c1", notas: "Reemplazada por la COT 1405" }, HOY), []);
+  assert.deepEqual(reemplazadas(S, "n1", { numero: "1408", clienteId: "c1", descripcion: "Terraza sin reemplazos" }, HOY), []);
+});
+test("cobro pagado: cierra las tareas de cobro de la obra; si queda otro pendiente, solo las de ese tipo", () => {
+  const S = { ...base(), cobros: [{ id: "a", obraId: "o1", tipo: "Anticipo", estado: "Pagado" }, { id: "s", obraId: "o1", tipo: "Saldo final", estado: "Pendiente" }],
+    agenda: [{ id: "t1", obraId: "o1", titulo: "Confirmar transferencia del anticipo", hecho: false }, { id: "t2", obraId: "o1", titulo: "Cobro 40 % saldo", hecho: false },
+      { id: "t3", obraId: "o1", titulo: "Inicio de obra", hecho: false }, { id: "t4", obraId: "o2", titulo: "Cobro anticipo", hecho: false }] };
+  assert.deepEqual(efectosCobro(S, S.cobros[0]).map(o => o.id), ["t1"]);
+  S.cobros[1].estado = "Pagado";
+  assert.deepEqual(efectosCobro(S, S.cobros[1]).map(o => o.id).sort(), ["t1", "t2"]);
+  assert.ok(efectosCobro(S, S.cobros[1]).every(o => o.c === "agenda" && o.data.hecho === true));
+  assert.deepEqual(efectosCobro(S, { ...S.cobros[1], estado: "Pendiente" }), []);
+  assert.deepEqual(efectosCobro(S, { id: "v", tipo: "Visita técnica", estado: "Pagado", obraId: null }), []);
+});
+test("obra pausada: sus tareas vencidas no aparecen como atrasadas", () => {
+  const S = { ...base(), obras: [{ id: "o1", estado: "Pausada" }, { id: "o2", estado: "En curso" }],
+    agenda: [{ id: "a1", obraId: "o1", fecha: "2026-12-01", hecho: false }, { id: "a2", obraId: "o2", fecha: "2026-12-02", hecho: false },
+      { id: "a3", obraId: null, fecha: "2026-11-30", hecho: false }, { id: "a4", obraId: "o2", fecha: "2026-12-03", hecho: true }, { id: "a5", obraId: "o2", fecha: HOY, hecho: false }] };
+  assert.deepEqual(atrasadas(S, HOY).map(a => a.id), ["a3", "a2"]);
+});

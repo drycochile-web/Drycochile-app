@@ -91,3 +91,40 @@ export function pagarCobro(cobro, { fecha, medio, documento }, today) {
   if (documento) p.documento = documento;
   return p;
 }
+
+/* Actualización automática (pedido de Nicolás, 09-12-2026): reemplazo, cobro pagado y obra pausada. */
+const fechaCl = f => f.split("-").reverse().join("-");
+const textoCot = c => [c.descripcion, c.notas, c.pdf && c.pdf.sector, c.pdf && c.pdf.proyecto, c.pdf && c.pdf.observaciones].filter(Boolean).join(" ");
+
+/** Números de COT que esta cotización dice reemplazar («Reemplaza las COT 1343 y 1344», «reemplaza la COT 1343»). */
+export function numerosReemplazo(c) {
+  const out = [], re = /\breemplaza\b\s+(?:a\s+)?(?:las?\s+)?COT\s*(\d+(?:\s*(?:,|\by\b|\be\b)\s*(?:la\s+)?(?:COT\s*)?\d+)*)/gi;
+  let m; const t = textoCot(c);
+  while ((m = re.exec(t))) (m[1].match(/\d{3,}/g) || []).forEach(n => out.includes(n) || out.push(n));
+  return out;
+}
+
+/** Al guardar una cotización que reemplaza a otras del mismo cliente, esas quedan «Reemplazada por la COT N» y sin seguimiento. */
+export function reemplazadas(S, id, c, today) {
+  const nums = numerosReemplazo(c); if (!nums.length) return [];
+  return (S.cotizaciones || []).filter(q => q.id !== id && nums.includes(String(q.numero)) && String(q.numero) !== String(c.numero)
+      && (!c.clienteId || q.clienteId === c.clienteId) && !["Aceptada", "Rechazada"].includes(q.estado))
+    .map(q => ({ op: "set", c: "cotizaciones", id: q.id, data: { estado: "Rechazada", motivoRechazo: `Reemplazada por la COT ${c.numero}`, seguimiento: null,
+      notas: (q.notas ? q.notas + "\n" : "") + `${fechaCl(today)}: reemplazada por la COT ${c.numero}. Seguimiento detenido.` } }));
+}
+
+const TAREA_COBRO = /cobr|anticipo|saldo|transferencia/i;
+/** Al quedar pagado un cobro de una obra, se cierran sus tareas de cobro: todas si no queda nada pendiente, si no solo las de ese tipo. */
+export function efectosCobro(S, k) {
+  if (!k || k.estado !== "Pagado" || !k.obraId) return [];
+  const quedan = (S.cobros || []).some(x => x.obraId === k.obraId && x.id !== k.id && x.estado !== "Pagado");
+  const tipo = /anticipo/i.test(k.tipo || "") ? /anticipo|transferencia/i : /saldo/i.test(k.tipo || "") ? /saldo|40\s*%/i : TAREA_COBRO;
+  return (S.agenda || []).filter(a => a.obraId === k.obraId && !a.hecho && TAREA_COBRO.test(a.titulo || "") && (!quedan || tipo.test(a.titulo || "")))
+    .map(a => ({ op: "set", c: "agenda", id: a.id, data: { hecho: true } }));
+}
+
+/** Tareas atrasadas (antes de hoy y no hechas), sin las de obras pausadas. */
+export function atrasadas(S, today) {
+  const pausa = new Set((S.obras || []).filter(o => o.estado === "Pausada").map(o => o.id));
+  return (S.agenda || []).filter(a => a.fecha && a.fecha < today && !a.hecho && !(a.obraId && pausa.has(a.obraId))).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}

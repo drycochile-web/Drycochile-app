@@ -4,7 +4,7 @@ import { esc, money, fdate } from "../util.js";
 import { SCH } from "../sch.js";
 import { openForm, mensaje } from "./forms.js";
 import { abrirPin } from "./pin.js";
-import { reglas, efectosObra, alEliminar, pagarCobro } from "../calc/edicion.js";
+import { reglas, efectosObra, alEliminar, pagarCobro, reemplazadas, efectosCobro } from "../calc/edicion.js";
 
 const TIPO = { num: "number", tel: "tel", email: "email", date: "date", month: "month", time: "time", text: "text", area: "area", money: "money", select: "select", list: "list" };
 const CON_MONTOS = { cobros: 1, gastos: 1, obras: 1, cotizaciones: 1 };
@@ -84,6 +84,8 @@ export function editar(ctx, c, x, { valores = {}, titulo, despuesEliminar } = {}
         if (Object.keys(out).length) await ctx.store.set(c, x.id, out);
       } else id = await ctx.store.add(c, { ...valores, ...out });
       if (c === "obras" && (!x || Object.keys(out).length)) await aplicar(ctx, efectosObra(ctx.S, id, { ...(x || {}), ...out }, ctx.today));
+      if (c === "cotizaciones") await aplicar(ctx, reemplazadas(ctx.S, id, { ...(x || {}), ...out }, ctx.today));
+      if (c === "cobros") await aplicar(ctx, efectosCobro(ctx.S, { ...(x || {}), ...out, id }));
       if (c === "gastos" && !x && out.productoId && +out.cantidadProd > 0) { const p = ctx.store.byId("productos", out.productoId); if (p) await ctx.store.set("productos", p.id, { stock: (+p.stock || 0) + (+out.cantidadProd || 0) }); }
     },
   });
@@ -112,7 +114,7 @@ export function hojaCobro(ctx, x) {
       openForm(ctx, { titulo: "Cobro pagado", guardar: "Marcar pagado", values: { fecha: ctx.today, medio: x.medio || "Transferencia", documento: x.documento || "" }, fields: [
         { k: "fecha", l: "Fecha del pago", t: "date", req: 1 }, { k: "medio", l: "Medio", t: "select", o: medios },
         { k: "documento", l: "N° de factura o boleta (opcional)", t: "text", full: 1 }],
-        onSave: async out => { const viejo = { ...x }; await ctx.store.set("cobros", x.id, pagarCobro(x, out, ctx.today)); setTimeout(() => ctx.toast("Cobro marcado como pagado", deshacer(ctx, () => ctx.store.set("cobros", x.id, viejo, false))), 50); } });
+        onSave: async out => { const viejo = { ...x }, pago = pagarCobro(x, out, ctx.today); await ctx.store.set("cobros", x.id, pago); await aplicar(ctx, efectosCobro(ctx.S, { ...x, ...pago })); setTimeout(() => ctx.toast("Cobro marcado como pagado", deshacer(ctx, () => ctx.store.set("cobros", x.id, viejo, false))), 50); } });
     };
   });
 }

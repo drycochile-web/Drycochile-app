@@ -6,6 +6,7 @@ import { guardarPdf, descargas } from "../pdf.js";
 import { XLSX } from "../xlsx-mini.js";
 import { OCULTO } from "../priv.js";
 import { mensaje } from "./forms.js";
+import { reemplazadas } from "../calc/edicion.js";
 
 let QP = null, CZ = null, IP = null, cargado = "";
 export let simPreset = null;
@@ -161,6 +162,7 @@ async function generar(ctx, D, conPdf, btn) {
     if (ex) { await ctx.store.set("cotizaciones", ex.id, { ...data, creado: ex.creado || Date.now() }); id = ex.id; }
     else id = await ctx.store.add("cotizaciones", data);
     q.cotId = id;
+    for (const op of reemplazadas(ctx.S, id, data, ctx.today)) await ctx.store.set(op.c, op.id, op.data).catch(() => {});   /* las COT que esta reemplaza quedan como reemplazadas */
     if (q.solId) { await ctx.store.set("solicitudes", q.solId, { estado: "Cotizada", cotizacionId: id }); q.solId = null; }
     if (!ex) {   /* la serie sigue desde este número, igual que la app anterior */
       const n = parseInt(numero.replace(/\D/g, ""), 10), cfg = ctx.store.byId("config", "numeracion");
