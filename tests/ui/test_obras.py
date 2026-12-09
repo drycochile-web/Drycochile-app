@@ -20,6 +20,14 @@ def main():
         st = lambda js: pg.evaluate(js)
         pg.goto(base + "/nueva/#obras"); pg.wait_for_selector("#view[data-route=obras] [data-obra]")
         assert pg.locator("[data-obra]").count() == len([o for o in D["obras"] if o.get("estado") != "Terminada"])
+        # agendar una obra activa desde la lista: inicio, hora y días hábiles (pedido de Nicolás, 09-12-2026)
+        assert pg.locator("[data-agendar]").count() == pg.locator("[data-obra]").count()
+        pg.click("[data-agendar=t-obra]"); pg.wait_for_selector("form [name=inicio]")
+        pg.fill("[name=inicio]", "2026-12-15"); pg.fill("[name=hora]", "09:00"); pg.fill("[name=dias]", "4"); pg.click("[data-guardar]"); pg.wait_for_timeout(400)
+        o = st("() => window.__dn.byId('obras','t-obra')"); assert o["inicio"] == "2026-12-15" and o["termino"] == "2026-12-18", o
+        ai = st("() => window.__dn.state.agenda.find(a => a.obraId === 't-obra' && a.tipo === 'Inicio de obra')")
+        assert ai and ai["fecha"] == "2026-12-15" and ai["hora"] == "09:00" and not ai["hecho"], ai
+        assert "15-12" in pg.locator("[data-obra=t-obra]").inner_text() or "15 dic" in pg.locator("[data-obra=t-obra]").inner_text().lower(), pg.locator("[data-obra=t-obra]").inner_text()
         pg.click("[data-f=todas]"); pg.wait_for_timeout(200)
         assert pg.locator("[data-obra]").count() == len(D["obras"])
         # montos ocultos sin PIN privado

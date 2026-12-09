@@ -34,7 +34,7 @@ function campos(ctx, c, x) {
 }
 
 /** Aplica una lista de operaciones y devuelve cómo deshacerlas. */
-async function aplicar(ctx, ops) {
+export async function aplicar(ctx, ops) {
   const atras = [];
   for (const op of ops) {
     const antes = op.id ? ctx.store.byId(op.c, op.id) : null;

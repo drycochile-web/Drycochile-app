@@ -66,6 +66,7 @@ export function efectosObra(S, oid, o, today) {
   return ops;
 }
 
+import { addDays, weekday } from "../util.js";
 const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 /** Qué más cambia al eliminar un registro (lista de operaciones), o { error } si no se debe eliminar. */
 export function alEliminar(M, c, x) {
@@ -127,4 +128,27 @@ export function efectosCobro(S, k) {
 export function atrasadas(S, today) {
   const pausa = new Set((S.obras || []).filter(o => o.estado === "Pausada").map(o => o.id));
   return (S.agenda || []).filter(a => a.fecha && a.fecha < today && !a.hecho && !(a.obraId && pausa.has(a.obraId))).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/* Agendar una obra activa (pedido de Nicolás, 09-12-2026): inicio, hora y plazo en días hábiles. */
+/** Último día de un trabajo de «dias» días hábiles que parte en «inicio» (no cuenta sábados ni domingos). */
+export function diasHabilesFin(inicio, dias) {
+  let d = inicio, n = 1;
+  while (n < (+dias || 1)) { d = addDays(d, 1); const w = weekday(d); if (w !== 0 && w !== 6) n++; }
+  return d;
+}
+/** Plazo en días hábiles escrito en la cotización, o null. */
+export function plazoCot(c) {
+  const m = /plazo\s+(?:m[aá]ximo\s+(?:de\s+)?)?(\d+)\s+d[ií]as?\s+h[aá]biles/i.exec([c && c.descripcion, c && c.notas, c && c.pdf && c.pdf.plazo].filter(Boolean).join(" "));
+  return m ? +m[1] : null;
+}
+/** Operaciones para agendar la obra: inicio y término en la obra, y en la agenda el inicio (con hora) y la entrega. */
+export function agendarObra(S, o, { inicio, hora, dias }, today) {
+  if (!inicio) return { error: "Elige el día de inicio" };
+  const patch = { inicio, termino: diasHabilesFin(inicio, dias) };
+  const ops = [{ op: "set", c: "obras", id: o.id, data: patch }, ...efectosObra(S, o.id, { ...o, ...patch }, today)];
+  const ex = (S.agenda || []).find(a => a.obraId === o.id && a.tipo === "Inicio de obra");
+  for (const op of ops) if (op.c === "agenda" && op.op === "add" && op.data.tipo === "Inicio de obra") { op.data.hora = hora || null; op.data.hecho = false; }
+  if (ex && !ex.hecho && (hora || null) !== (ex.hora || null)) ops.push({ op: "set", c: "agenda", id: ex.id, data: { hora: hora || null } });
+  return ops;
 }

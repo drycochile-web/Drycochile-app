@@ -109,3 +109,29 @@ test("obra pausada: sus tareas vencidas no aparecen como atrasadas", () => {
       { id: "a3", obraId: null, fecha: "2026-11-30", hecho: false }, { id: "a4", obraId: "o2", fecha: "2026-12-03", hecho: true }, { id: "a5", obraId: "o2", fecha: HOY, hecho: false }] };
   assert.deepEqual(atrasadas(S, HOY).map(a => a.id), ["a3", "a2"]);
 });
+
+/* Agendar obras activas (pedido de Nicolás, 09-12-2026) */
+import { diasHabilesFin, plazoCot, agendarObra } from "../../nueva/js/calc/edicion.js";
+
+test("agendar: el término cuenta días hábiles desde el inicio (sin sábado ni domingo)", () => {
+  assert.equal(diasHabilesFin("2026-12-15", 4), "2026-12-18");
+  assert.equal(diasHabilesFin("2026-12-17", 4), "2026-12-22");
+  assert.equal(diasHabilesFin("2026-12-15", 1), "2026-12-15");
+});
+test("agendar: el plazo sale de la cotización («Plazo 5 días hábiles», «Plazo máximo 3 días hábiles»)", () => {
+  assert.equal(plazoCot({ descripcion: "Terraza 80 m². Plazo 5 días hábiles." }), 5);
+  assert.equal(plazoCot({ descripcion: "Pasillos. Plazo máximo 3 días hábiles. Pago 60/40" }), 3);
+  assert.equal(plazoCot({ descripcion: "Sin plazo" }), null);
+});
+test("agendar: guarda inicio y término, y deja el inicio en la agenda con la hora", () => {
+  const S = base();
+  const ops = agendarObra(S, S.obras[0], { inicio: "2026-12-15", hora: "09:00", dias: 4 }, HOY);
+  const so = ops.find(o => o.c === "obras"); assert.deepEqual(so.data, { inicio: "2026-12-15", termino: "2026-12-18" });
+  const ini = ops.find(o => o.c === "agenda" && o.data.tipo === "Inicio de obra");
+  assert.equal(ini.op, "add"); assert.equal(ini.data.fecha, "2026-12-15"); assert.equal(ini.data.hora, "09:00"); assert.equal(ini.data.hecho, false);
+  assert.equal(ops.find(o => o.c === "agenda" && o.data.tipo === "Entrega").data.fecha, "2026-12-18");
+  S.agenda.push({ id: "ai", obraId: "o1", tipo: "Inicio de obra", fecha: "2026-12-10", hora: null, hecho: false });
+  const re = agendarObra(S, S.obras[0], { inicio: "2026-12-16", hora: "10:30", dias: 2 }, HOY).filter(o => o.id === "ai");
+  assert.deepEqual(Object.assign({}, ...re.map(o => o.data)), { fecha: "2026-12-16", hora: "10:30" });
+  assert.equal(agendarObra(S, S.obras[0], { inicio: "", dias: 2 }, HOY).error.length > 0, true);
+});
