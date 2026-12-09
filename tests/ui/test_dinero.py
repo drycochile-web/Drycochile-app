@@ -25,6 +25,8 @@ def main():
             assert pg.locator(f"[data-k={k}]").inner_text().strip() == money(N[k]), (k, pg.locator(f"[data-k={k}]").inner_text())
         assert pg.locator("[data-obrames]").count() == len(N["OB"])
         assert pg.locator("[data-k=saldoF22]").count() == 1
+        # hasta marzo 2027 no se aplica impuesto sobre la ganancia del mes (pedido de Nicolás, 09-12-2026)
+        assert pg.locator("[data-k=impM]").count() == 0 and pg.locator("[data-k=despues]").count() == 0
         # cobros: por antigüedad y Flow pendiente
         pg.goto(base + "/nueva/#dinero/cobros"); pg.wait_for_selector("[data-tramo]")
         assert pg.locator("[data-tramo]").count() == 3

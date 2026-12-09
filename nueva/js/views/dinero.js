@@ -33,8 +33,6 @@ function resumen(ctx, m, $m) {
   <div class="sec">Resultado por obra</div><div class="list">${(r.OB || []).length ? r.OB.map(o => `<a class="item linkrow" data-obrames="${esc(o.id)}" href="#obras/${esc(o.id)}"><div class="body"><div class="t">${esc(o.nombre)}</div><div class="d">Venta ${$m(o.venta)}, costo ${$m(o.costo)}</div></div><b class="act num" style="color:var(${ctx.privado ? "--muted" : o.gan >= 0 ? "--ok" : "--bad"})">${$m(o.gan)}</b></a>`).join("") : `<div class="item"><div class="body"><div class="d">Sin obras con movimientos este mes.</div></div></div>`}</div>
   <div class="sec">Impuesto a la renta, Pro Pyme General</div>
   <div class="ledger">
-    ${fila(`Impuesto estimado del mes (${String(R.rt).replace(".", ",")} %)`, "impM", R.impM, $m)}
-    ${fila("Ganancia después de impuesto", "despues", R.despues, $m)}
     ${fila(`Resultado acumulado ${m.slice(0, 4)}`, "acc", R.acc, $m)}
     ${fila("Impuesto anual estimado (F22 de abril)", "impY", R.impY, $m)}
     ${fila("PPM pagados o por pagar en el año", "ppmY", R.ppmY, $m)}
