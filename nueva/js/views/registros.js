@@ -67,12 +67,14 @@ export function eliminar(ctx, c, x, { despues } = {}) {
 /** Formulario para corregir un registro (x) o crear uno nuevo (x = null) con los campos de la app anterior. */
 export function editar(ctx, c, x, { valores = {}, titulo, despuesEliminar } = {}) {
   if (x && ctx.privado && CON_MONTOS[c]) return avisoOcultos(ctx);
+  /* una mano de obra (días × valor por día) se corrige con su propio formulario */
+  if (x && c === "gastos" && x.categoria === "Mano de obra" && x.dias != null) return editarManoObra(ctx, x, { despuesEliminar });
   const [un, g] = uno(c);
   openForm(ctx, {
     titulo: titulo || (x ? "Editar " + un : (g === "a" ? "Nueva " : "Nuevo ") + un),
     values: x ? { ...x } : { ...valores }, fields: campos(ctx, c, x),
     extra: x ? `<button type="button" class="btn btn-big danger" data-borrar>Eliminar</button>` : "",
-    onMount: sh => { const b = sh.querySelector("[data-borrar]"); if (b) b.onclick = () => eliminar(ctx, c, x, { despues: despuesEliminar }); },
+    onMount: sh => { if (x) { botonArriba(sh); sh.querySelectorAll("[data-borrar],[data-borrar-arriba]").forEach(b => b.onclick = () => eliminar(ctx, c, x, { despues: despuesEliminar })); } },
     onSave: async (form, inicial) => {
       const r = reglas(c, form, { today: ctx.today, gastoNum: ctx.motor.gastoNum });
       if (r.error) return r.error;
@@ -87,6 +89,38 @@ export function editar(ctx, c, x, { valores = {}, titulo, despuesEliminar } = {}
       if (c === "cotizaciones") await aplicar(ctx, reemplazadas(ctx.S, id, { ...(x || {}), ...out }, ctx.today));
       if (c === "cobros") await aplicar(ctx, efectosCobro(ctx.S, { ...(x || {}), ...out, id }));
       if (c === "gastos" && !x && out.productoId && +out.cantidadProd > 0) { const p = ctx.store.byId("productos", out.productoId); if (p) await ctx.store.set("productos", p.id, { stock: (+p.stock || 0) + (+out.cantidadProd || 0) }); }
+    },
+  });
+}
+
+/* «Eliminar» también arriba, junto al título: en el teléfono el de abajo queda lejos, después de todo el formulario */
+function botonArriba(sh) {
+  const h = sh.querySelector("h3"); if (!h || sh.querySelector("[data-borrar-arriba]")) return;
+  const fila = document.createElement("div"); fila.className = "sheethead";
+  h.replaceWith(fila); fila.append(h);
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn danger"; b.dataset.borrarArriba = ""; b.textContent = "Eliminar"; fila.append(b);
+}
+
+/** Corregir una mano de obra: persona, días, valor por día, fecha y detalle; el total se recalcula. */
+function editarManoObra(ctx, x, { despuesEliminar } = {}) {
+  openForm(ctx, {
+    titulo: "Editar mano de obra", guardar: "Guardar cambios",
+    values: { proveedor: x.proveedor, dias: x.dias, valorDia: x.valorDia, fecha: x.fecha, descripcion: x.descripcion },
+    fields: [
+      { k: "proveedor", l: "Persona", t: "text", req: 1, full: 1 },
+      { k: "dias", l: "Días", t: "number", req: 1 },
+      { k: "valorDia", l: "Valor por día", t: "money", req: 1 },
+      { k: "fecha", l: "Fecha de pago", t: "date", req: 1 },
+      { k: "descripcion", l: "Detalle", t: "text", full: 1 },
+    ],
+    extra: `<button type="button" class="btn btn-big danger" data-borrar>Eliminar</button>`,
+    onMount: sh => { botonArriba(sh); sh.querySelectorAll("[data-borrar],[data-borrar-arriba]").forEach(b => b.onclick = () => eliminar(ctx, "gastos", x, { despues: despuesEliminar })); },
+    onSave: async out => {
+      const total = Math.round((+out.dias || 0) * (+out.valorDia || 0));
+      if (!(total > 0)) return "Escribe los días y el valor por día";
+      const g = { ...x, proveedor: out.proveedor, dias: +out.dias, valorDia: out.valorDia, fecha: out.fecha, descripcion: out.descripcion || `${out.dias} ${+out.dias === 1 ? "día" : "días"}`, total, documento: "Sin documento" };
+      const k = ctx.motor.gastoNum(g);
+      await ctx.store.set("gastos", x.id, { proveedor: g.proveedor, dias: g.dias, valorDia: g.valorDia, fecha: g.fecha, descripcion: g.descripcion, total, documento: "Sin documento", monto: k.neto, iva: k.iva, ret: k.ret });
     },
   });
 }

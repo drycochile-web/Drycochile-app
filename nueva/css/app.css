@@ -303,3 +303,6 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .pickotro{width:100%;margin:0 0 var(--sp-2)}
 .ledger .row.tocable{cursor:pointer;min-height:48px}
 .ledger .row .ver{font-style:normal;color:var(--muted);margin-left:2px}
+.sheethead{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-3)}
+.sheethead .btn{flex:none;min-height:44px}
+.sheet-fixed{padding-bottom:calc(var(--sp-5) + env(safe-area-inset-bottom, 0px))}
