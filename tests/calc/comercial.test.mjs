@@ -35,9 +35,16 @@ test("aceptación sin IVA y con fecha de inicio escrita por el usuario", () => {
   assert.equal(A.obra.conIva, "No"); assert.equal(A.cobros.length, 1); assert.equal(A.cobros[0].monto, 300000); assert.equal(A.cobros[0].doc, "Sin documento");
   assert.equal(A.agenda.find(a => a.tipo === "Inicio de obra").fecha, "2027-01-10");
 });
-test("sin costo previsto no se acepta", () => {
-  assert.throws(() => aceptacion(S, [S.cotizaciones[0]], { fecha: T, ant: 60, prev: 0 }, T), /costo previsto/);
+test("sin anticipo ni costo previsto no se acepta (con anticipo, el previsto es el anticipo)", () => {
+  assert.throws(() => aceptacion(S, [S.cotizaciones[0]], { fecha: T, ant: 0, prev: 0 }, T), /costo previsto/);
 });
 test("obraDe encuentra la obra por cotización", () => {
   assert.equal(obraDe({ obras: [{ id: "o", cotizacionId: "x" }, { id: "p", cotizaciones: ["y"] }] }, "y").id, "p");
+});
+
+test("aceptación: el costo previsto es siempre el neto del anticipo, no el que se escriba", () => {
+  const A = aceptacion(S, [S.cotizaciones[2]], { por: "Ana", medio: "WhatsApp", fecha: T, ant: 50, prev: 123, mo: 0, inicio: "" }, T);
+  assert.equal(A.obra.costoPrevisto, 150000); assert.equal(A.obra.anticipoPct, 50);
+  const B = aceptacion(S, [S.cotizaciones[2]], { por: "Ana", fecha: T, ant: 0, prev: 200000, mo: 0, inicio: "" }, T);
+  assert.equal(B.obra.costoPrevisto, 200000);   // sin anticipo se usa el escrito
 });

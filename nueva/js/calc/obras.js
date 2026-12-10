@@ -21,3 +21,23 @@ export function adicional(o, { desc, neto, fecha }) {
 export function ordenarObras(L) {
   return L.slice().sort((a, b) => (ORDEN[a.estado] ?? 4) - (ORDEN[b.estado] ?? 4) || String(a.inicio || "9999").localeCompare(String(b.inicio || "9999")) || String(a.nombre || "").localeCompare(String(b.nombre || "")));
 }
+
+/** Regla de Nicolás (09-12-2026): el costo previsto de una obra es siempre el neto del anticipo. Sin anticipo no hay regla (null). */
+export function previstoAnticipo(o) {
+  const neto = +(o && o.neto) || 0, pct = o && o.anticipoPct != null && o.anticipoPct !== "" ? +o.anticipoPct : 60;
+  return neto > 0 && pct > 0 ? Math.round(neto * Math.min(100, pct) / 100) : null;
+}
+
+/** Cambios para dejar el previsto de las obras no terminadas igual al anticipo; la mano de obra prevista no puede quedar mayor. */
+export function previstosPorSincronizar(S) {
+  const out = [];
+  for (const o of S.obras || []) {
+    if (o.estado === "Terminada") continue;
+    const p = previstoAnticipo(o);
+    if (p == null || Math.round(+o.costoPrevisto || 0) === p) continue;
+    const data = { costoPrevisto: p };
+    if (+o.moPrevista > p) data.moPrevista = null;
+    out.push({ id: o.id, data });
+  }
+  return out;
+}

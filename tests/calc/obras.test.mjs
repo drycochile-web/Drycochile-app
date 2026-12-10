@@ -41,3 +41,26 @@ test("cierre de la app actual disponible en el motor", () => {
   const e = makeMotor(S, { today: T }).cierreEst(S.obras[0]);
   assert.equal(e.tot, 7); assert.ok(e.it.find(x => x.k === "informe").ok);
 });
+
+import { previstoAnticipo, previstosPorSincronizar } from "../../nueva/js/calc/obras.js";
+test("previstoAnticipo: el costo previsto es el neto del anticipo", () => {
+  assert.equal(previstoAnticipo({ neto: 3000000, anticipoPct: 60 }), 1800000);
+  assert.equal(previstoAnticipo({ neto: 2376000, anticipoPct: 60 }), 1425600);
+  assert.equal(previstoAnticipo({ neto: 1000001, anticipoPct: 50 }), 500001);
+  assert.equal(previstoAnticipo({ neto: 1000000 }), 600000);          // sin porcentaje guardado: 60 %, como al aceptar
+  assert.equal(previstoAnticipo({ neto: 1000000, anticipoPct: 0 }), null);   // sin anticipo no hay regla
+  assert.equal(previstoAnticipo({ anticipoPct: 60 }), null);
+});
+test("previstosPorSincronizar: obras no terminadas cuyo previsto no es el anticipo; la mano de obra no puede quedar mayor", () => {
+  const S = { obras: [
+    { id: "a", estado: "Programada", neto: 3000000, anticipoPct: 60, costoPrevisto: 1498328, moPrevista: 550000 },
+    { id: "b", estado: "En curso", neto: 1000000, anticipoPct: 60, costoPrevisto: 600000 },
+    { id: "c", estado: "Terminada", neto: 900000, anticipoPct: 60, costoPrevisto: null },
+    { id: "d", estado: "Pausada", neto: 11360000, anticipoPct: 60, costoPrevisto: 7630477, moPrevista: 7000000 },
+    { id: "e", estado: "Programada", costoPrevisto: 500000 },
+  ] };
+  assert.deepEqual(previstosPorSincronizar(S), [
+    { id: "a", data: { costoPrevisto: 1800000 } },
+    { id: "d", data: { costoPrevisto: 6816000, moPrevista: null } },
+  ]);
+});

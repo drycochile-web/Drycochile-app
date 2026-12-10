@@ -49,9 +49,9 @@ def mock_endpoint(page, D, calls, rol="Administrador"):
         route.fulfill(status=200, content_type="application/json", body=json.dumps(out))
     page.route(EXEC_GLOB, handle)
 
-def open_app(browser, base, D, calls, width=390, login=True, rol="Administrador", sandbox=True):
+def open_app(browser, base, D, calls, width=390, login=True, rol="Administrador", sandbox=True, previstos=True):
     ctx = browser.new_context(viewport={"width": width, "height": 844}, service_workers="allow")
-    ctx.add_init_script(f"globalThis.__TODAY={json.dumps(TODAY)}; globalThis.__DN_SANDBOX={'true' if sandbox else 'false'};")
+    ctx.add_init_script(f"globalThis.__TODAY={json.dumps(TODAY)}; globalThis.__DN_SANDBOX={'true' if sandbox else 'false'};" + ("" if previstos else " globalThis.__DN_SIN_PREVISTOS=true;"))   # previstos=False: compara con valores de la app anterior, sin la regla del anticipo
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
     mock_endpoint(pg, D, calls, rol)

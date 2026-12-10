@@ -1,6 +1,6 @@
 /* Obras: lista y ficha con presupuesto contra gasto real, gastos, mano de obra, adicionales, cobros, bitácora, fotos y cierre. */
 import { esc, fdate, money } from "../util.js";
-import { partidas, adicional, ordenarObras } from "../calc/obras.js";
+import { partidas, adicional, ordenarObras, previstoAnticipo } from "../calc/obras.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
 import { docs } from "./cotizador.js";
@@ -81,7 +81,7 @@ function ficha(root, ctx, o) {
     <div class="row"><span>Por cobrar</span><b class="num" data-k="porCobrar">${m(r.porCobrar)}</b></div>
   </div>
   <div class="sec">Costo previsto contra real</div>
-  <div class="card pad" data-nivel="${p.nivel}">${p.prev ? barra("Materiales y otros", p.real.mat, p.prev.mat, P) + barra("Mano de obra", p.real.mo, p.prev.mo, P) + barra("Total", p.real.tot, p.prev.tot, P) + (ro ? "" : `<button class="btn" data-previsto style="margin-top:8px">Cambiar costo previsto</button>`)
+  <div class="card pad" data-nivel="${p.nivel}">${p.prev ? barra("Materiales y otros", p.real.mat, p.prev.mat, P) + barra("Mano de obra", p.real.mo, p.prev.mo, P) + barra("Total", p.real.tot, p.prev.tot, P) + `<p class="meta" style="margin:6px 0 0">${previstoAnticipo(o) != null ? `Costo previsto: anticipo de ${o.anticipoPct != null && o.anticipoPct !== "" ? +o.anticipoPct : 60} % del neto.` : "Costo previsto escrito a mano: la obra no tiene neto ni anticipo."}</p>${previstoAnticipo(o) != null ? `<p class="meta" data-saldoant style="margin:4px 0 0">${p.prev.tot - p.real.tot >= 0 ? `Saldo del anticipo: ${m(p.prev.tot - p.real.tot)}, se suma a la ganancia de la empresa.` : `Los costos superan el anticipo en ${m(p.real.tot - p.prev.tot)}: se descuenta de la ganancia.`}</p>` : ""}` + (ro ? "" : `<button class="btn" data-previsto style="margin-top:8px">${previstoAnticipo(o) != null ? "Mano de obra prevista" : "Cambiar costo previsto"}</button>`)
       : `<div class="warnbox"><span>Falta el costo previsto. Escríbelo para controlar el gasto de la obra.</span></div>${ro ? "" : `<button class="btn btn-pri" data-previsto style="margin-top:10px">Escribir costo previsto</button>`}${barra("Gastado hasta ahora", p.real.tot, 0, P)}`}</div>
   ${ro ? "" : `<div class="actgrid">${[["gasto", "Gasto"], ["mo", "Mano de obra"], ["cobro", "Cobro"], ["adicional", "Adicional"], ["bitacora", "Bitácora"], ["foto", "Foto"]].map(([k, n]) => `<button class="btn" data-add="${k}">+ ${n}</button>`).join("")}</div>`}
   ${seccionPedidos(ctx, o)}

@@ -39,7 +39,10 @@ def main():
         assert "wa.me/56911112222" in pg.locator("a[data-seguir]").get_attribute("href")
         pg.click("[data-aceptar]"); pg.wait_for_selector("[name=prev]")
         assert pg.input_value("[name=fecha]") == TODAY and pg.input_value("[name=inicio]") == ""
-        pg.fill("[name=prev]", "600000"); pg.fill("[name=por]", "Ana"); pg.click("[data-aceptok]"); pg.wait_for_timeout(500)
+        # el costo previsto es el neto del anticipo y no se edita (regla de Nicolás, 09-12-2026)
+        assert pg.locator("[name=prev]").evaluate("e => e.readOnly") and pg.input_value("[name=prev]") in ("$600.000", "••••••"), pg.input_value("[name=prev]")
+        pg.fill("[name=ant]", "50"); assert pg.input_value("[name=prev]") in ("$500.000", "••••••"); pg.fill("[name=ant]", "60")
+        pg.fill("[name=por]", "Ana"); pg.click("[data-aceptok]"); pg.wait_for_timeout(500)
         o = ev("() => window.__dn.state.obras.find(o => o.cotizacionId === 't-cot2')"); assert o and o["costoPrevisto"] == 600000 and o["neto"] == 1000000, o
         cb = ev(f"() => window.__dn.state.cobros.filter(c => c.obraId === {json.dumps(o['id'])})")
         assert len(cb) == 2 and sum(c["monto"] for c in cb) == 1190000, cb

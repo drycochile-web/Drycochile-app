@@ -1,4 +1,5 @@
 /* Comercial: solicitudes con embudo, clientes con su historial y cotizaciones con seguimiento, aceptación y rechazo. */
+import { previstoAnticipo } from "../calc/obras.js";
 import { esc, fdate, money, fold, addDays } from "../util.js";
 import { aceptacion, paquete, obraDe, visitaDe } from "../calc/comercial.js";
 import { OCULTO } from "../priv.js";
@@ -147,12 +148,21 @@ function aceptar(ctx, c) {
       <div class="field"><label>Medio</label><select name="medio">${["WhatsApp", "Correo", "Firma", "Teléfono", "En persona"].map(x => `<option${x === (c.aceptadaMedio || "WhatsApp") ? " selected" : ""}>${x}</option>`).join("")}</select></div>
       <div class="field"><label>Fecha de aceptación</label><input name="fecha" type="date" value="${esc(String(c.aceptadaEl || ctx.today).slice(0, 10))}"></div>
       <div class="field"><label>Anticipo (%)</label><input name="ant" inputmode="numeric" value="${p.anticipo != null && p.anticipo !== "" ? +p.anticipo : 60}"></div>
-      <div class="field"><label>Costo previsto neto</label><input name="prev" inputmode="numeric" value="${pm > 0 ? esc(money(Math.round(pm))) : ""}"><small>Materiales, mano de obra y otros, sin IVA</small></div>
+      <div class="field"><label>Costo previsto neto</label><input name="prev" inputmode="numeric" value="${pm > 0 ? esc(money(Math.round(pm))) : ""}" data-pm="${Math.round(pm) || ""}"><small data-prevhint>Materiales, mano de obra y otros, sin IVA</small></div>
       <div class="field"><label>De eso, mano de obra</label><input name="mo" inputmode="numeric" value="${pmo > 0 ? esc(money(Math.round(pmo))) : ""}"></div>
       <div class="field full"><label>Inicio de obra (si ya está definido)</label><input name="inicio" type="date" value=""></div>
       <p class="err" data-err></p><button class="btn btn-pri btn-big" data-aceptok style="grid-column:span 2">Aceptar y crear la obra</button>
     </div>`, (sh, close) => {
     let ocupado = false;
+    /* regla de Nicolás: con anticipo, el costo previsto es el neto del anticipo (no se edita); sin anticipo, se escribe */
+    const prevIn = sh.querySelector("[name=prev]"), antIn = sh.querySelector("[name=ant]"), hint = sh.querySelector("[data-prevhint]");
+    const syncPrev = () => {
+      const sel = L.filter(x => { const cb = sh.querySelector(`[data-sel="${x.id}"]`); return !cb || cb.checked; });
+      const neto = sel.reduce((s, x) => s + (+x.neto || 0), 0), ant = Math.max(0, Math.min(100, parseMoney(antIn.value) || 0)), p = previstoAnticipo({ neto, anticipoPct: ant });
+      if (p != null) { prevIn.value = ctx.privado ? OCULTO : money(p); prevIn.readOnly = true; hint.textContent = `Es el anticipo: ${ant} % del neto`; }
+      else { if (prevIn.readOnly) prevIn.value = prevIn.dataset.pm ? money(+prevIn.dataset.pm) : ""; prevIn.readOnly = false; hint.textContent = "Sin anticipo: escribe materiales, mano de obra y otros, sin IVA"; }
+    };
+    antIn.addEventListener("input", syncPrev); sh.querySelectorAll("[data-sel]").forEach(cb => cb.addEventListener("change", syncPrev)); syncPrev();
     sh.querySelector("[data-aceptok]").onclick = async () => {
       if (ocupado) return;
       const sel = L.filter(x => { const cb = sh.querySelector(`[data-sel="${x.id}"]`); return !cb || cb.checked; });

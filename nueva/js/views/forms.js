@@ -1,5 +1,6 @@
 /* Formularios: hoja genérica y carga rápida (gasto, cobro, visita, cliente).
    Campos y valores por defecto iguales a la app actual, para que los documentos tengan la misma forma. */
+import { previstoAnticipo } from "../calc/obras.js";
 import { esc, money } from "../util.js";
 import { PLANTILLAS } from "../calc/agenda.js";
 import { comprimir } from "../foto.js";
@@ -180,9 +181,22 @@ export function openQuick(ctx) {
 
 /* ---------- formularios de obra ---------- */
 export function formPrevisto(ctx, o) {
+  const ant = previstoAnticipo(o);
+  if (ant != null) {   /* regla de Nicolás: el previsto es el neto del anticipo; aquí solo se reparte la mano de obra */
+    const pct = o.anticipoPct != null && o.anticipoPct !== "" ? +o.anticipoPct : 60;
+    return openForm(ctx, {
+      titulo: "Costo previsto de la obra", values: { moPrevista: o.moPrevista }, fields: [
+        { k: "moPrevista", l: "De eso, mano de obra", t: "money", full: 1, hint: `El costo previsto es el anticipo: ${pct} % del neto, ${money(ant)}. Cambia solo si cambia el neto o el anticipo de la obra.` },
+      ],
+      onSave: async out => {
+        if (out.moPrevista != null && out.moPrevista > ant) return "La mano de obra no puede ser mayor que el costo previsto";
+        await ctx.store.set("obras", o.id, { costoPrevisto: ant, moPrevista: out.moPrevista });
+      },
+    });
+  }
   openForm(ctx, {
     titulo: "Costo previsto de la obra", values: { costoPrevisto: o.costoPrevisto, moPrevista: o.moPrevista }, fields: [
-      { k: "costoPrevisto", l: "Costo previsto neto", t: "money", req: 1, full: 1, hint: "Materiales, mano de obra y otros, sin IVA" },
+      { k: "costoPrevisto", l: "Costo previsto neto", t: "money", req: 1, full: 1, hint: "Esta obra no tiene neto ni anticipo: escribe materiales, mano de obra y otros, sin IVA" },
       { k: "moPrevista", l: "De eso, mano de obra", t: "money", full: 1 },
     ],
     onSave: async out => {

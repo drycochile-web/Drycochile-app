@@ -1,4 +1,5 @@
 /* Comercial: aceptar un proyecto igual que la app actual (aceptOK): obra, cobros por hitos, tareas y solicitudes. */
+import { previstoAnticipo } from "./obras.js";
 const IVA = 0.19;
 const sinIvaCot = c => { const p = c.pdf || {}; return p.iva === "No" || /sin IVA/i.test(c.notas || ""); };
 export function obraDe(S, cotId) { return (S.obras || []).find(o => o.cotizacionId === cotId || (o.cotizaciones || []).includes(cotId)) || null; }
@@ -9,13 +10,15 @@ export function paquete(S, c) {
 }
 /** Documentos a guardar al aceptar. a = {por, rut, medio, fecha, ant, pg, prev, mo, inicio}. */
 export function aceptacion(S, L, a, today) {
-  const prev = Math.round(+a.prev || 0), mo = Math.round(+a.mo || 0);
-  if (!(prev > 0)) throw new Error("Escribe el costo previsto de la obra");
+  const mo = Math.round(+a.mo || 0);
   const c0 = L[0], cl = (S.clientes || []).find(x => x.id === c0.clienteId) || null, p0 = c0.pdf || {}, pc = p0.cliente || {};
   const neto = L.reduce((s, x) => s + (+x.neto || 0), 0), total = L.reduce((s, x) => s + Math.round((+x.neto || 0) * (sinIvaCot(x) ? 1 : 1 + IVA)), 0), sinIva = L.every(sinIvaCot);
   let ant = Math.max(0, Math.min(100, +a.ant || 0));
   const hit = a.pg && a.pg.length > 1 ? a.pg.map(x => ({ p: +x.p, t: x.t })) : ant > 0 && ant < 100 ? [{ p: ant, t: "Anticipo" }, { p: 100 - ant, t: "Saldo final" }] : [{ p: 100, t: ant >= 100 ? "Anticipo" : "Saldo final" }];
   if (a.pg && a.pg.length > 1) ant = +a.pg[0].p;
+  /* el costo previsto es siempre el neto del anticipo (regla de Nicolás); sin anticipo, el que se escriba */
+  const prev = previstoAnticipo({ neto, anticipoPct: ant }) || Math.round(+a.prev || 0);
+  if (!(prev > 0)) throw new Error("Escribe el costo previsto de la obra");
   const paq = L.length > 1 && c0.paquete;
   const nombre = (paq ? c0.paquete : String(p0.proyecto || c0.servicio || "Obra").split(" · ")[0]) + (cl && !paq ? " · " + cl.nombre : "");
   const dir = pc.direccion || (cl && cl.direccion) || null, com = pc.comuna || (cl && cl.comuna) || null, nums = L.map(x => x.numero).join(", ");

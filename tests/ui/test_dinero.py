@@ -14,7 +14,7 @@ def main():
     D["cobros"].append({"id": "t-flow", "estado": "Pagado", "monto": 100000, "medio": "Flow (tarjeta)", "fecha": "2026-12-02", "doc": "Sin documento", "tipo": "Otro"})
     with sync_playwright() as p:
         b = p.chromium.launch()
-        ctx, pg, errs = open_app(b, base, D, calls, width=390)
+        ctx, pg, errs = open_app(b, base, D, calls, width=390, previstos=False)
         pg.goto(base + "/nueva/#dinero"); pg.wait_for_selector("#view[data-route=dinero] [data-tab]")
         assert pg.locator("[data-k=ventas]").inner_text().strip() == "••••••"
         pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
@@ -58,7 +58,7 @@ def main():
         ctx.close()
         # caja y proyección con los datos tal cual (sin registros de prueba)
         D2 = data(); next(x for x in D2["config"] if x["id"] == "privado")["hash"] = hashlib.sha256(("drycochile:" + PIN).encode()).hexdigest()
-        ctx2, pg2, errs2 = open_app(b, base, D2, [], width=390)
+        ctx2, pg2, errs2 = open_app(b, base, D2, [], width=390, previstos=False)
         pg2.goto(base + "/nueva/#dinero/caja"); pg2.wait_for_selector("[data-unlock]")
         pg2.click("[data-unlock]"); pg2.fill("[name=pinpriv]", PIN); pg2.click("[data-pinok]"); pg2.wait_for_selector("[data-k=caja]")
         assert pg2.locator("[data-k=caja]").inner_text().strip() == money(G["proy"]["caja"])

@@ -5,6 +5,7 @@ import { createStore } from "./store.js";
 import { registerView, render, current, ROLES_LIMITADOS } from "./router.js";
 import { today, esc, fold } from "./util.js";
 import { makeMotor } from "./calc/motor.js";
+import { previstosPorSincronizar } from "./calc/obras.js";
 import { bloqueado, desbloquear } from "./priv.js";
 import { vHoy } from "./views/hoy.js";
 import { vAgenda } from "./views/agenda.js";
@@ -105,12 +106,24 @@ function draw() {
   render(c);
 }
 
+/* Regla de Nicolás: el costo previsto de cada obra no terminada es el neto del anticipo. Se corrige solo cuando cambia el neto,
+   el anticipo o se crea la obra. Solo el administrador escribe; cada obra se envía una vez a la vez. */
+const previstoEnviando = new Set();
+function previstos() {
+  if (!store || !store.loaded || !store.user || store.user.rol !== "Administrador" || globalThis.__DN_SIN_PREVISTOS) return;   /* la marca solo la usan las pruebas que comparan con los valores de la app anterior */
+  for (const { id, data } of previstosPorSincronizar(store.state)) {
+    if (previstoEnviando.has(id)) continue;
+    previstoEnviando.add(id);
+    store.set("obras", id, data).catch(() => {}).finally(() => previstoEnviando.delete(id));
+  }
+}
+
 /* ---------- acceso ---------- */
 function logout() { try { localStorage.removeItem("dn_tok"); localStorage.removeItem("dryco_tok"); localStorage.removeItem("dn_cache"); if (globalThis.caches) caches.delete("fotos-dn1"); } catch {} location.reload(); }
 async function start(tok) {
   store = createStore({ api, sandbox: SANDBOX, tok });
   window.__dn = store; window.__ctx = ctx;   /* para las pruebas */
-  store.on(() => draw());
+  store.on(() => { previstos(); draw(); });
   try { await store.load(); }
   catch (e) { if (/AUTH/.test(e.message)) { logout(); return; } toast("No se pudieron cargar los datos"); }
   $("#login").hidden = true; $("#app").hidden = false;

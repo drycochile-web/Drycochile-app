@@ -19,7 +19,7 @@ def main():
     priv["hash"] = hashlib.sha256(("drycochile:" + PIN_PRIV).encode()).hexdigest()
     with sync_playwright() as p:
         b = p.chromium.launch()
-        ctx, pg, errs = open_app(b, base, D, calls)
+        ctx, pg, errs = open_app(b, base, D, calls, previstos=False)
         # los montos quedan ocultos hasta el PIN privado (como en la app actual)
         assert pg.locator("#k-caja").inner_text().strip() == "••••••", pg.locator("#k-caja").inner_text()
         assert not re.search(r"\$\d", pg.locator("#atencion").inner_text()), "montos visibles en Atención sin PIN privado"
@@ -65,7 +65,7 @@ def main():
         ctx.close()
         # usuario de solo lectura: sin botón «+» ni respuestas que modifiquen
         D2 = json.loads(json.dumps(D)); calls2 = []
-        ctx2, pg2, errs2 = open_app(b, base, D2, calls2, rol="Solo lectura")
+        ctx2, pg2, errs2 = open_app(b, base, D2, calls2, rol="Solo lectura", previstos=False)
         assert pg2.locator("#fab").is_hidden(), "solo lectura no debe ver «+»"
         assert pg2.locator("[data-cv]").count() == 0
         assert not errs2, errs2
