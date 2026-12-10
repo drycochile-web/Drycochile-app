@@ -1,6 +1,9 @@
-/* PIN privado de los montos: el mismo de la app actual (config «privado», SHA-256 de "drycochile:"+PIN).
-   Se desbloquea solo para esta sesión; al recargar vuelve a ocultarse. */
-let abierto = false;
+/* Montos: visibles por defecto (pedido de Nicolás, 10-12-2026: casi siempre usa la app solo y el PIN cada vez era tedioso).
+   El botón del ojo arriba los oculta para mostrar la app a alguien; queda guardado en este equipo hasta que se vuelvan a mostrar.
+   El hash del PIN privado («config privado») se mantiene por compatibilidad con la app anterior. */
+const K = "dn_ocultar";
+export function ocultos() { try { return localStorage.getItem(K) === "1"; } catch { return false; } }
+export function setOcultos(v) { try { if (v) localStorage.setItem(K, "1"); else localStorage.removeItem(K); } catch {} }
 export async function sha(t) {
   t = "drycochile:" + t;
   try {
@@ -13,8 +16,8 @@ export async function sha(t) {
   return "x" + (h >>> 0).toString(16);
 }
 export function privHash(S) { const c = (S.config || []).find(x => x.id === "privado"); return (c && c.hash) || ""; }
-export function bloqueado(S) { return !!privHash(S) && !abierto; }
-export async function desbloquear(S, pin) { if ((await sha(String(pin || "").trim())) === privHash(S)) { abierto = true; return true; } return false; }
-export function bloquear() { abierto = false; }
+export function bloqueado() { return ocultos(); }
+export async function desbloquear() { setOcultos(false); return true; }
+export function bloquear() { setOcultos(true); }
 export const OCULTO = "••••••";
 export function ocultarMontos(txt) { return String(txt).replace(/−?\$\s?[\d.]+/g, "$••••"); }

@@ -56,8 +56,9 @@ def main():
         pg.click("[data-ipmk]"); pg.wait_for_selector("[data-qsum]")
         assert pg.input_value("#q_garantia") == "48" and "Impelast" in pg.input_value("#q_proyecto")
         assert pg.locator("[data-q^='items.']").count() > 0
-        # sin PIN privado, costos e Impelast no muestran montos
+        # con los montos ocultos (ojo de arriba), costos e Impelast no muestran montos
         pg.goto(base + "/nueva/#comercial/costos"); pg.wait_for_selector("[data-czres]")
+        pg.click("#btn-privado"); pg.wait_for_timeout(200)
         assert "••" in pg.locator("[data-czres]").inner_text()
         pg.screenshot(path="/tmp/costos_390.png", full_page=True)
         pg.goto(base + "/nueva/#comercial/cotizar"); pg.wait_for_selector("[data-qsum]"); pg.screenshot(path="/tmp/cotizar_390.png", full_page=True)

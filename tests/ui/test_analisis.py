@@ -11,8 +11,10 @@ def main():
         ctx, pg, errs = open_app(b, base, D, calls)
         pg.goto(base + "/nueva/#mas"); pg.wait_for_selector("a[href='#mas/analisis']")
         pg.goto(base + "/nueva/#mas/analisis"); pg.wait_for_selector("[data-rent]")
-        # sin PIN privado los montos van ocultos
-        assert "•" in pg.locator("[data-rent]").inner_text()
+        # montos visibles por defecto; con el ojo de arriba se ocultan (10-12-2026)
+        assert "•" not in pg.locator("[data-rent]").inner_text()
+        pg.click("#btn-privado"); pg.wait_for_timeout(200); assert "•" in pg.locator("[data-rent]").inner_text()
+        pg.click("#btn-privado"); pg.wait_for_timeout(200)
         for k in ("servicio", "comuna", "origen"):
             pg.click(f"[data-dim={k}]"); pg.wait_for_selector(f"[data-rent][data-dim-on={k}]")
         pg.click("[data-todas]"); pg.wait_for_selector("[data-rent][data-alcance=todas]")

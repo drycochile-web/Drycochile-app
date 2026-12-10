@@ -3,7 +3,7 @@
 import { esc, money, fdate } from "../util.js";
 import { SCH } from "../sch.js";
 import { openForm, mensaje } from "./forms.js";
-import { abrirPin } from "./pin.js";
+import { abrirPin, avisoOcultos } from "./pin.js";
 import { reglas, efectosObra, alEliminar, pagarCobro, reemplazadas, efectosCobro } from "../calc/edicion.js";
 
 const TIPO = { num: "number", tel: "tel", email: "email", date: "date", month: "month", time: "time", text: "text", area: "area", money: "money", select: "select", list: "list" };
@@ -66,7 +66,7 @@ export function eliminar(ctx, c, x, { despues } = {}) {
 
 /** Formulario para corregir un registro (x) o crear uno nuevo (x = null) con los campos de la app anterior. */
 export function editar(ctx, c, x, { valores = {}, titulo, despuesEliminar } = {}) {
-  if (x && ctx.privado && CON_MONTOS[c]) { ctx.toast("Para editar montos, ingresa tu PIN privado"); return abrirPin(ctx); }
+  if (x && ctx.privado && CON_MONTOS[c]) return avisoOcultos(ctx);
   const [un, g] = uno(c);
   openForm(ctx, {
     titulo: titulo || (x ? "Editar " + un : (g === "a" ? "Nueva " : "Nuevo ") + un),
@@ -100,7 +100,7 @@ export async function cambiar(ctx, c, id, patch, aviso) {
 
 /** Hoja de un cobro: sus datos, marcar pagado y editar. */
 export function hojaCobro(ctx, x) {
-  if (ctx.privado) { ctx.toast("Para ver y editar cobros, ingresa tu PIN privado"); return abrirPin(ctx); }
+  if (ctx.privado) return avisoOcultos(ctx);
   const S = ctx.S, o = (S.obras || []).find(y => y.id === x.obraId), cl = (S.clientes || []).find(y => y.id === (x.clienteId || (o && o.clienteId))), pag = x.estado === "Pagado";
   const fila = (l, v) => v ? `<div class="row"><span>${esc(l)}</span><b>${esc(v)}</b></div>` : "";
   ctx.openSheet(`<div data-cobrohoja><span class="pill ${pag ? "ok" : "warn"}">${pag ? "Pagado" : "Pendiente"}</span>

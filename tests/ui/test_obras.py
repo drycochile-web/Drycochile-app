@@ -32,8 +32,8 @@ def main():
         assert pg.locator("[data-obra]").count() == len(D["obras"])
         # montos ocultos sin PIN privado
         pg.goto(base + f"/nueva/#obras/{gid}"); pg.wait_for_selector("[data-k=venta]")
-        assert pg.locator("[data-k=venta]").inner_text().strip() == "••••••"
-        pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
+        pg.click("#btn-privado"); pg.wait_for_timeout(200); assert pg.locator("[data-k=venta]").inner_text().strip() == "••••••"
+        pg.click("[data-unlock]"); pg.wait_for_timeout(300)
         for k, v in [("venta", R["venta"]), ("costo", R["costo"]), ("gan", R["gan"]), ("porCobrar", R["porCobrar"])]:
             assert pg.locator(f"[data-k={k}]").inner_text().strip() == money(v), (k, pg.locator(f"[data-k={k}]").inner_text())
         assert pg.locator("[data-gasto]").count() == len(R["G"])

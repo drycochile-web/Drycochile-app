@@ -16,8 +16,10 @@ def main():
         b = p.chromium.launch()
         ctx, pg, errs = open_app(b, base, D, calls, width=390, previstos=False)
         pg.goto(base + "/nueva/#dinero"); pg.wait_for_selector("#view[data-route=dinero] [data-tab]")
-        assert pg.locator("[data-k=ventas]").inner_text().strip() == "••••••"
-        pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
+        # montos visibles por defecto; el ojo de arriba los oculta y «Mostrar» los vuelve a ver sin PIN (10-12-2026)
+        assert pg.locator("[data-k=ventas]").inner_text().strip() != "••••••"
+        pg.click("#btn-privado"); pg.wait_for_timeout(200); assert pg.locator("[data-k=ventas]").inner_text().strip() == "••••••"
+        pg.click("[data-unlock]"); pg.wait_for_timeout(300)
         # Mis números del mes (sin el cobro de prueba de Flow: se compara un mes sin él)
         pg.goto(base + "/nueva/#dinero/resumen/2026-11"); pg.wait_for_selector("[data-k=ventas]")
         N = G["meses"]["2026-11"]
@@ -59,8 +61,7 @@ def main():
         # caja y proyección con los datos tal cual (sin registros de prueba)
         D2 = data(); next(x for x in D2["config"] if x["id"] == "privado")["hash"] = hashlib.sha256(("drycochile:" + PIN).encode()).hexdigest()
         ctx2, pg2, errs2 = open_app(b, base, D2, [], width=390, previstos=False)
-        pg2.goto(base + "/nueva/#dinero/caja"); pg2.wait_for_selector("[data-unlock]")
-        pg2.click("[data-unlock]"); pg2.fill("[name=pinpriv]", PIN); pg2.click("[data-pinok]"); pg2.wait_for_selector("[data-k=caja]")
+        pg2.goto(base + "/nueva/#dinero/caja"); pg2.wait_for_selector("[data-k=caja]")
         assert pg2.locator("[data-k=caja]").inner_text().strip() == money(G["proy"]["caja"])
         for i, bk in enumerate(G["proy"]["B"]):
             assert pg2.locator(f"[data-tramocaja='{i}'] [data-k=fin]").inner_text().strip() == money(bk["fin"])

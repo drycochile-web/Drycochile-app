@@ -27,8 +27,6 @@ def main():
         peds = lambda: st("() => (window.__dn.state.pedidos || []).filter(x => x.obraId === 't-obra')")
         pg.goto(base + "/nueva/#obras/t-obra"); pg.wait_for_selector("[data-armarpedido]")
         assert "Sin pedidos" in pg.locator("#view").inner_text()
-        # con montos ocultos, el pedido pide el PIN privado
-        pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
 
         # armar con el buscador: marcar los de un sistema, buscar uno suelto, superficie y metros lineales
         pg.click("[data-armarpedido]"); pg.wait_for_selector("[data-buscar]")

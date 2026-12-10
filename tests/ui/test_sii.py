@@ -20,8 +20,7 @@ def main():
         b = p.chromium.launch()
         ctx, pg, errs = open_app(b, base, D, calls, width=390)
         ev = lambda js: pg.evaluate(js)
-        pg.goto(base + f"/nueva/#dinero/conta/{m}"); pg.wait_for_selector("[data-unlock]")
-        pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_selector("[data-rcv]")
+        pg.goto(base + f"/nueva/#dinero/conta/{m}"); pg.wait_for_selector("[data-rcv]")
         pg.set_input_files("[data-rcv]", files=[{"name": "RCV_COMPRA.csv", "mimeType": "text/csv", "buffer": csv}]); pg.wait_for_selector("[data-rcvres]")
         assert pg.locator("[data-rcvres] [data-k=ok]").inner_text().strip() == str(len(C) - 2)
         assert pg.locator("[data-rcvres] [data-k=dif]").inner_text().strip() == "1"

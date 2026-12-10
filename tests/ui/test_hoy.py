@@ -20,12 +20,10 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx, pg, errs = open_app(b, base, D, calls, previstos=False)
-        # los montos quedan ocultos hasta el PIN privado (como en la app actual)
-        assert pg.locator("#k-caja").inner_text().strip() == "••••••", pg.locator("#k-caja").inner_text()
-        assert not re.search(r"\$\d", pg.locator("#atencion").inner_text()), "montos visibles en Atención sin PIN privado"
-        pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", "0000"); pg.click("[data-pinok]")
-        assert "incorrecto" in pg.locator("[data-err]").inner_text().lower()
-        pg.fill("[name=pinpriv]", PIN_PRIV); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
+        # montos visibles por defecto; con el ojo de arriba se ocultan también en Atención (10-12-2026)
+        pg.click("#btn-privado"); pg.wait_for_timeout(200); assert pg.locator("#k-caja").inner_text().strip() == "••••••", pg.locator("#k-caja").inner_text()
+        assert not re.search(r"\$\d", pg.locator("#atencion").inner_text()), "montos visibles en Atención con montos ocultos"
+        pg.click("[data-unlock]"); pg.wait_for_timeout(300)
         for k, v in exp.items():
             got = pg.locator("#" + k).inner_text().strip()
             assert got == money(v), (k, got, money(v))

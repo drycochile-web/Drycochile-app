@@ -84,7 +84,7 @@ export function vHoy(root, ctx) {
     </div>
   </header>
   <div class="ledger" aria-label="Tus números">
-    ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Ver con PIN privado</b></button>` : ""}
+    ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Mostrar</b></button>` : ""}
     <div class="row main"><span>Caja disponible</span><b class="num" id="k-caja">${$m(k.caja)}</b></div>
     <div class="row"><span>Te deben</span><div><b class="num" id="k-porcobrar">${$m(k.porCobrar)}</b>${viejo && !P ? `<small>${money(viejo)} con más de 30 días</small>` : ""}</div></div>
     <div class="row"><span>Debes, próximos 30 días</span><b class="num" id="k-porpagar">${$m(k.porPagar)}</b></div>

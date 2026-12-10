@@ -6,7 +6,7 @@ import { registerView, render, current, ROLES_LIMITADOS } from "./router.js";
 import { today, esc, fold } from "./util.js";
 import { makeMotor } from "./calc/motor.js";
 import { previstosPorSincronizar } from "./calc/obras.js";
-import { bloqueado, desbloquear } from "./priv.js";
+import { bloqueado, desbloquear, ocultos, setOcultos } from "./priv.js";
 import { vHoy } from "./views/hoy.js";
 import { vAgenda } from "./views/agenda.js";
 import { openQuick } from "./views/forms.js";
@@ -85,6 +85,8 @@ function openSearch() {
 /* ---------- barras de estado ---------- */
 function bars() {
   $("#sandbox").hidden = !SANDBOX;
+  const pv = $("#btn-privado"), oc = ocultos();
+  if (pv) { pv.setAttribute("aria-pressed", String(oc)); pv.setAttribute("aria-label", oc ? "Mostrar montos" : "Ocultar montos"); pv.title = oc ? "Mostrar montos" : "Ocultar montos"; const tl = pv.querySelector("[data-tachado]"); if (tl) tl.style.display = oc ? "" : "none"; }
   const nb = $("#netbar");
   if (store && store.offline) { nb.hidden = false; const n = store.pendientes(); nb.textContent = n ? `Sin señal: ${n} ${n === 1 ? "cambio" : "cambios"} por enviar` : "Sin señal: mostrando lo último guardado en este equipo"; }
   else nb.hidden = true;
@@ -140,6 +142,8 @@ function showLogin() {
   };
 }
 
+/* ojo de la barra superior: oculta o muestra los montos en este equipo, sin PIN */
+$("#btn-privado").onclick = () => { const v = !ocultos(); setOcultos(v); if (store) draw(); else bars(); toast(v ? "Montos ocultos" : "Montos visibles"); };
 registerView("hoy", (root, c) => vHoy(root, c));
 registerView("agenda", (root, c, sub) => vAgenda(root, c, sub));
 registerView("obras", (root, c, sub) => vObras(root, c, sub));

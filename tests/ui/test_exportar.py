@@ -15,8 +15,9 @@ def main():
         ctx, pg, errs = open_app(b, base, D, calls)
         ctx.grant_permissions(["clipboard-read", "clipboard-write"])
         pg.goto(base + "/nueva/#dinero"); pg.wait_for_selector("[data-xlsx]")
-        pg.click("[data-xlsx]"); pg.wait_for_selector("[name=pinpriv]")   # con montos ocultos pide el PIN
-        pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
+        # con montos ocultos (ojo de arriba) el Excel avisa y no se descarga; visibles, se descarga
+        pg.click("#btn-privado"); pg.wait_for_timeout(200); pg.click("[data-xlsx]"); pg.wait_for_timeout(200); assert "ojo" in pg.locator(".toast").inner_text()
+        pg.click("#btn-privado"); pg.wait_for_timeout(200); 
         with pg.expect_download() as dl: pg.click("[data-xlsx]")
         f = "/tmp/exp_todo.xlsx"; dl.value.save_as(f); wb = openpyxl.load_workbook(f)
         assert wb.sheetnames == ["Por mes", "Obras", "Gastos", "Cobros", "Cotizaciones", "Clientes", "Materiales", "Ventas Acrimper"], wb.sheetnames

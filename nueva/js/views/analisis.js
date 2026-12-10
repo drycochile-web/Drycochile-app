@@ -13,7 +13,7 @@ export function vAnalisis(root, ctx) {
   const fila = g => `<div class="item"><div class="body"><div class="t">${esc(g.k)}</div><div class="d">${g.n} ${g.n === 1 ? "obra" : "obras"}, neto ${$m(g.neto)}, gastos ${$m(g.gastos)}</div></div><div class="act" style="text-align:right"><b class="num">${$m(g.ganancia)}</b><br><span class="mini">margen ${pct(g.margen)}</span></div></div>`;
   const dups = (titulo, G, ruta) => G.length ? `<div class="sec">${titulo}</div><div class="list">${G.map(g => `<div class="item"><div class="body"><div class="t">${g.nombres.map(esc).join(" · ")}</div><div class="d">${g.ids.map((id, i) => `<a href="${ruta}${esc(id)}">${esc(g.nombres[i])}</a>`).join(", ")}</div></div></div>`).join("")}</div>` : "";
   root.innerHTML = `<div class="pagehead"><a class="back" href="#mas">‹ Más</a><h1>Análisis</h1><p>Ganancia = neto de la obra menos sus gastos, como en Mis números.</p></div>
-  ${ctx.privado ? `<div class="actgrid"><button class="btn" data-pin>Ver montos con PIN privado</button></div>` : ""}
+  ${ctx.privado ? `<div class="actgrid"><button class="btn" data-pin>Mostrar montos</button></div>` : ""}
   <div class="chips tabs" role="tablist">${DIM.map(([k, n]) => `<button class="chip${k === dim ? " on" : ""}" role="tab" aria-selected="${k === dim}" data-dim="${k}">${n}</button>`).join("")}</div>
   <div class="chips"><button class="chip${todas ? "" : " on"}" data-terminadas>Obras terminadas</button><button class="chip${todas ? " on" : ""}" data-todas>Todas las obras</button></div>
   <div data-rent data-dim-on="${dim}" data-alcance="${todas ? "todas" : "terminadas"}">

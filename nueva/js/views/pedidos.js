@@ -2,7 +2,7 @@
    texto para el proveedor, confirmar el pago (crea la compra de la obra), recibir con sobrante a bodega y eliminar. */
 import { esc, fdate, money } from "../util.js";
 import { OCULTO } from "../priv.js";
-import { abrirPin } from "./pin.js";
+import { abrirPin, avisoOcultos } from "./pin.js";
 import { openForm, parseMoney } from "./forms.js";
 import { sistemasPedido, catalogoPorProveedor, proveedoresCatalogo, materialNuevo, pedidosDesdeSeleccion, agregarABorradores, numLinea, totalPedido, nombreProveedor, telProveedor, textoProveedor, controlPedidos, compraDePedido, sobranteOps } from "../calc/pedidos.js";
 
@@ -36,7 +36,7 @@ export function enlazarPedidos(root, ctx, o) {
 
 /** Armar pedidos: buscador del catálogo por proveedor y marca; lo elegido queda en un borrador por proveedor. */
 function armarPedido(ctx, o) {
-  if (ctx.privado) { ctx.toast("Los pedidos llevan montos: ingresa tu PIN privado"); return abrirPin(ctx); }
+  if (ctx.privado) return avisoOcultos(ctx);
   elegirProductos(ctx, { titulo: "Armar pedido de materiales", o, conSuperficie: true, boton: n => `Armar pedido con ${n} ${n === 1 ? "producto" : "productos"}`,
     alElegir: async (ids, op) => {
       const { actualizar, crear } = agregarABorradores(ctx.S, o.id, pedidosDesdeSeleccion(ctx.S, { obraId: o.id, ids, ...op }));
@@ -89,7 +89,7 @@ function elegirProductos(ctx, { titulo, o, conSuperficie, boton, alElegir, pedid
 
 /** Hoja del pedido: líneas editables con total al momento y acciones según el estado. */
 export function hojaPedido(ctx, p0, o) {
-  if (ctx.privado) { ctx.toast("Los pedidos llevan montos: ingresa tu PIN privado"); return abrirPin(ctx); }
+  if (ctx.privado) return avisoOcultos(ctx);
   const S = ctx.S, ro = ctx.ro;
   const st = { proveedor: p0.proveedor || "", notas: p0.notas || "", lineas: (p0.lineas || []).map(l => ({ ...l })) };
 

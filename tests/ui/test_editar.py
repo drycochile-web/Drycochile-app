@@ -97,11 +97,11 @@ def main():
         assert not errs, errs
         ctx.close()
 
-        # con los montos ocultos, editar un cobro pide el PIN privado
+        # el PIN privado ya no se pide: con el hash guardado, el cobro se abre directo (10-12-2026)
         D2 = with_all(data()); D2["cobros"].append({"id": "t-cp", "clienteId": "t-cli-ana", "estado": "Pendiente", "monto": 1000, "tipo": "Otro", "vence": "2026-12-09"})
         assert next(x for x in D2["config"] if x["id"] == "privado")["hash"] == hash_real and hash_real
         ctx, pg, errs = open_app(b, base, D2, [])
-        pg.goto(base + "/nueva/#dinero/cobros"); pg.click("[data-cobroslist] [data-cobrorow=t-cp]"); pg.wait_for_selector("[name=pinpriv]")
+        pg.goto(base + "/nueva/#dinero/cobros"); pg.click("[data-cobroslist] [data-cobrorow=t-cp]"); pg.wait_for_selector("[data-cobrohoja]")   # montos visibles: sin PIN
         assert not errs, errs
     print("PASS test_editar")
 

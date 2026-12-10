@@ -3,7 +3,7 @@ import { previstoAnticipo } from "../calc/obras.js";
 import { esc, fdate, money, fold, addDays } from "../util.js";
 import { aceptacion, paquete, obraDe, visitaDe } from "../calc/comercial.js";
 import { OCULTO } from "../priv.js";
-import { abrirPin } from "./pin.js";
+import { abrirPin, avisoOcultos } from "./pin.js";
 import { editar, eliminar } from "./registros.js";
 import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js";
 import { formActividad, formCliente, formGasto, formCobro, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
@@ -134,7 +134,7 @@ function cotFicha(root, ctx, c) {
   on("[data-visgasto]", () => formGasto(ctx, { cotizacionId: c.id, categoria: "Transporte y combustible", descripcion: "Visita técnica COT " + (c.numero || "") }));
   on("[data-viscobro]", () => formCobro(ctx, { cotizacionId: c.id, clienteId: c.clienteId || null, tipo: "Visita técnica", estado: "Pendiente" }));
   const p = root.querySelector("[data-cotpdf]"); if (p) p.onclick = () => descargarCot(ctx, c);
-  const conPin = fn => () => { if (ctx.privado) { ctx.toast("El resumen lleva montos: ingresa tu PIN privado"); return abrirPin(ctx); } fn(); };
+  const conPin = fn => () => { if (ctx.privado) return avisoOcultos(ctx); fn(); };
   const pp = root.querySelector("[data-paqpdf]"); if (pp) pp.onclick = conPin(() => docs(ctx).paqPDF(c.paquete));
   const pc = root.querySelector("[data-paqcopy]"); if (pc) pc.onclick = conPin(() => { const t = docs(ctx).paqText(c.paquete); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => ctx.toast("Resumen copiado"), () => ctx.toast("No se pudo copiar")); });
 }

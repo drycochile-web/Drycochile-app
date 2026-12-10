@@ -2,7 +2,7 @@
 import { esc, fdate, money } from "../util.js";
 import { partidas, adicional, ordenarObras, previstoAnticipo } from "../calc/obras.js";
 import { OCULTO } from "../priv.js";
-import { abrirPin } from "./pin.js";
+import { abrirPin, avisoOcultos } from "./pin.js";
 import { docs } from "./cotizador.js";
 import { editar, hojaCobro, cambiar, aplicar } from "./registros.js";
 import { iniciarObra, terminarObra, agendarObra, plazoCot } from "../calc/edicion.js";
@@ -74,7 +74,7 @@ function ficha(root, ctx, o) {
   ${ro ? "" : `<div class="actgrid" style="margin-top:0">${o.estado === "Programada" ? `<button class="btn btn-pri" data-iniciar>Iniciar obra</button>` : ""}${o.estado !== "Terminada" ? `<button class="btn${o.estado === "Programada" ? "" : " btn-pri"}" data-terminar>Terminar obra</button>` : ""}<button class="btn" data-editarobra>Editar obra</button>${o.estado !== "Terminada" ? `<button class="btn" data-agendar="${esc(o.id)}">${o.inicio ? "Reagendar" : "Agendar inicio"}</button>` : ""}</div>
   ${o.estado !== "Terminada" ? `<div class="card pad" style="margin:0 var(--sp-4) var(--sp-3)"><label for="avance" style="display:flex;justify-content:space-between;font-weight:650"><span>Avance</span><span data-avancetxt>${+o.avance || 0} %</span></label><input id="avance" type="range" min="0" max="100" step="5" value="${+o.avance || 0}" data-avance></div>` : ""}`}
   <div class="ledger">
-    ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Ver con PIN privado</b></button>` : ""}
+    ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Mostrar</b></button>` : ""}
     <div class="row main"><span>Valor de la obra (neto)</span><b class="num" data-k="venta">${m(r.venta)}</b></div>
     <div class="row"><span>Costo real</span><b class="num" data-k="costo">${m(r.costo)}</b></div>
     <div class="row"><span>Ganancia${!P && r.venta ? `, ${pct(r.margen)}` : ""}</span><b class="num" data-k="gan" style="color:var(${P ? "--muted" : r.gan >= 0 ? "--ok" : "--bad"})">${m(r.gan)}</b></div>
@@ -124,7 +124,7 @@ function ficha(root, ctx, o) {
   });
   const av = root.querySelector("[data-avance]");
   if (av) { av.oninput = () => { root.querySelector("[data-avancetxt]").textContent = av.value + " %"; }; av.onchange = () => ctx.store.set("obras", o.id, { avance: +av.value }).catch(nog); }
-  const xo = root.querySelector("[data-xlsxobra]"); if (xo) xo.onclick = () => { if (ctx.privado) { ctx.toast("El Excel lleva montos: ingresa tu PIN privado"); return abrirPin(ctx); } docs(ctx).exportXlsx(o.id); };
+  const xo = root.querySelector("[data-xlsxobra]"); if (xo) xo.onclick = () => { if (ctx.privado) return avisoOcultos(ctx); docs(ctx).exportXlsx(o.id); };
   root.querySelectorAll("[data-acta]").forEach(b => b.onclick = () => { try { docs(ctx).actaPDF(o, b.dataset.acta); } catch (e) { ctx.toast("No se pudo crear el PDF"); } });
   const rv = root.querySelector("[data-revanual]"); if (rv) rv.onclick = () => formActividad(ctx, { tipo: "Revisión de obra", titulo: `Revisión anual, ${o.nombre || ""}`.trim(), obraId: o.id, clienteId: o.clienteId || null, direccion: [o.direccion, o.comuna].filter(Boolean).join(", ") || null });
   const rs = root.querySelector("[data-resena]"); if (rs) rs.addEventListener("click", () => setTimeout(() => ctx.store.set("obras", o.id, { resenaPedida: ctx.today }).catch(nog), 300));

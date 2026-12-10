@@ -3,7 +3,7 @@ import { esc, fdate, money } from "../util.js";
 import { renta, comisionFlow, pagoFijo, MESES_DINERO } from "../calc/dinero.js";
 import { parseRCV, cuadrar, gastoDesdeSII } from "../calc/sii.js";
 import { OCULTO } from "../priv.js";
-import { abrirPin } from "./pin.js";
+import { abrirPin, avisoOcultos } from "./pin.js";
 import { docs } from "./cotizador.js";
 import { editar, hojaCobro } from "./registros.js";
 import { formGasto, formCobro, openForm, parseMoney } from "./forms.js";
@@ -17,7 +17,7 @@ function cabecera(ctx, tab, m, conMes) {
   return `<div class="pagehead"><h1>Dinero</h1></div>
   <div class="chips tabs" role="tablist">${TABS.map(([k, n]) => `<button class="chip${k === tab ? " on" : ""}" role="tab" aria-selected="${k === tab}" data-tab="${k}">${n}</button>`).join("")}</div>
   ${conMes ? `<div class="mesbar"><label for="selmes">Mes</label><select id="selmes" data-mes>${meses.map(x => `<option value="${x}"${x === m ? " selected" : ""}>${esc(ctx.motor.mesLabel(x, true))}</option>`).join("")}</select></div>` : ""}
-  ${ctx.privado ? `<div class="ledger"><button class="row unlock" data-unlock><span>Montos ocultos</span><b>Ver con PIN privado</b></button></div>` : ""}`;
+  ${ctx.privado ? `<div class="ledger"><button class="row unlock" data-unlock><span>Montos ocultos</span><b>Mostrar</b></button></div>` : ""}`;
 }
 const fila = (lbl, k, v, m, extra = "", cls = "") => `<div class="row${cls}"><span>${esc(lbl)}${extra}</span><b class="num" data-k="${k}">${m(v)}</b></div>`;
 
@@ -232,7 +232,7 @@ export function vDinero(root, ctx, sub) {
   abrir("[data-irobra]", r => ctx.go("#obras/" + r.dataset.irobra));
   abrir("[data-gastorow],[data-gastopend]", r => { const g = ctx.store.byId("gastos", r.dataset.gastorow || r.dataset.gastopend); if (g && !ctx.ro) editar(ctx, "gastos", g); });
   const tc = root.querySelector("[data-todoscobros]"); if (tc) tc.onclick = () => { verTodosCobros = true; ctx.redraw(); };
-  const xb = root.querySelector("[data-xlsx]"); if (xb) xb.onclick = () => { if (ctx.privado) { ctx.toast("El Excel lleva montos: ingresa tu PIN privado"); return abrirPin(ctx); } docs(ctx).exportXlsx(null); };
+  const xb = root.querySelector("[data-xlsx]"); if (xb) xb.onclick = () => { if (ctx.privado) return avisoOcultos(ctx); docs(ctx).exportXlsx(null); };
   root.querySelectorAll("[data-nuevo]").forEach(b => b.onclick = () => ({ cobro: () => formCobro(ctx), gasto: () => formGasto(ctx), fijo: () => formFijo(ctx) })[b.dataset.nuevo]());
   root.querySelectorAll("[data-flowcom]").forEach(b => b.onclick = () => { const c = ctx.store.byId("cobros", b.dataset.flowcom); if (c) ctx.store.add("gastos", comisionFlow(ctx.motor, c, ctx.today)).then(() => ctx.toast("Comisión registrada como factura por recibir")).catch(nog); });
   root.querySelectorAll("[data-flowno]").forEach(b => b.onclick = () => ctx.store.set("cobros", b.dataset.flowno, { sinComision: true }).catch(nog));
