@@ -4,7 +4,7 @@ import { esc, fdate, money } from "../util.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
 import { openForm, parseMoney } from "./forms.js";
-import { sistemasPedido, catalogoPorProveedor, pedidosDesdeSeleccion, agregarABorradores, numLinea, totalPedido, nombreProveedor, telProveedor, textoProveedor, controlPedidos, compraDePedido, sobranteOps } from "../calc/pedidos.js";
+import { sistemasPedido, catalogoPorProveedor, proveedoresCatalogo, materialNuevo, pedidosDesdeSeleccion, agregarABorradores, numLinea, totalPedido, nombreProveedor, telProveedor, textoProveedor, controlPedidos, compraDePedido, sobranteOps } from "../calc/pedidos.js";
 
 const PILL = { Borrador: "warn", Pagado: "ok", Recibido: "" };
 const pct = x => Math.round(x * 100) + " %";
@@ -50,7 +50,7 @@ function armarPedido(ctx, o) {
 }
 
 /** Hoja con buscador: proveedores, marcas y productos con casilla. Lo marcado se mantiene al buscar. */
-function elegirProductos(ctx, { titulo, o, conSuperficie, boton, alElegir }) {
+function elegirProductos(ctx, { titulo, o, conSuperficie, boton, alElegir, pedidoId }) {
   const S = ctx.S, sel = new Set(), sis = sistemasPedido(S);
   const precio = n => (+n > 0 ? money(+n) + " c/IVA" : "sin precio");
   ctx.openSheet(`<h3>${esc(titulo)}</h3>
@@ -61,6 +61,7 @@ function elegirProductos(ctx, { titulo, o, conSuperficie, boton, alElegir }) {
       <div class="field"><label for="pk_ml">Metros lineales de sellos</label><input id="pk_ml" data-ml inputmode="decimal"></div>
       <div class="field"><label for="pk_mer">Merma (%)</label><input id="pk_mer" data-mer inputmode="decimal" value="10"></div>
       <small class="full meta">Con la superficie, cada producto trae la cantidad según su rendimiento, descontando la bodega. Sin superficie, va 1 de cada uno.</small></div></details>` : ""}
+    <button class="btn pickotro" type="button" data-otro>+ Producto de otro proveedor</button>
     <div class="picklist" data-picklista></div>
     <div class="pickfoot"><p class="err" data-err></p><button class="btn btn-pri btn-big" data-pickok disabled>Elige productos</button></div>`, (sh, close) => {
     const lista = sh.querySelector("[data-picklista]"), ok = sh.querySelector("[data-pickok]"), q = sh.querySelector("[data-buscar]");
@@ -68,10 +69,11 @@ function elegirProductos(ctx, { titulo, o, conSuperficie, boton, alElegir }) {
     const pintar = () => {
       const C = catalogoPorProveedor(S, q.value);
       lista.innerHTML = C.length ? C.map(g => `<section class="pickprov"><h4>${esc(g.proveedor)} <span class="mini">${g.marcas.reduce((s, m) => s + m.items.length, 0)}</span></h4>${g.marcas.map(mk => `<div class="pickmarca">${esc(mk.marca)}</div>${mk.items.map(m => `<label class="pickitem"><input type="checkbox" value="${esc(m.id)}"${sel.has(m.id) ? " checked" : ""}><span class="body"><span class="t">${esc(m.nombre)}</span><span class="d">${esc([m.unidad, precio(m.precio), +m.stock > 0 ? "en bodega " + deci(m.stock) : ""].filter(Boolean).join(" · "))}</span></span></label>`).join("")}`).join("")}</section>`).join("")
-        : `<p class="meta">No hay productos con «${esc(q.value)}». Agrégalos en Más → Materiales.</p>`;
+        : `<p class="meta">No hay productos con «${esc(q.value)}» en el catálogo. Usa «+ Producto de otro proveedor».</p>`;
       lista.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => { cb.checked ? sel.add(cb.value) : sel.delete(cb.value); pintarBoton(); });
     };
     q.oninput = pintar;
+    sh.querySelector("[data-otro]").onclick = () => otroProveedor(ctx, { o, nombre: q.value.trim(), pedidoId });
     const ss = sh.querySelector("[data-sis]"); if (ss) ss.onchange = () => { (S.materiales || []).filter(m => m.sistema === ss.value).forEach(m => sel.add(m.id)); ss.value = ""; pintar(); pintarBoton(); };
     let ocupado = false;
     ok.onclick = async () => {
@@ -134,7 +136,7 @@ export function hojaPedido(ctx, p0, o) {
     qa("[data-quitar]").forEach(b => b.onclick = () => { st.lineas.splice(+b.dataset.quitar, 1); render(sh); });
     on("[data-addprod]", async () => {
       const r = await guardar(sh); if (!r) return;
-      elegirProductos(ctx, { titulo: "Agregar productos al pedido", o, conSuperficie: false, boton: n => `Agregar ${n} ${n === 1 ? "producto" : "productos"}`,
+      elegirProductos(ctx, { titulo: "Agregar productos al pedido", o, pedidoId: p0.id, conSuperficie: false, boton: n => `Agregar ${n} ${n === 1 ? "producto" : "productos"}`,
         alElegir: async ids => {
           const p = ctx.store.byId("pedidos", p0.id) || p0, ya = new Set((p.lineas || []).map(l => l.materialId).filter(Boolean));
           const N = pedidosDesdeSeleccion(ctx.S, { obraId: o.id, ids, m2: o.m2 }), nuevas = N.flatMap(x => x.lineas).filter(l => !ya.has(l.materialId));
@@ -186,6 +188,47 @@ function preguntarCompra(ctx, gastoId, total) {
       };
     }, () => res(false));
   });
+}
+
+/** Producto de un proveedor que no está en el catálogo (o de otro proveedor para un producto que ya tienes).
+   Se guarda en el catálogo si se quiere, y va al borrador de ese proveedor en la obra, o al pedido abierto. */
+function otroProveedor(ctx, { o, nombre, pedidoId }) {
+  const provs = proveedoresCatalogo(ctx.S), unidades = ["unidad", "tineta", "kg", "litro", "galón", "cartucho", "rollo", "m²", "saco", "caja", "kit"];
+  openForm(ctx, { titulo: "Producto de otro proveedor", guardar: pedidoId ? "Agregar al pedido" : "Agregar al pedido de ese proveedor",
+    values: { nombre, cantidad: 1, guardarCat: "Sí", unidad: "unidad" },
+    fields: [
+      { k: "nombre", l: "Producto", t: "text", req: 1, full: 1 },
+      { k: "proveedor", l: "Proveedor", t: "text", req: 1, full: 1, hint: provs.length ? "Escribe uno nuevo o uno que ya tienes: " + provs.map(x => x.nombre).join(", ") : "" },
+      { k: "telefono", l: "Teléfono del proveedor (opcional)", t: "tel", hint: "Para enviarle el pedido por WhatsApp" },
+      { k: "marca", l: "Marca", t: "text" },
+      { k: "unidad", l: "Unidad", t: "select", o: unidades },
+      { k: "precio", l: "Precio por unidad, con IVA", t: "money" },
+      { k: "cantidad", l: "Cantidad", t: "number" },
+      { k: "guardarCat", l: "¿Guardar en el catálogo de materiales?", t: "select", o: ["Sí", "No"], hint: "Así queda en el buscador para los próximos pedidos" },
+    ],
+    onSave: async out => {
+      const conocido = provs.find(x => x.nombre.toLowerCase() === String(out.proveedor || "").trim().toLowerCase());
+      const m = materialNuevo({ ...out, proveedor: conocido ? conocido.contacto : out.proveedor });
+      if (!m.nombre) return "Falta: Producto";
+      const cant = Math.max(0, +out.cantidad || 0) || 1;
+      const mid = out.guardarCat === "Sí" ? await ctx.store.add("materiales", m) : null;
+      const linea = { materialId: mid, nombre: m.nombre, unidad: m.unidad, necesaria: null, bodega: 0, cantidad: cant, precio: m.precio || 0 };
+      if (pedidoId) {
+        const p = ctx.store.byId("pedidos", pedidoId), data = { lineas: [...(p.lineas || []), linea] };
+        if (!String(p.proveedor || "").trim()) data.proveedor = m.proveedor || "";
+        data.total = totalPedido(data);
+        await ctx.store.set("pedidos", pedidoId, data);
+        setTimeout(() => hojaPedido(ctx, ctx.store.byId("pedidos", pedidoId), o), 0);
+        return;
+      }
+      const nuevo = { obraId: o.id, proveedor: m.proveedor || "", estado: "Borrador", sistema: null, lineas: [linea] }; nuevo.total = totalPedido(nuevo);
+      const { actualizar, crear } = agregarABorradores(ctx.S, o.id, [nuevo]);
+      let id = null;
+      for (const u of actualizar) { await ctx.store.set("pedidos", u.id, u.data); id = u.id; }
+      for (const c of crear) id = await ctx.store.add("pedidos", c);
+      ctx.toast(mid ? "Producto agregado al pedido y guardado en el catálogo" : "Producto agregado al pedido");
+      setTimeout(() => hojaPedido(ctx, ctx.store.byId("pedidos", id), o), 0);
+    } });
 }
 
 function textoHoja(ctx, p, o) {

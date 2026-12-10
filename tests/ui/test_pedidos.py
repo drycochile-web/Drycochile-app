@@ -121,6 +121,22 @@ def main():
         pg.click("[data-pickok]"); pg.wait_for_selector("[data-pedhoja] [data-q]")
         v = st(f"() => window.__dn.byId('pedidos','{dos['id']}')")
         assert [l["materialId"] for l in v["lineas"]] == ["t-mat-prim", "t-mat-solid", "t-mat-memb"] and v["total"] == 157000 + 3 * 100000, v   # 5 necesarias − 2 en bodega (el sobrante que se recibió antes)
+        # producto de otro proveedor: queda en el catálogo y en un pedido nuevo de ese proveedor
+        cerrar(); pg.click("[data-armarpedido]"); pg.wait_for_selector("[data-buscar]"); pg.fill("[data-buscar]", "Rodillo Especial Prueba")
+        assert "otro proveedor" in pg.locator("[data-picklista]").inner_text()
+        pg.click("[data-otro]"); pg.wait_for_selector("form [name=proveedor]"); assert pg.input_value("[name=nombre]") == "Rodillo Especial Prueba"
+        pg.fill("[name=proveedor]", "Ferretería Prueba"); pg.fill("[name=telefono]", "+56 9 8765 4321"); pg.fill("[name=precio]", "4990"); pg.fill("[name=cantidad]", "2")
+        pg.click("[data-guardar]"); pg.wait_for_selector("[data-pedhoja] [data-q]")
+        m = st("() => window.__dn.state.materiales.find(x => x.nombre === 'Rodillo Especial Prueba')")
+        assert m and m["proveedor"] == "Ferretería Prueba (+56 9 8765 4321)" and m["precio"] == 4990, m
+        f = [x for x in peds() if x["proveedor"].startswith("Ferretería Prueba")]
+        assert len(f) == 1 and f[0]["total"] == 9980 and f[0]["lineas"][0]["materialId"] == m["id"], f
+        # con un proveedor que ya existe (aunque se escriba distinto) va a su borrador, sin guardar en el catálogo
+        cerrar(); pg.click("[data-armarpedido]"); pg.wait_for_selector("[data-buscar]"); pg.click("[data-otro]"); pg.wait_for_selector("form [name=proveedor]")
+        pg.fill("[name=nombre]", "Huincha Prueba"); pg.fill("[name=proveedor]", "proveedor dos"); pg.fill("[name=precio]", "3000"); pg.select_option("[name=guardarCat]", "No")
+        pg.click("[data-guardar]"); pg.wait_for_selector("[data-pedhoja] [data-q]")
+        v = st(f"() => window.__dn.byId('pedidos','{dos['id']}')"); assert v["lineas"][-1]["nombre"] == "Huincha Prueba" and v["lineas"][-1]["materialId"] is None, v
+        assert not st("() => window.__dn.state.materiales.some(x => x.nombre === 'Huincha Prueba')")
         assert not errs, errs
         b.close()
     srv.shutdown()

@@ -300,3 +300,4 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .pickfoot{position:sticky;bottom:calc(-1 * var(--sp-5));background:var(--surface);padding:var(--sp-2) 0 var(--sp-3);margin-top:var(--sp-2)}
 .pickopc summary::after{content:"▾";margin-left:6px;color:var(--muted)}
 .pickopc[open] summary::after{content:"▴"}
+.pickotro{width:100%;margin:0 0 var(--sp-2)}

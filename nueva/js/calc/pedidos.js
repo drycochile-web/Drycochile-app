@@ -168,3 +168,16 @@ export function agregarABorradores(S, obraId, nuevos) {
   }
   return { actualizar, crear };
 }
+
+/** Proveedores del catálogo (nombre corto y el contacto más completo), sin «Sin proveedor». */
+export function proveedoresCatalogo(S) {
+  return catalogoPorProveedor(S, "").filter(g => g.proveedor !== SIN_PROV).map(g => ({ nombre: g.proveedor, contacto: g.contacto }));
+}
+
+/** Producto de otro proveedor para guardar en el catálogo. El teléfono va dentro del proveedor, como en el resto del catálogo. */
+export function materialNuevo({ nombre, proveedor, telefono, marca, unidad, precio }) {
+  const prov = String(proveedor || "").trim(), tel = String(telefono || "").trim();
+  return { nombre: String(nombre || "").trim(), proveedor: (tel && !prov.includes(tel) ? `${prov} (${tel})` : prov) || null,
+    marca: String(marca || "").trim() || null, unidad: unidad || "unidad", precio: Math.round(num(precio)) || null,
+    categoria: "Otros", sistema: "General", stock: 0, minimo: 0 };
+}

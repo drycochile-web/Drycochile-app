@@ -143,3 +143,14 @@ test("agregarABorradores: suma al borrador del mismo proveedor en la obra y crea
   assert.equal(actualizar[0].data.total, 257882);
   assert.deepEqual(crear.map(p => p.proveedor), ["Proveedor Dos"]);   // el de Proveedor Dos ya está pagado: va uno nuevo
 });
+
+import { materialNuevo, proveedoresCatalogo } from "../../nueva/js/calc/pedidos.js";
+test("materialNuevo: producto de otro proveedor listo para el catálogo; el teléfono queda en el proveedor para WhatsApp", () => {
+  const m = materialNuevo({ nombre: " Rodillo Prueba ", proveedor: "Ferretería Prueba", telefono: "+56 9 8765 4321", marca: "", unidad: "unidad", precio: 4990 });
+  assert.deepEqual(m, { nombre: "Rodillo Prueba", proveedor: "Ferretería Prueba (+56 9 8765 4321)", marca: null, unidad: "unidad", precio: 4990, categoria: "Otros", sistema: "General", stock: 0, minimo: 0 });
+  assert.equal(telProveedor(m.proveedor), "56987654321");
+  assert.equal(materialNuevo({ nombre: "X", proveedor: "Proveedor Uno (Ana, +56 9 1234 5678)", telefono: "" }).proveedor, "Proveedor Uno (Ana, +56 9 1234 5678)");
+});
+test("proveedoresCatalogo: nombres cortos sin repetir, con el contacto más completo", () => {
+  assert.deepEqual(proveedoresCatalogo({ materiales: CAT }), [{ nombre: "Proveedor Dos", contacto: "Proveedor Dos" }, { nombre: "Proveedor Uno", contacto: "Proveedor Uno (Ana, +56 9 1234 5678)" }]);
+});
