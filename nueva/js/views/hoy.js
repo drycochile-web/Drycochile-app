@@ -33,7 +33,7 @@ function accion(ctx, a) {
   if (a.tipo === "cobroVisita") return `<span class="act acts2"><button class="btn" data-cv="Sí" data-id="${esc(a.id)}">Sí</button><button class="btn" data-cv="No" data-id="${esc(a.id)}">No</button></span>`;
   if (a.tipo === "cobro") { const u = waCobro(S, M, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""; }
   if (a.tipo === "cotFria") { const u = waCot(S, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : `<a class="btn act" href="#comercial/cotizaciones/${esc(a.id)}">Ver</a>`; }
-  if (a.tipo === "obraCosto" || a.tipo === "faltaPrevisto") return `<a class="btn act" href="#obras/${esc(a.id)}">Ver</a>`;
+  if (a.tipo === "obraCosto" || a.tipo === "faltaPrevisto" || a.tipo === "pedido") return `<a class="btn act" href="#obras/${esc(a.id)}">Ver</a>`;
   if (a.tipo === "solicitud") return `<a class="btn act" href="#comercial/solicitudes/${esc(a.id)}">Atender</a>`;
   if (a.tipo === "gastoSinObra") return `<a class="btn act" href="#dinero/gastos">Revisar</a>`;
   if (a.tipo === "cotVence") { const u = waCot(S, a); return `<span class="act actsw">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : ""}<button class="btn" data-cotext="${esc(a.id)}">+10 días</button><button class="btn" data-cotsr="${esc(a.id)}">Sin respuesta</button></span>`; }
@@ -44,7 +44,7 @@ function accion(ctx, a) {
 }
 
 const maxG = n => n > 6 ? 1 : n > 4 ? 2 : 3;   /* con muchos tipos de aviso, menos filas por tipo: la lista sigue cabiendo en la pantalla */
-const NOMBRE = { cotVence: ["cotización", "cotizaciones"], factura: ["factura", "facturas"], fijo: ["gasto fijo", "gastos fijos"], flow: ["comisión", "comisiones"], cierre: ["obra", "obras"], sinObra: ["proyecto", "proyectos"], clima: ["obra", "obras"], opciones: ["grupo", "grupos"], solicitud: ["solicitud", "solicitudes"], cotFria: ["cotización", "cotizaciones"], cobroVisita: ["visita", "visitas"], cobro: ["cobro", "cobros"], obraCosto: ["obra", "obras"], faltaPrevisto: ["obra", "obras"] };
+const NOMBRE = { pedido: ["obra", "obras"], cotVence: ["cotización", "cotizaciones"], factura: ["factura", "facturas"], fijo: ["gasto fijo", "gastos fijos"], flow: ["comisión", "comisiones"], cierre: ["obra", "obras"], sinObra: ["proyecto", "proyectos"], clima: ["obra", "obras"], opciones: ["grupo", "grupos"], solicitud: ["solicitud", "solicitudes"], cotFria: ["cotización", "cotizaciones"], cobroVisita: ["visita", "visitas"], cobro: ["cobro", "cobros"], obraCosto: ["obra", "obras"], faltaPrevisto: ["obra", "obras"] };
 /* qué avisos se ven en Hoy: por defecto solo lo urgente; se recuerda mientras la app está abierta */
 const FILTROS = [["urgente", "Urgente"], ["todo", "Todo"], ["solicitudes", "Solicitudes"], ["cotizaciones", "Cotizaciones"], ["obras", "Obras"], ["cobros", "Cobros"], ["gastos", "Gastos"]];
 let FILTRO = "urgente";

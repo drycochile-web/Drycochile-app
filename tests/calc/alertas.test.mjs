@@ -74,3 +74,14 @@ test("solicitudes nuevas: garantía y filtración activa primero, como la app ac
   assert.equal(A[0].nivel, "bad"); assert.equal(A[1].nivel, "bad"); assert.equal(A[2].nivel, "warn");
   assert.match(A[0].titulo, /Garantía/);
 });
+
+test("pedido de materiales sin pagar en obra activa alerta warn; pagado u obra terminada no", async () => {
+  const { CATEGORIA } = await import("../../nueva/js/calc/alertas.js");
+  const S = base(); S.obras.push({ id: "o9", nombre: "Obra Pedido", estado: "Programada", costoPrevisto: 100 });
+  S.pedidos = [{ id: "p1", obraId: "o9", estado: "Borrador" }];
+  const a = alertas(makeMotor(S, { today: T }), T).find(x => x.tipo === "pedido");
+  assert.deepEqual(a && { nivel: a.nivel, titulo: a.titulo, ruta: a.ruta, id: a.id }, { nivel: "warn", titulo: "Pedido de materiales sin pagar · Obra Pedido", ruta: "#obras/o9", id: "o9" });
+  S.pedidos[0].estado = "Pagado"; assert.ok(!tipos(S).some(x => x.startsWith("pedido")));
+  S.pedidos[0].estado = "Borrador"; S.obras[0].estado = "Terminada"; assert.ok(!tipos(S).some(x => x.startsWith("pedido")));
+  assert.equal(CATEGORIA.pedido, "obras");
+});

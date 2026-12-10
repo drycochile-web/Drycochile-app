@@ -1,0 +1,118 @@
+"""Pedidos de materiales en la ficha de obra (pedido de Nicolás, 09-12-2026): armar con lista sugerida, editar cantidades y
+precios, línea libre, texto para el proveedor, confirmar pago (crea la compra), editar pagado (pregunta por la compra),
+recibir con sobrante a bodega, eliminar sin borrar la compra y aviso en Hoy."""
+import json, hashlib
+from playwright.sync_api import sync_playwright
+from helpers import serve, data, open_app, with_all
+
+# catálogo inventado (el repo es público)
+MATS = [
+    {"id": "t-mat-memb", "nombre": "Membrana Prueba", "unidad": "tineta", "precio": 100000, "rendimiento": 15, "rendUnidad": "m²", "sistema": "Sistema Prueba UI", "proveedor": "Proveedor Uno (Ana, +56 9 1234 5678)", "stock": 1},
+    {"id": "t-mat-prim", "nombre": "Imprimante Prueba", "unidad": "unidad", "precio": 50000, "rendimiento": 50, "rendUnidad": "m²", "sistema": "Sistema Prueba UI", "proveedor": "Proveedor Dos", "stock": 0},
+    {"id": "t-mat-sello", "nombre": "Sellador Prueba", "unidad": "cartucho", "precio": 6000, "rendimiento": 10, "rendUnidad": "ml", "sistema": "General", "proveedor": "Proveedor Uno (Ana, +56 9 1234 5678)", "stock": 2},
+]
+
+def main():
+    srv, base = serve(); D = with_all(data()); calls = []
+    D["materiales"] += [dict(m) for m in MATS]
+    o = next(x for x in D["obras"] if x["id"] == "t-obra"); o.update({"m2": 68, "costoPrevisto": 1000000, "moPrevista": 400000})
+    D["pedidos"] = []
+    PIN = "2468"; next(x for x in D["config"] if x["id"] == "privado")["hash"] = hashlib.sha256(("drycochile:" + PIN).encode()).hexdigest()
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx, pg, errs = open_app(b, base, D, calls, width=390)
+        st = lambda js: pg.evaluate(js)
+        cerrar = lambda: pg.evaluate("() => { const d = document.querySelector('#layer [data-close]'); if (d) d.click(); }")
+        peds = lambda: st("() => (window.__dn.state.pedidos || []).filter(x => x.obraId === 't-obra')")
+        pg.goto(base + "/nueva/#obras/t-obra"); pg.wait_for_selector("[data-armarpedido]")
+        assert "Sin pedidos" in pg.locator("#view").inner_text()
+        # con montos ocultos, el pedido pide el PIN privado
+        pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
+
+        # armar: sistema, m², ml y merma → un borrador por proveedor
+        pg.click("[data-armarpedido]"); pg.wait_for_selector("form [name=sistema]")
+        assert pg.input_value("[name=m2]") == "68" and pg.input_value("[name=merma]") == "10"
+        pg.select_option("[name=sistema]", "Sistema Prueba UI"); pg.fill("[name=ml]", "40"); pg.click("[data-guardar]"); pg.wait_for_timeout(500)
+        P = peds()   # además de los de prueba, entran los selladores «General» por ml del catálogo de referencia
+        uno = next(x for x in P if x["proveedor"].startswith("Proveedor Uno")); dos = next(x for x in P if x["proveedor"] == "Proveedor Dos")
+        q = {l["materialId"]: l["cantidad"] for x in (uno, dos) for l in x["lineas"]}
+        assert q == {"t-mat-memb": 4, "t-mat-prim": 2, "t-mat-sello": 3}, q   # 68×1,1/15=5−1 · 68×1,1/50=2 · 40×1,1/10=5−2
+        assert all(x["estado"] == "Borrador" and x["sistema"] == "Sistema Prueba UI" for x in P) and uno["total"] == 418000, uno
+        assert all(any(l["cantidad"] > 0 or l["necesaria"] is None for l in x["lineas"]) for x in P), P   # nada cubierto del todo por la bodega
+        assert pg.locator("[data-pedido]").count() == len(P)
+        assert pg.locator("[data-pedctl]").count() == 1
+
+        # editar cantidad y precio: total al momento y guardado
+        pg.click(f"[data-pedido='{uno['id']}']"); pg.wait_for_selector("[data-pedhoja] [data-q]")
+        i = next(k for k, l in enumerate(uno["lineas"]) if l["materialId"] == "t-mat-memb")
+        pg.fill(f"[data-q='{i}']", "5"); pg.fill(f"[data-pr='{i}']", "95000")
+        assert pg.locator("[data-pedtotal]").inner_text().strip() == "$493.000", pg.locator("[data-pedtotal]").inner_text()
+        # línea libre con decimales
+        pg.click("[data-addlibre]"); pg.fill("[data-ln]", "Rodillo Prueba"); n = len(uno["lineas"])
+        pg.fill(f"[data-q='{n}']", "2,5"); pg.fill(f"[data-pr='{n}']", "4000")
+        assert pg.locator("[data-pedtotal]").inner_text().strip() == "$503.000"
+        pg.click("[data-pedguardar]"); pg.wait_for_timeout(400)
+        u = st(f"() => window.__dn.byId('pedidos','{uno['id']}')")
+        assert u["total"] == 503000 and any(l["nombre"] == "Rodillo Prueba" and l["cantidad"] == 2.5 for l in u["lineas"]), u
+
+        # texto para el proveedor: cantidades y dirección, con WhatsApp porque tiene teléfono
+        pg.click("[data-pedtexto]"); pg.wait_for_selector("[data-txt]")
+        t = pg.input_value("[data-txt]")
+        assert "Drycochile" in t and "5 tineta Membrana Prueba" in t and "2,5 Rodillo Prueba" in t and "Calle Falsa 123, Ñuñoa" in t and "$" not in t, t
+        assert "wa.me/56912345678" in pg.get_attribute("[data-wa]", "href")
+        cerrar(); pg.goto(base + "/nueva/#hoy"); pg.wait_for_timeout(300)
+
+        # aviso en Hoy mientras hay borradores
+        pg.click("[data-fa=obras]"); pg.wait_for_timeout(200)
+        assert "Pedido de materiales sin pagar · Obra Prueba" in pg.locator("#view").inner_text(), pg.locator("#view").inner_text()[:1500]
+
+        # proveedor sin teléfono: sin botón de WhatsApp
+        pg.goto(base + "/nueva/#obras/t-obra"); pg.wait_for_selector(f"[data-pedido='{dos['id']}']")
+        pg.click(f"[data-pedido='{dos['id']}']"); pg.wait_for_selector("[data-pedtexto]"); pg.click("[data-pedtexto]"); pg.wait_for_selector("[data-txt]")
+        assert pg.locator("[data-wa]").count() == 0 and pg.locator("[data-copiar]").count() == 1
+
+        # confirmar pago: crea la compra de Materiales en la obra
+        cerrar(); ng = st("() => window.__dn.state.gastos.length")
+        pg.goto(base + "/nueva/#obras/t-obra"); pg.wait_for_selector(f"[data-pedido='{uno['id']}']")
+        pg.click(f"[data-pedido='{uno['id']}']"); pg.wait_for_selector("[data-pedpagar]"); pg.click("[data-pedpagar]")
+        pg.wait_for_selector("form [name=total]"); assert pg.input_value("[name=total]") == "$503.000"
+        pg.fill("[name=folio]", "777"); pg.click("[data-guardar]"); pg.wait_for_timeout(500)
+        assert st("() => window.__dn.state.gastos.length") == ng + 1
+        g = st("() => window.__dn.state.gastos.slice(-1)[0]")
+        assert g["categoria"] == "Materiales" and g["obraId"] == "t-obra" and g["total"] == 503000 and g["proveedor"] == "Proveedor Uno" and g["folio"] == "777" and g["pedidoId"] == uno["id"], g
+        assert g["monto"] == round(503000 / 1.19) or abs(g["monto"] - 503000 / 1.19) <= 1, g
+        u = st(f"() => window.__dn.byId('pedidos','{uno['id']}')"); assert u["estado"] == "Pagado" and u["gastoId"] == g["id"], u
+
+        # editar un pedido pagado: pregunta si actualiza la compra
+        pg.click(f"[data-pedido='{uno['id']}']"); pg.wait_for_selector("[data-pedhoja] [data-q]")
+        pg.fill(f"[data-q='{i}']", "4"); pg.click("[data-pedguardar]"); pg.wait_for_selector("[data-si]")
+        pg.click("[data-si]"); pg.wait_for_timeout(400)
+        g2 = st(f"() => window.__dn.byId('gastos','{g['id']}')"); assert g2["total"] == 408000, g2
+
+        # recibir con sobrante: suma al stock
+        pg.wait_for_selector("[data-pedrecibido]"); pg.click("[data-pedrecibido]"); pg.wait_for_selector("[data-sob='t-mat-memb']")
+        pg.fill("[data-sob='t-mat-memb']", "1"); pg.click("[data-guardar]"); pg.wait_for_timeout(400)
+        assert st("() => window.__dn.byId('materiales','t-mat-memb').stock") == 2
+        assert st(f"() => window.__dn.byId('pedidos','{uno['id']}').estado") == "Recibido"
+
+        # eliminar un pedido pagado: la compra se mantiene
+        pg.click(f"[data-pedido='{uno['id']}']"); pg.wait_for_selector("[data-pedborrar]"); pg.click("[data-pedborrar]")
+        assert "se mantiene" in pg.locator(".sheet").inner_text()
+        pg.click("[data-si]"); pg.wait_for_timeout(400)
+        assert st(f"() => window.__dn.byId('pedidos','{uno['id']}')") is None
+        assert st(f"() => window.__dn.byId('gastos','{g['id']}')") is not None
+
+        # pedido vacío sin lista sugerida + producto del catálogo
+        pg.click("[data-armarpedido]"); pg.wait_for_selector("form [name=sistema]"); pg.click("[data-guardar]"); pg.wait_for_selector("[data-pedhoja] [data-addmat]")
+        pg.select_option("[data-addmat]", "t-mat-prim"); pg.wait_for_selector("[data-q='0']")
+        assert pg.input_value("[data-prov]") == "Proveedor Dos"
+        pg.click("[data-pedguardar]"); pg.wait_for_timeout(300)
+        v = [x for x in peds() if x["proveedor"] == "Proveedor Dos" and x["id"] != dos["id"]]
+        assert len(v) == 1 and v[0]["total"] == 50000, v
+
+        assert not errs, errs
+        b.close()
+    srv.shutdown()
+    print("PASS test_pedidos")
+
+main()

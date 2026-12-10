@@ -1,6 +1,7 @@
 /* Alertas y cifras de la pestaña Hoy. Usa el motor (mismas reglas que la app actual). */
 import { addDays, money } from "../util.js";
 import { obraDe } from "./comercial.js";
+import { pedidosSinPagar } from "./pedidos.js";
 
 const ORD = { bad: 0, warn: 1, info: 2 };
 const dias = (desde, hasta) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5);
@@ -13,7 +14,7 @@ const solPrio = r => { const t = solTipo(r); return t === "Garantía (postventa)
 /* Urgente: lo rojo, lo que vence en estos días (cotización por vencer, pronóstico de un inicio) y las solicitudes sin atender. */
 export const esUrgente = a => a.nivel === "bad" || a.tipo === "cotVence" || a.tipo === "clima" || a.tipo === "solicitud";
 /* categorías para filtrar los avisos de Hoy */
-export const CATEGORIA = { solicitud: "solicitudes", cotVence: "cotizaciones", cotFria: "cotizaciones", opciones: "cotizaciones", sinObra: "obras", faltaPrevisto: "obras", obraCosto: "obras", clima: "obras", cierre: "obras", cobro: "cobros", cobroVisita: "cobros", flow: "cobros", factura: "gastos", fijo: "gastos", gastoSinObra: "gastos" };
+export const CATEGORIA = { solicitud: "solicitudes", cotVence: "cotizaciones", cotFria: "cotizaciones", opciones: "cotizaciones", sinObra: "obras", faltaPrevisto: "obras", obraCosto: "obras", clima: "obras", cierre: "obras", pedido: "obras", cobro: "cobros", cobroVisita: "cobros", flow: "cobros", factura: "gastos", fijo: "gastos", gastoSinObra: "gastos" };
 export const cotValidez = c => +(c.validez || (c.pdf && c.pdf.validez) || 20);
 export function alertas(M, today) {
   const S = M.S, out = [];
@@ -79,6 +80,8 @@ export function alertas(M, today) {
     if (a.tipo !== "Visita técnica" || !a.hecho || !a.fecha || a.fecha < desde || a.fecha > today) continue;
     if (!a.cobroVisita || a.cobroVisita === "Sin definir") add("info", "cobroVisita", "¿Cobraste la visita?", a.titulo || "", "#agenda/" + a.id, a.id);
   }
+
+  for (const { obra, n } of pedidosSinPagar(S)) add("warn", "pedido", `Pedido de materiales sin pagar · ${obra.nombre || "obra"}`, n === 1 ? "Confírmalo cuando lo pagues" : `${n} pedidos en borrador`, "#obras/" + obra.id, obra.id);
 
   const sinObra = S.gastos.filter(g => !g.obraId && !g.cotizacionId && (g.categoria === "Materiales" || g.categoria === "Mano de obra"));
   if (sinObra.length) add("info", "gastoSinObra", `${sinObra.length} ${sinObra.length === 1 ? "gasto" : "gastos"} de materiales o mano de obra sin obra`, "Asígnalos para que el costo de cada obra sea real", "#dinero/gastos");

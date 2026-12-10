@@ -7,6 +7,7 @@ import { docs } from "./cotizador.js";
 import { editar, hojaCobro, cambiar, aplicar } from "./registros.js";
 import { iniciarObra, terminarObra, agendarObra, plazoCot } from "../calc/edicion.js";
 import { openForm } from "./forms.js";
+import { seccionPedidos, enlazarPedidos } from "./pedidos.js";
 import { formGasto, formCobro, formActividad, formPrevisto, formManoObra, formAdicional, formBitacora, formFoto } from "./forms.js";
 
 const RESENA_URL = "https://search.google.com/local/writereview?placeid=ChIJS-vVZ-v5568RS-foBlQcE-k";
@@ -83,6 +84,7 @@ function ficha(root, ctx, o) {
   <div class="card pad" data-nivel="${p.nivel}">${p.prev ? barra("Materiales y otros", p.real.mat, p.prev.mat, P) + barra("Mano de obra", p.real.mo, p.prev.mo, P) + barra("Total", p.real.tot, p.prev.tot, P) + (ro ? "" : `<button class="btn" data-previsto style="margin-top:8px">Cambiar costo previsto</button>`)
       : `<div class="warnbox"><span>Falta el costo previsto. Escríbelo para controlar el gasto de la obra.</span></div>${ro ? "" : `<button class="btn btn-pri" data-previsto style="margin-top:10px">Escribir costo previsto</button>`}${barra("Gastado hasta ahora", p.real.tot, 0, P)}`}</div>
   ${ro ? "" : `<div class="actgrid">${[["gasto", "Gasto"], ["mo", "Mano de obra"], ["cobro", "Cobro"], ["adicional", "Adicional"], ["bitacora", "Bitácora"], ["foto", "Foto"]].map(([k, n]) => `<button class="btn" data-add="${k}">+ ${n}</button>`).join("")}</div>`}
+  ${seccionPedidos(ctx, o)}
   ${(o.adicionales || []).length ? `<div class="sec">Adicionales</div><div class="list">${o.adicionales.map(a => `<div class="item"><div class="body"><div class="t">${esc(a.desc)}</div><div class="d">${esc(fdate(a.fecha))}</div></div><b class="act num">${m(a.neto)}</b></div>`).join("")}</div>` : ""}
   <div class="sec">Cobros</div><div class="list">${cobros.length ? cobros.map(c => { const pag = c.estado === "Pagado"; const u = !pag && !ro ? cobWa(c) : ""; return `<div class="item" role="button" tabindex="0" data-cobrorow="${esc(c.id)}"><div class="mark" style="background:var(${pag ? "--ok" : "--warn"})"></div><div class="body"><div class="t">${esc(c.tipo || "Cobro")}</div><div class="d">${pag ? "Pagado " + esc(fdate(c.fecha)) : "Pendiente" + (c.vence ? ", esperado " + esc(fdate(c.vence)) : "")}${c.documento ? ", folio " + esc(c.documento) : ""}</div></div><div class="act" style="text-align:right"><b class="num">${m(c.monto)}</b>${u ? `<br><a class="link" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""}</div></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Sin cobros registrados.</div></div></div>`}</div>
   <div class="sec">Gastos <span class="mini">${r.G.length}</span></div><div class="list">${r.G.length ? r.G.slice().reverse().map(x => { const gd = (S.gastos || []).find(z => z.id === x.id) || {}; return `<div class="item" role="button" tabindex="0" data-gasto="${esc(x.id)}" data-gastorow="${esc(x.id)}"><div class="body"><div class="t">${esc(x.quien || x.cat)}</div><div class="d">${esc([fdate(x.fecha), x.cat, x.desc].filter(Boolean).join(", "))}${gd.foto ? ` <a class="link" href="#" data-verfoto="${esc(gd.foto)}">Ver boleta</a>` : ""}</div></div><b class="act num">${m(x.total)}</b></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos todavía.</div></div></div>`}</div>
@@ -100,6 +102,7 @@ function ficha(root, ctx, o) {
   root.querySelectorAll("[data-previsto]").forEach(b => b.onclick = () => formPrevisto(ctx, o));
   const A = { gasto: () => formGasto(ctx, { obraId: o.id }), mo: () => formManoObra(ctx, o), cobro: () => formCobro(ctx, { obraId: o.id, estado: "Pendiente" }), adicional: () => formAdicional(ctx, o, adicional), bitacora: () => formBitacora(ctx, o), foto: () => formFoto(ctx, o) };
   root.querySelectorAll("[data-add]").forEach(b => b.onclick = () => A[b.dataset.add]());
+  enlazarPedidos(root, ctx, o);
   root.querySelectorAll("[data-cie]").forEach(cb => cb.onchange = () => { const c = { ...(o.cierre || {}) }; if (cb.checked) c[cb.dataset.cie] = ctx.today; else delete c[cb.dataset.cie]; ctx.store.set("obras", o.id, { cierre: c }).catch(nog); });
   const abrir = (sel, fn) => root.querySelectorAll(sel).forEach(r => { const go = e => { if (e.target.closest("a,button")) return; fn(r); }; r.onclick = go; r.onkeydown = e => { if (e.key === "Enter") go(e); }; });
   abrir("[data-cobrorow]", r => { const c = ctx.store.byId("cobros", r.dataset.cobrorow); if (c) hojaCobro(ctx, c); });
