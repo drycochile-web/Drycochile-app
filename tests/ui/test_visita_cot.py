@@ -34,6 +34,14 @@ def main():
         assert len(g) == 1 and g[0]["cotizacionId"] == "t-vis" and not g[0].get("obraId") and g[0]["categoria"] == "Transporte y combustible", g
         t = pg.inner_text("[data-visita]")
         assert "Peaje Prueba" in t and "$150.000" in t and "$30.000" in t and "$120.000" in t, t   # cobrado neto, gastos netos (10.000 + 20.000) y resultado
+        # los gastos y cobros de la visita se corrigen desde aquí (pedido de Nicolás, 10-12-2026)
+        assert pg.locator("[data-visita] [data-visgastorow]").count() == 2 and pg.locator("[data-visita] [data-viscobrorow]").count() == 1
+        pg.click("[data-visita] [data-visgastorow=t-gvis]"); pg.wait_for_selector("form [name=total]")
+        pg.fill("[name=total]", "35700"); pg.click("[data-guardar]"); pg.wait_for_timeout(300)
+        assert ev("() => window.__dn.byId('gastos','t-gvis').total") == 35700
+        pg.click("[data-visita] [data-viscobrorow=t-cobvis]"); pg.wait_for_selector("[data-cobrohoja]")
+        assert "178.500" in pg.inner_text("[data-cobrohoja]")
+        pg.evaluate("() => { const d = document.querySelector('#layer [data-close]'); if (d) d.click(); }")
         # desde la agenda de la visita se llega a sus gastos
         pg.goto(base + "/nueva/#agenda/a/t-agvis"); pg.wait_for_selector("a[data-visgastos]")
         assert pg.locator("a[data-visgastos]").get_attribute("href") == "#comercial/cotizaciones/t-vis"

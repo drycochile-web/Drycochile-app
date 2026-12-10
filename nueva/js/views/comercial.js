@@ -4,7 +4,7 @@ import { esc, fdate, money, fold, addDays } from "../util.js";
 import { aceptacion, paquete, obraDe, visitaDe } from "../calc/comercial.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin, avisoOcultos } from "./pin.js";
-import { editar, eliminar } from "./registros.js";
+import { editar, eliminar, hojaCobro } from "./registros.js";
 import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js";
 import { formActividad, formCliente, formGasto, formCobro, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
@@ -117,7 +117,8 @@ function cotFicha(root, ctx, c) {
   ${vis ? `<div data-visita><div class="sec">Visita técnica <span class="mini">no es obra</span></div>
     <div class="ledger"><div class="row"><span>Cobrado (neto)</span><b class="num">${$m(V.cob)}</b></div><div class="row"><span>Gastos de la visita (neto)</span><b class="num">${$m(V.gas)}</b></div>
       <div class="row main"><span>Resultado</span><b class="num" style="color:var(${ctx.privado ? "--muted" : V.cob - V.gas >= 0 ? "--ok" : "--bad"})">${$m(V.cob - V.gas)}</b></div></div>
-    <div class="list" style="margin-top:var(--sp-3)">${V.gastos.length ? V.gastos.map(g => `<div class="item"><div class="body"><div class="t">${esc(g.proveedor || g.descripcion || g.categoria || "Gasto")}</div><div class="d">${esc([fdate(g.fecha), g.categoria, g.documento, g.proveedor ? g.descripcion : ""].filter(Boolean).join(", "))}</div></div><b class="act num">${$m(ctx.motor.gastoNum(g).total)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos todavía. Agrega peajes, combustible, colación o lo que gastes en la visita.</div></div></div>`}</div>
+    <div class="list" style="margin-top:var(--sp-3)">${V.gastos.length ? V.gastos.map(g => `<div class="item" role="button" tabindex="0" data-visgastorow="${esc(g.id)}"><div class="body"><div class="t">${esc(g.proveedor || g.descripcion || g.categoria || "Gasto")}</div><div class="d">${esc([fdate(g.fecha), g.categoria, g.documento, g.proveedor ? g.descripcion : ""].filter(Boolean).join(", "))}</div></div><b class="act num">${$m(ctx.motor.gastoNum(g).total)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos todavía. Agrega peajes, combustible, colación o lo que gastes en la visita.</div></div></div>`}</div>
+    ${vd.cobros.length ? `<div class="list" style="margin-top:var(--sp-3)">${vd.cobros.map(x => `<div class="item" role="button" tabindex="0" data-viscobrorow="${esc(x.id)}"><div class="mark" style="background:var(${x.estado === "Pagado" ? "--ok" : "--warn"})"></div><div class="body"><div class="t">${esc(x.tipo || "Cobro")}</div><div class="d">${esc([x.estado === "Pagado" ? "Pagado " + fdate(x.fecha) : "Pendiente", x.documento].filter(Boolean).join(", "))}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("")}</div>` : ""}
     ${ctx.ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-visgasto>+ Gasto de la visita</button><button class="btn" data-viscobro>+ Cobro</button>${c.estado === "Aceptada" ? "" : `<button class="btn" data-visaceptar>Visita aceptada</button>`}</div>
     <p class="mini" style="margin:0 var(--sp-4)">Estos gastos no van a ninguna obra; en Mis números cuentan como gastos generales. <button class="linkbtn" data-novisita>No es solo una visita: es un proyecto con obra</button></p>`}</div>` : ""}
   ${ctx.ro || vis ? "" : `<div class="actgrid">${seg && c.estado === "Enviada" ? `<a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn btn-pri" data-aceptar>${c.estado === "Aceptada" ? "Crear la obra" : "Aceptar proyecto"}</button>` : ""}${c.estado === "Enviada" || c.estado === "Borrador" || c.estado === "Vencida" ? `<button class="btn" data-rechazar>No aceptada</button>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn" data-esvisita>Es solo una visita técnica</button>` : ""}</div>`}
@@ -131,6 +132,10 @@ function cotFicha(root, ctx, c) {
   on("[data-esvisita]", () => ctx.store.set("cotizaciones", c.id, { soloVisita: "Sí" }).catch(nog));
   on("[data-novisita]", () => ctx.store.set("cotizaciones", c.id, { soloVisita: "No" }).catch(nog));
   on("[data-visaceptar]", () => ctx.store.set("cotizaciones", c.id, { estado: "Aceptada" }).catch(nog));
+  /* corregir gastos y cobros de la visita desde su ficha */
+  const abrirFila = (sel, fn) => root.querySelectorAll(sel).forEach(r => { const go = e => { if (e.target.closest("a,button")) return; fn(r); }; r.onclick = go; r.onkeydown = e => { if (e.key === "Enter") go(e); }; });
+  abrirFila("[data-visgastorow]", r => { const g = ctx.store.byId("gastos", r.dataset.visgastorow); if (g && !ctx.ro) editar(ctx, "gastos", g); });
+  abrirFila("[data-viscobrorow]", r => { const x = ctx.store.byId("cobros", r.dataset.viscobrorow); if (x) hojaCobro(ctx, x); });
   on("[data-visgasto]", () => formGasto(ctx, { cotizacionId: c.id, categoria: "Transporte y combustible", descripcion: "Visita técnica COT " + (c.numero || "") }));
   on("[data-viscobro]", () => formCobro(ctx, { cotizacionId: c.id, clienteId: c.clienteId || null, tipo: "Visita técnica", estado: "Pendiente" }));
   const p = root.querySelector("[data-cotpdf]"); if (p) p.onclick = () => descargarCot(ctx, c);
