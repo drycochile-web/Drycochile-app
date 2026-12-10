@@ -6,6 +6,7 @@ import { OCULTO } from "../priv.js";
 import { abrirPin, avisoOcultos } from "./pin.js";
 import { editar, eliminar, hojaCobro } from "./registros.js";
 import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js";
+import { descartarSolicitud } from "./descartar.js";
 import { formActividad, formCliente, formGasto, formCobro, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
 const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
@@ -39,10 +40,12 @@ function solFicha(root, ctx, s) {
     <div class="actions">${tel ? `<a data-a="tel" href="tel:+${tel}">Llamar</a><a data-a="wa" href="https://wa.me/${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ""}${s.email ? `<a data-a="mail" href="mailto:${esc(s.email)}">Correo</a>` : ""}</div>
     ${ctx.ro ? "" : `<div class="form"><div class="field full"><label for="se">Estado</label><select id="se" data-solestado>${EST_SOL.map(e => `<option${e === (s.estado || "Nueva") ? " selected" : ""}>${e}</option>`).join("")}</select></div></div>
     <div class="actgrid">${cl ? `<a class="btn" href="#comercial/clientes/${esc(cl.id)}">Ver cliente</a>` : `<button class="btn" data-crearcli>Crear cliente</button>`}<button class="btn" data-agendar>Agendar visita</button><a class="btn btn-pri" href="#comercial/cotizar/s=${esc(s.id)}">Cotizar</a></div>
-    <p style="text-align:center;margin:14px 0 0"><button class="linkbtn" data-editarsol>Editar o eliminar la solicitud</button></p>`}
+    <p style="text-align:center;margin:14px 0 0">${s.estado === "Descartada" ? "" : `<button class="linkbtn" data-descartarsol>Descartar</button> · `}<button class="linkbtn" data-editarsol>Editar o eliminar la solicitud</button></p>`}
+    ${s.estado === "Descartada" && s.motivoDescarte ? `<p class="meta" style="text-align:center">Descartada: ${esc(s.motivoDescarte)}</p>` : ""}
   </div>`;
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
   const se = root.querySelector("[data-solestado]"); if (se) se.onchange = () => ctx.store.set("solicitudes", s.id, { estado: se.value }).catch(nog);
+  const ds = root.querySelector("[data-descartarsol]"); if (ds) ds.onclick = () => descartarSolicitud(ctx, s);
   const es = root.querySelector("[data-editarsol]"); if (es) es.onclick = () => editar(ctx, "solicitudes", s, { despuesEliminar: () => ctx.go("#comercial/solicitudes") });
   const cc = root.querySelector("[data-crearcli]"); if (cc) cc.onclick = async () => {
     try { await clienteDeSolicitud(ctx, s); ctx.toast("Cliente creado"); } catch { nog(); }

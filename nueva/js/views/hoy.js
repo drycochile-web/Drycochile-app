@@ -4,6 +4,7 @@ import { alertas, kpisHoy, cotValidez, esUrgente, CATEGORIA } from "../calc/aler
 import { expandir } from "../calc/agenda.js";
 import { OCULTO, ocultarMontos } from "../priv.js";
 import { abrirPin } from "./pin.js";
+import { descartarSolicitud } from "./descartar.js";
 
 const HI = 7, HF = 19;
 const pos = h => { const [a, b] = h.split(":").map(Number); return Math.max(0, Math.min(1, (a + b / 60 - HI) / (HF - HI))); };
@@ -34,7 +35,7 @@ function accion(ctx, a) {
   if (a.tipo === "cobro") { const u = waCobro(S, M, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""; }
   if (a.tipo === "cotFria") { const u = waCot(S, a); return u ? `<a class="btn act" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : `<a class="btn act" href="#comercial/cotizaciones/${esc(a.id)}">Ver</a>`; }
   if (a.tipo === "obraCosto" || a.tipo === "faltaPrevisto" || a.tipo === "pedido") return `<a class="btn act" href="#obras/${esc(a.id)}">Ver</a>`;
-  if (a.tipo === "solicitud") return `<a class="btn act" href="#comercial/solicitudes/${esc(a.id)}">Atender</a>`;
+  if (a.tipo === "solicitud") return `<span class="act actsw"><a class="btn" href="#comercial/solicitudes/${esc(a.id)}">Atender</a><button class="btn" data-descartarsol="${esc(a.id)}">Descartar</button></span>`;
   if (a.tipo === "gastoSinObra") return `<a class="btn act" href="#dinero/gastos">Revisar</a>`;
   if (a.tipo === "cotVence") { const u = waCot(S, a); return `<span class="act actsw">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Seguir</a>` : ""}<button class="btn" data-cotext="${esc(a.id)}">+10 días</button><button class="btn" data-cotsr="${esc(a.id)}">Sin respuesta</button></span>`; }
   if (a.tipo === "clima") { const o = (S.obras || []).find(x => x.id === a.id) || {}; const u = "https://www.google.com/search?q=" + encodeURIComponent("pronóstico lluvia " + (o.comuna || "Santiago") + " " + fdate(o.inicio, true)); return `<span class="act actsw"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Pronóstico</a><button class="btn" data-clima="${esc(a.id)}">Revisado</button></span>`; }
@@ -107,6 +108,7 @@ export function vHoy(root, ctx) {
   root.querySelectorAll("[data-opc]").forEach(b => b.onclick = async () => { const c = ctx.store.byId("cotizaciones", b.dataset.opc); if (!c) return;
     const L = ctx.S.cotizaciones.filter(x => x.opciones === c.opciones && x.id !== c.id && (x.estado === "Enviada" || x.estado === "Borrador"));
     try { for (const x of L) await ctx.store.set("cotizaciones", x.id, { estado: "Rechazada", motivoRechazo: "Se eligió la COT " + c.numero }); ctx.toast("Opciones cerradas"); } catch { nog(); } });
+  root.querySelectorAll("[data-descartarsol]").forEach(b => b.onclick = () => { const s = ctx.store.byId("solicitudes", b.dataset.descartarsol); if (s) descartarSolicitud(ctx, s); });
   root.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => ctx.store.set("agenda", b.dataset.id, { cobroVisita: b.dataset.cv }).catch(() => ctx.toast("No se pudo guardar. Revisa tu conexión.")));
   const nv = root.querySelector("[data-nueva]"); if (nv) nv.onclick = () => ctx.go("#agenda");
 }

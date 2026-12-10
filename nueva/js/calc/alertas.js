@@ -77,7 +77,7 @@ export function alertas(M, today) {
 
   const desde = addDays(today, -21);
   for (const a of S.agenda) {
-    if (a.tipo !== "Visita técnica" || !a.hecho || !a.fecha || a.fecha < desde || a.fecha > today) continue;
+    if (a.tipo !== "Visita técnica" || !a.hecho || a.descartada || !a.fecha || a.fecha < desde || a.fecha > today) continue;
     if (!a.cobroVisita || a.cobroVisita === "Sin definir") add("info", "cobroVisita", "¿Cobraste la visita?", a.titulo || "", "#agenda/" + a.id, a.id);
   }
 

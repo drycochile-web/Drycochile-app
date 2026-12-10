@@ -5,6 +5,7 @@ import { formActividad } from "./forms.js";
 import { eliminar } from "./registros.js";
 import { atrasadas } from "../calc/edicion.js";
 import { visitaDeActividad } from "../calc/comercial.js";
+import { descartarActividad } from "./descartar.js";
 
 const H0 = 7, H1 = 20;
 const VISTAS = [["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"], ["lista", "Lista"]];
@@ -59,11 +60,13 @@ function celdaMes(L) {
   const o = L.slice().sort((x, y) => (!!y.act.fechaFin - !!x.act.fechaFin) || String(x.act.hora || "99").localeCompare(String(y.act.hora || "99")));
   return o.slice(0, 3).map(x => evHTML(x.act, (x.primero ? "" : " cont") + (x.act.hecho ? " done" : ""), esc(corto(x.act.titulo)))).join("") + (o.length > 3 ? `<span class="masev">+${o.length - 3}</span>` : "");
 }
-function vLista(S, today) {
+function vLista(S, today, ro) {
   const pend = atrasadas(S, today);
   const occ = expandir(S.agenda, today, addDays(today, 60)).filter(o => o.primero || o.dia === today);
-  const fila = (a, dia) => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="mark" style="background:var(--t-${tv(a.tipo)})"></div><span class="time">${esc(a.hora || "")}</span><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([a.tipo, a.direccion].filter(Boolean).join(", "))}</div></div>${a.hecho ? '<span class="pill ok">Hecha</span>' : ""}</a>`;
-  let h = pend.length ? `<div class="sec">Atrasadas</div><div class="list">${pend.map(a => fila(a)).join("")}</div>` : "";
+  const fila = (a, dia) => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="mark" style="background:var(--t-${tv(a.tipo)})"></div><span class="time">${esc(a.hora || "")}</span><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([a.tipo, a.direccion].filter(Boolean).join(", "))}</div></div>${a.descartada ? '<span class="pill">Descartada</span>' : a.hecho ? '<span class="pill ok">Hecha</span>' : ""}</a>`;
+  /* atrasadas: se descartan desde la lista, sin abrirlas */
+  const filaAtr = a => `<div class="item"><div class="mark" style="background:var(--t-${tv(a.tipo)})"></div><a class="body" href="#agenda/a/${esc(a.id)}" style="color:inherit;text-decoration:none"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([cap(fdate(a.fecha)), a.tipo, a.direccion].filter(Boolean).join(", "))}</div></a>${ro ? "" : `<button class="btn act" data-descartaract="${esc(a.id)}">Descartar</button>`}</div>`;
+  let h = pend.length ? `<div class="sec">Atrasadas</div><div class="list">${pend.map(filaAtr).join("")}</div>` : "";
   let cur = "";
   for (const o of occ) {
     if (o.dia !== cur) { h += (cur ? "</div>" : "") + `<div class="sec">${o.dia === today ? "Hoy" : o.dia === addDays(today, 1) ? "Mañana" : cap(fdate(o.dia, true))}</div><div class="list">`; cur = o.dia; }
@@ -83,7 +86,7 @@ function ficha(ctx, a) {
   const btn = (k, u, txt, ico) => u ? `<a data-a="${k}" href="${esc(u)}" target="_blank" rel="noopener">${ico}${txt}</a>` : `<a data-a="${k}" aria-disabled="true" class="off">${ico}${txt}</a>`;
   const I = { tel: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>', map: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>', wa: '<svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>', cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M9 14h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' };
   return `<span class="pill" style="background:var(--blue-soft);color:var(--ink-action)">${esc(a.tipo || "Actividad")}</span>
-    <h3 style="margin-top:8px">${esc(a.titulo)}</h3>
+    ${a.descartada ? ' <span class="pill">Descartada</span>' : ""}<h3 style="margin-top:8px">${esc(a.titulo)}</h3>
     <div class="meta">${esc(cap(fdate(a.fecha, true)))}${a.fechaFin ? " al " + esc(fdate(a.fechaFin, true)) : ""}${a.hora ? ", " + esc(a.hora) + (a.horaFin ? " a " + esc(a.horaFin) : "") : ""}${a.direccion ? "<br>" + esc(a.direccion) : ""}${cl ? "<br>" + esc(cl.nombre) : ""}</div>
     ${choques.length ? `<div class="warnbox" style="margin-top:12px"><span>Choca con ${choques.map(x => `«${esc(corto(x.titulo))}» (${esc(x.hora)})`).join(" y ")}${choques.some(x => region(x.direccion) && region(a.direccion) && region(x.direccion) !== region(a.direccion)) ? ". Considera el traslado entre Santiago y la V Región" : ""}.</span></div>`
       : (otraRegion && a.hora ? `<div class="okbox" style="margin-top:12px"><span>Hay tiempo para el traslado entre Santiago y la V Región.</span></div>` : "")}
@@ -92,7 +95,7 @@ function ficha(ctx, a) {
     ${E.waze ? `<p class="hint" style="margin:-4px 0 12px"><a data-a="waze" href="${esc(E.waze)}" target="_blank" rel="noopener">Abrir en Waze</a></p>` : ""}
     ${lista.length ? `<div style="font-weight:700">En terreno</div><ul class="check">${lista.map((it, i) => `<li data-chk="${i}" role="checkbox" aria-checked="${!!it.ok}" tabindex="0"><span class="box${it.ok ? " on" : ""}">${it.ok ? "✓" : ""}</span>${esc(it.t)}</li>`).join("")}</ul>` : ""}
     ${a.notas ? `<details class="notas"><summary>Notas</summary><p>${esc(a.notas)}</p></details>` : ""}
-    ${ctx.ro ? "" : `<div class="row2">${a.hecho ? `<button class="btn btn-big" data-pendiente>Marcar como pendiente</button>` : `<button class="btn btn-pri btn-big" data-hecha>Marcar como hecha</button>`}<button class="btn btn-big" data-editar>Editar</button></div><p style="text-align:center;margin:14px 0 0"><button class="linkbtn" data-eliminar style="color:var(--bad)">Eliminar actividad</button></p>`}`;
+    ${ctx.ro ? "" : `<div class="row2">${a.hecho ? `<button class="btn btn-big" data-pendiente>Marcar como pendiente</button>` : `<button class="btn btn-pri btn-big" data-hecha>Marcar como hecha</button>`}<button class="btn btn-big" data-editar>Editar</button></div><p style="text-align:center;margin:14px 0 0">${a.hecho ? "" : `<button class="linkbtn" data-descartar>Descartar</button> · `}<button class="linkbtn" data-eliminar style="color:var(--bad)">Eliminar actividad</button></p>`}`;
 }
 function abrirFicha(ctx, a) {
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
@@ -113,7 +116,8 @@ function abrirFicha(ctx, a) {
       sh.innerHTML = `<div class="grab"></div><h3>¿Cobraste la visita?</h3><p class="meta">${esc(a.titulo)}</p><div class="row2" style="margin-top:16px"><button class="btn btn-pri btn-big" data-cobro="Sí">Sí</button><button class="btn btn-big" data-cobro="No">No</button></div>`;
       sh.querySelectorAll("[data-cobro]").forEach(b => b.onclick = () => ctx.store.set("agenda", a.id, { hecho: true, cobroVisita: b.dataset.cobro }).catch(nog));
     };
-    const p = sh.querySelector("[data-pendiente]"); if (p) p.onclick = () => ctx.store.set("agenda", a.id, { hecho: false }).catch(nog);
+    const p = sh.querySelector("[data-pendiente]"); if (p) p.onclick = () => ctx.store.set("agenda", a.id, { hecho: false, descartada: null }).catch(nog);
+    const dc = sh.querySelector("[data-descartar]"); if (dc) dc.onclick = () => { history.replaceState(null, "", "#agenda/dia/" + a.fecha); ctx.closeLayer(); descartarActividad(ctx, a); };
     sh.querySelector("[data-eliminar]").onclick = () => { history.replaceState(null, "", "#agenda/dia/" + a.fecha); eliminar(ctx, "agenda", a); };
     sh.querySelector("[data-editar]").onclick = () => { history.replaceState(null, "", "#agenda/dia/" + a.fecha); formActividad(ctx, { ...a }); };
   }, vuelta);
@@ -204,11 +208,12 @@ export function vAgenda(root, ctx, sub) {
   root.innerHTML = `<div class="ag-head"><h2>${esc(titulo)}</h2>
     <div class="seg" role="tablist">${VISTAS.map(([k, n]) => `<button role="tab" aria-selected="${k === vista}" class="${k === vista ? "on" : ""}" data-v="${k}">${n}</button>`).join("")}</div>
     <div class="agnav">${vista !== "lista" ? `<button class="btn" data-mv="-1" aria-label="Anterior">‹</button><button class="btn" data-hoy>Hoy</button><button class="btn" data-mv="1" aria-label="Siguiente">›</button>` : ""}${ctx.ro ? "" : `<button class="btn btn-pri" data-nueva>Nueva actividad</button>`}</div></div>
-    <div data-vista="${vista}">${vista === "dia" ? vDia(S, dia, conf) : vista === "semana" ? vSemana(S, dia, ctx.today, new Set(expandir(S.agenda, lunes(dia), addDays(lunes(dia), 6)).flatMap(o => conflictos(S.agenda, o.dia).flat()))) : vista === "mes" ? vMes(S, dia, ctx.today) : vLista(S, ctx.today)}</div>`;
+    <div data-vista="${vista}">${vista === "dia" ? vDia(S, dia, conf) : vista === "semana" ? vSemana(S, dia, ctx.today, new Set(expandir(S.agenda, lunes(dia), addDays(lunes(dia), 6)).flatMap(o => conflictos(S.agenda, o.dia).flat()))) : vista === "mes" ? vMes(S, dia, ctx.today) : vLista(S, ctx.today, ctx.ro)}</div>`;
   root.querySelectorAll("[data-v]").forEach(b => b.onclick = () => ctx.go(`#agenda/${b.dataset.v}/${dia}`));
   root.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => ctx.go(`#agenda/${vista}/${mover(+b.dataset.mv)}`));
   const hb = root.querySelector("[data-hoy]"); if (hb) hb.onclick = () => ctx.go(`#agenda/${vista}/${ctx.today}`);
   const nb = root.querySelector("[data-nueva]"); if (nb) nb.onclick = () => nueva(ctx, dia);
+  root.querySelectorAll("[data-descartaract]").forEach(b => b.onclick = () => { const a = ctx.store.byId("agenda", b.dataset.descartaract); if (a) descartarActividad(ctx, a); });
   if (vista === "mes") root.querySelectorAll(".cal-month .d").forEach(c => c.addEventListener("click", e => { if (!e.target.closest(".ev")) ctx.go(`#agenda/dia/${c.dataset.dia}`); }));
   DR = { root, ctx }; instalarArrastre();
   if (act) abrirFicha(ctx, act);
