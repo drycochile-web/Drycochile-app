@@ -301,3 +301,5 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .pickopc summary::after{content:"▾";margin-left:6px;color:var(--muted)}
 .pickopc[open] summary::after{content:"▴"}
 .pickotro{width:100%;margin:0 0 var(--sp-2)}
+.ledger .row.tocable{cursor:pointer;min-height:48px}
+.ledger .row .ver{font-style:normal;color:var(--muted);margin-left:2px}

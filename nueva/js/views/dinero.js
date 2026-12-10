@@ -20,13 +20,33 @@ function cabecera(ctx, tab, m, conMes) {
   ${ctx.privado ? `<div class="ledger"><button class="row unlock" data-unlock><span>Montos ocultos</span><b>Mostrar</b></button></div>` : ""}`;
 }
 const fila = (lbl, k, v, m, extra = "", cls = "") => `<div class="row${cls}"><span>${esc(lbl)}${extra}</span><b class="num" data-k="${k}">${m(v)}</b></div>`;
+/* fila que se toca para ver de qué se compone el monto */
+const filaD = (lbl, k, v, m, cls = "") => `<div class="row tocable${cls}" role="button" tabindex="0" data-desglose="${k}" aria-label="${esc(lbl)}: ver detalle"><span>${esc(lbl)} <i class="ver">›</i></span><b class="num" data-k="${k}">${m(v)}</b></div>`;
+
+/** Detalle de ventas, costos directos o gastos generales del mes (las mismas partidas que suma el motor). */
+function desglose(ctx, m, k) {
+  if (ctx.privado) return avisoOcultos(ctx);
+  const r = ctx.motor.misMes(m), mes = ctx.motor.mesLabel(m, true);
+  const T = { ventas: ["Ventas del mes (neto)", r.ventas, "Obras terminadas en el mes (valor neto completo) y cobros que no son de una obra, como visitas técnicas."],
+    cd: ["Costos directos de obras", r.cd, "Gastos de las obras terminadas en el mes, sin IVA."],
+    cg: ["Gastos generales", r.cg, "Gastos que no son de una obra (visitas, administración, fijos), sin IVA."] }[k];
+  let L = [];
+  if (k === "ventas") L = (r.V || []).map(x => ({ t: x.quien, d: [x.det, x.doc, fdate(x.fecha)].filter(Boolean).join(", "), n: x.neto, ir: x.c === "obras" ? "#obras/" + x.id : "" }));
+  if (k === "cd") L = (r.OB || []).map(o => ({ t: o.nombre, d: `${(o.G || []).length} gastos`, n: o.costo, ir: "#obras/" + o.id }));
+  if (k === "cg") L = [...(r.gen || []).map(g => ({ t: g.quien, d: [g.det, fdate(g.fecha)].filter(Boolean).join(", "), n: g.neto })), ...(r.fe || []).map(f => ({ t: f.quien || f.nombre || f.desc || "Gasto fijo", d: "Gasto fijo estimado del mes", n: f.neto }))];
+  ctx.openSheet(`<div data-desglosehoja><h3>${esc(T[0])}</h3><p class="meta">${esc(mes)}. ${esc(T[2])}</p>
+    <div class="ledger" style="margin:12px 0">${L.length ? L.map(x => `<div class="row"${x.ir ? ` role="button" tabindex="0" data-dir="${esc(x.ir)}"` : ""}><span>${esc(x.t || "")}<small style="text-align:left">${esc(x.d || "")}</small></span><b class="num" data-dmonto>${money(x.n)}</b></div>`).join("") : `<div class="row"><span>No hay partidas este mes.</span></div>`}
+      <div class="row main"><span>Total</span><b class="num" data-dtotal>${money(T[1])}</b></div></div></div>`, (sh, close) => {
+    sh.querySelectorAll("[data-dir]").forEach(rw => rw.onclick = () => { close(); ctx.go(rw.dataset.dir); });
+  });
+}
 
 function resumen(ctx, m, $m) {
   const M = ctx.motor, r = M.misMes(m), R = renta(M, m), k = r.k || {};
   return `<div class="ledger">
-    ${fila("Ventas del mes (neto)", "ventas", r.ventas, $m, "", " main")}
-    ${fila("Costos directos de obras", "cd", r.cd, $m)}
-    ${fila("Gastos generales", "cg", r.cg, $m)}
+    ${filaD("Ventas del mes (neto)", "ventas", r.ventas, $m, " main")}
+    ${filaD("Costos directos de obras", "cd", r.cd, $m)}
+    ${filaD("Gastos generales", "cg", r.cg, $m)}
     ${fila("Margen bruto", "mb", r.mb, $m, ctx.privado ? "" : `, ${pct(r.mbp)}`)}
     <div class="row"><span>Ganancia del mes${ctx.privado ? "" : `, ${pct(r.ganp)}`}</span><b class="num" data-k="gan" style="color:var(${ctx.privado ? "--muted" : r.gan >= 0 ? "--ok" : "--bad"})">${$m(r.gan)}</b></div>
   </div>
@@ -230,6 +250,7 @@ export function vDinero(root, ctx, sub) {
   const abrir = (sel, fn) => root.querySelectorAll(sel).forEach(r => { const go = e => { if (e.target.closest("a,button")) return; fn(r); }; r.onclick = go; r.onkeydown = e => { if (e.key === "Enter") go(e); }; });
   abrir("[data-cobrorow]", r => { const c = ctx.store.byId("cobros", r.dataset.cobrorow); if (c) hojaCobro(ctx, c); });
   abrir("[data-irobra]", r => ctx.go("#obras/" + r.dataset.irobra));
+  abrir("[data-desglose]", r => desglose(ctx, m, r.dataset.desglose));
   abrir("[data-gastorow],[data-gastopend]", r => { const g = ctx.store.byId("gastos", r.dataset.gastorow || r.dataset.gastopend); if (g && !ctx.ro) editar(ctx, "gastos", g); });
   const tc = root.querySelector("[data-todoscobros]"); if (tc) tc.onclick = () => { verTodosCobros = true; ctx.redraw(); };
   const xb = root.querySelector("[data-xlsx]"); if (xb) xb.onclick = () => { if (ctx.privado) return avisoOcultos(ctx); docs(ctx).exportXlsx(null); };
