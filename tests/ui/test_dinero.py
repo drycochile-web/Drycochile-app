@@ -23,9 +23,15 @@ def main():
         # Mis números del mes (sin el cobro de prueba de Flow: se compara un mes sin él)
         pg.goto(base + "/nueva/#dinero/resumen/2026-11"); pg.wait_for_selector("[data-k=ventas]")
         N = G["meses"]["2026-11"]
+        # el cálculo de la app anterior (venta al terminar la obra) sigue igual, como misMesObras
+        O = pg.evaluate("() => window.__ctx().motor.misMesObras('2026-11')")
+        for k in ("ventas", "cd", "cg", "gan"): assert round(O[k]) == round(N[k]), (k, O[k], N[k])
+        # la pantalla muestra Mis números por caja (opción A de Nicolás, 10-12-2026): pagos y gastos del mes
+        Rc = pg.evaluate("() => window.__ctx().motor.misMes('2026-11')")
+        assert Rc["porCaja"]
         for k in ("ventas", "cd", "cg", "gan"):
-            assert pg.locator(f"[data-k={k}]").inner_text().strip() == money(N[k]), (k, pg.locator(f"[data-k={k}]").inner_text())
-        assert pg.locator("[data-obrames]").count() == len(N["OB"])
+            assert pg.locator(f"[data-k={k}]").inner_text().strip() == money(Rc[k]), (k, pg.locator(f"[data-k={k}]").inner_text())
+        assert pg.locator("[data-obrames]").count() == len(Rc["OB"])
         assert pg.locator("[data-k=saldoF22]").count() == 1
         # hasta marzo 2027 no se aplica impuesto sobre la ganancia del mes (pedido de Nicolás, 09-12-2026)
         assert pg.locator("[data-k=impM]").count() == 0 and pg.locator("[data-k=despues]").count() == 0

@@ -27,12 +27,12 @@ const filaD = (lbl, k, v, m, cls = "") => `<div class="row tocable${cls}" role="
 function desglose(ctx, m, k) {
   if (ctx.privado) return avisoOcultos(ctx);
   const r = ctx.motor.misMes(m), mes = ctx.motor.mesLabel(m, true);
-  const T = { ventas: ["Ventas del mes (neto)", r.ventas, "Obras terminadas en el mes (valor neto completo) y cobros que no son de una obra, como visitas técnicas."],
-    cd: ["Costos directos de obras", r.cd, "Gastos de las obras terminadas en el mes, sin IVA."],
+  const T = { ventas: ["Ventas del mes (neto)", r.ventas, "Pagos recibidos en el mes, sin IVA: anticipos y saldos de obras (terminadas o no, con o sin factura), visitas y otros cobros."],
+    cd: ["Costos directos de obras", r.cd, "Gastos de obras pagados en el mes, sin IVA."],
     cg: ["Gastos generales", r.cg, "Gastos que no son de una obra (visitas, administración, fijos), sin IVA."] }[k];
   let L = [];
   if (k === "ventas") L = (r.V || []).map(x => ({ t: x.quien, d: [x.det, x.doc, fdate(x.fecha)].filter(Boolean).join(", "), n: x.neto, ir: x.c === "obras" ? "#obras/" + x.id : "" }));
-  if (k === "cd") L = (r.OB || []).map(o => ({ t: o.nombre, d: `${(o.G || []).length} gastos`, n: o.costo, ir: "#obras/" + o.id }));
+  if (k === "cd") L = (r.OB || []).filter(o => o.costo).map(o => ({ t: o.nombre, d: `${(o.G || []).length} ${(o.G || []).length === 1 ? "gasto" : "gastos"}`, n: o.costo, ir: "#obras/" + o.id }));
   if (k === "cg") L = [...(r.gen || []).map(g => ({ t: g.quien, d: [g.det, fdate(g.fecha)].filter(Boolean).join(", "), n: g.neto })), ...(r.fe || []).map(f => ({ t: f.quien || f.nombre || f.desc || "Gasto fijo", d: "Gasto fijo estimado del mes", n: f.neto }))];
   ctx.openSheet(`<div data-desglosehoja><h3>${esc(T[0])}</h3><p class="meta">${esc(mes)}. ${esc(T[2])}</p>
     <div class="ledger" style="margin:12px 0">${L.length ? L.map(x => `<div class="row"${x.ir ? ` role="button" tabindex="0" data-dir="${esc(x.ir)}"` : ""}><span>${esc(x.t || "")}<small style="text-align:left">${esc(x.d || "")}</small></span><b class="num" data-dmonto>${money(x.n)}</b></div>`).join("") : `<div class="row"><span>No hay partidas este mes.</span></div>`}

@@ -33,3 +33,46 @@ export function MESES_DINERO(S, today) {
   while (true) { const k = `${y}-${String(mo).padStart(2, "0")}`; out.push(k); if (k <= ini || out.length > 60) break; mo--; if (!mo) { mo = 12; y--; } }
   return out;
 }
+
+/* ---------- Mis números por caja (opción A elegida por Nicolás el 10-12-2026) ----------
+   Cada pago de un cobro cuenta como venta (neto) el mes en que entra, sea de una obra terminada o no, con o sin factura.
+   Los gastos cuentan el mes en que se pagan: los de una obra son costos directos; los demás, gastos generales.
+   «Salida de bodega» y «Saldo de otra obra» no son pagos y no cuentan. La venta de productos y los gastos generales
+   (con fijos anuales y estimados) se toman tal como los calcula el motor. orig = misMes del motor. */
+const IVA_V = 0.19;
+function cobroNeto(S, x) {
+  const o = x.obraId && (S.obras || []).find(y => y.id === x.obraId);
+  const doc = x.doc || (o && o.conIva === "No" ? "Sin documento" : "Factura"), t = Math.round(+x.monto || 0);
+  if (x.tipo === "IVA" && doc !== "Sin documento") return { neto: 0, iva: t, total: t, doc };
+  if (x.ivaAparte === "Sí" || doc === "Sin documento") return { neto: t, iva: 0, total: t, doc };
+  const n = Math.round(t / (1 + IVA_V)); return { neto: n, iva: t - n, total: t, doc };
+}
+export function misMesCaja(M, m, orig) {
+  const S = M.S, r0 = orig(m), obra = id => (S.obras || []).find(o => o.id === id);
+  const cli = id => ((S.clientes || []).find(c => c.id === id) || {}).nombre || "";
+  const V = [];
+  for (const x of S.cobros || []) {
+    if (x.estado === "Pendiente" || String(x.fecha || "").slice(0, 7) !== m) continue;
+    const n = cobroNeto(S, x), o = x.obraId && obra(x.obraId);
+    V.push({ c: "cobros", id: x.id, fecha: x.fecha, doc: n.doc, folio: x.documento || "", quien: o ? o.nombre || "Obra" : cli(x.clienteId) || "Sin obra ni cliente", det: x.tipo || "", neto: n.neto, iva: n.iva, total: n.total, obraId: o ? o.id : null });
+  }
+  (r0.OV || []).filter(v => v.c === "ventas").forEach(v => V.push(v));
+  V.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const dir = (S.gastos || []).filter(g => String(g.fecha || "").slice(0, 7) === m && g.obraId && obra(g.obraId) && g.documento !== "Salida de bodega" && g.documento !== "Saldo de otra obra")
+    .map(g => { const k = M.gastoNum(g), o = obra(g.obraId); return { c: "gastos", id: g.id, fecha: g.fecha, doc: k.doc, quien: g.proveedor || g.descripcion || g.categoria || "Gasto", det: [o.nombre, g.categoria].filter(Boolean).join(" · "), cat: g.categoria || "Otros", obra: o.id, neto: k.neto, iva: k.iva, total: k.total }; })
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const OBm = new Map();
+  const ob = id => { if (!OBm.has(id)) { const o = obra(id); OBm.set(id, { id, nombre: o.nombre || "Obra", venta: 0, costo: 0, G: [] }); } return OBm.get(id); };
+  V.filter(v => v.obraId).forEach(v => { ob(v.obraId).venta += v.neto; });
+  dir.forEach(g => { const x = ob(g.obra); x.costo += g.neto; x.G.push(g); });
+  const OB = [...OBm.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const sum = (L, f) => L.reduce((s, x) => s + (+f(x) || 0), 0);
+  const ventas = sum(V, v => v.neto), cd = sum(dir, g => g.neto), cg = r0.cg, mb = ventas - cd, gan = mb - cg;
+  const conDoc = sum(V.filter(v => v.doc !== "Sin documento"), v => v.neto);
+  return { ...r0, m, V, OV: V.filter(v => !v.obraId), OB, dir, ventas, cd, cg, mb, gan, mbp: ventas ? mb / ventas : 0, ganp: ventas ? gan / ventas : 0, conDoc, sinDoc: ventas - conDoc, porCaja: true };
+}
+export function misAnioCaja(M, y, hasta, orig) {
+  const out = []; let acc = 0;
+  for (let i = 1; i <= 12; i++) { const m = y + "-" + String(i).padStart(2, "0"); if (m > hasta) break; const r = misMesCaja(M, m, orig); acc += r.gan; r.acc = acc; out.push(r); }
+  return out;
+}

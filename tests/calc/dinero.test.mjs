@@ -35,3 +35,31 @@ test("pago de gasto fijo: monto completo, fecha de hoy y enlazado al fijo", () =
 test("meses del selector: desde el primer movimiento hasta el mes actual", () => {
   assert.deepEqual(MESES_DINERO({ cobros: [{ fecha: "2026-10-05" }], gastos: [{ fecha: "2026-11-01" }] }, T), ["2026-12", "2026-11", "2026-10"]);
 });
+
+import { misMesCaja, misAnioCaja } from "../../nueva/js/calc/dinero.js";
+test("misMesCaja: cada pago cuenta como venta el mes en que entra y los gastos el mes en que se pagan (opción A, 10-12-2026)", () => {
+  const S = { obras: [
+      { id: "oP", nombre: "Obra sin factura", estado: "Programada", neto: 3000000, conIva: "No" },
+      { id: "oJ", nombre: "Obra con factura", estado: "Terminada", neto: 2000000, conIva: "Sí", termino: "2026-12-05" }],
+    cobros: [
+      { id: "c1", obraId: "oP", estado: "Pagado", monto: 1800000, fecha: "2026-12-08" },                       // anticipo sin factura: neto completo
+      { id: "c2", obraId: "oJ", estado: "Pagado", monto: 1428000, fecha: "2026-11-20" },                        // anticipo con factura en noviembre
+      { id: "c3", obraId: "oJ", estado: "Pagado", monto: 952000, fecha: "2026-12-06" },                         // saldo con factura en diciembre
+      { id: "c4", obraId: "oJ", estado: "Pendiente", monto: 100000, vence: "2026-12-30" },                      // pendiente: no cuenta
+      { id: "c5", clienteId: "cl", estado: "Pagado", monto: 178500, fecha: "2026-12-07", doc: "Factura", tipo: "Visita técnica" }],
+    gastos: [
+      { id: "g1", obraId: "oJ", categoria: "Materiales", documento: "Factura", total: 119000, fecha: "2026-11-21" },
+      { id: "g2", obraId: "oP", categoria: "Materiales", documento: "Sin documento", total: 50000, fecha: "2026-12-09" },
+      { id: "g3", obraId: "oP", categoria: "Materiales", documento: "Salida de bodega", total: 30000, fecha: "2026-12-09" },   // no es un pago
+      { id: "g4", categoria: "Transporte y combustible", documento: "Boleta", total: 70000, fecha: "2026-12-09" }],
+    clientes: [{ id: "cl", nombre: "Cliente Visita" }], cotizaciones: [], agenda: [], config: [], fijos: [], ventas: [] };
+  const M = makeMotor(S, { today: "2026-12-10" }), orig = M.misMes;
+  const d = misMesCaja(M, "2026-12", orig), n = misMesCaja(M, "2026-11", orig);
+  assert.equal(d.ventas, 1800000 + 800000 + 150000); assert.equal(d.cd, 50000); assert.equal(d.cg, 70000);
+  assert.equal(d.mb, d.ventas - d.cd); assert.equal(d.gan, d.mb - d.cg); assert.equal(Math.round(d.ganp * 1000), Math.round(d.gan / d.ventas * 1000));
+  assert.deepEqual(d.OB.map(o => [o.id, o.venta, o.costo]), [["oJ", 800000, 0], ["oP", 1800000, 50000]]);
+  assert.equal(d.V.length, 3); assert.equal(d.dir.length, 1); assert.equal(d.V.find(v => v.id === "c5").quien, "Cliente Visita");
+  assert.equal(n.ventas, 1200000); assert.equal(n.cd, 100000);
+  const A = misAnioCaja(M, "2026", "2026-12", orig);
+  assert.equal(A.length, 12); assert.equal(A[11].acc, A.reduce((s, x) => s + x.gan, 0)); assert.equal(A[10].gan, n.gan);
+});

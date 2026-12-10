@@ -6,6 +6,7 @@ import { registerView, render, current, ROLES_LIMITADOS } from "./router.js";
 import { today, esc, fold } from "./util.js";
 import { makeMotor } from "./calc/motor.js";
 import { previstosPorSincronizar } from "./calc/obras.js";
+import { misMesCaja, misAnioCaja } from "./calc/dinero.js";
 import { bloqueado, desbloquear, ocultos, setOcultos } from "./priv.js";
 import { vHoy } from "./views/hoy.js";
 import { vAgenda } from "./views/agenda.js";
@@ -92,11 +93,18 @@ function bars() {
   else nb.hidden = true;
 }
 
+/* Mis números por caja (opción A de Nicolás, 10-12-2026): ventas = pagos del mes, costos = gastos pagados en el mes.
+   El cálculo original del motor (venta al terminar la obra) queda como misMesObras. */
+function motorCaja(M) {
+  const orig = M.misMes;
+  M.misMesObras = orig; M.misMes = m => misMesCaja(M, m, orig); M.misAnio = (y, h) => misAnioCaja(M, y, h, orig);
+  return M;
+}
 /* ---------- contexto para las vistas ---------- */
 function ctx() {
   const t = today();
   const rol = store.user && store.user.rol, ro = rol === "Solo lectura", limitado = ROLES_LIMITADOS.includes(rol);
-  return { limitado, sandbox: SANDBOX, run: (fn, ...a) => api.run(fn, store.tok, ...a), store, S: store.state, today: t, motor: makeMotor(store.state, { today: t }), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
+  return { limitado, sandbox: SANDBOX, run: (fn, ...a) => api.run(fn, store.tok, ...a), store, S: store.state, today: t, motor: motorCaja(makeMotor(store.state, { today: t })), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
     ro, privado: bloqueado(store.state), desbloquear: pin => desbloquear(store.state, pin), redraw: draw };
 }
 let diaDibujado = "";

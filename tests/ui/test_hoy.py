@@ -24,6 +24,9 @@ def main():
         pg.click("#btn-privado"); pg.wait_for_timeout(200); assert pg.locator("#k-caja").inner_text().strip() == "••••••", pg.locator("#k-caja").inner_text()
         assert not re.search(r"\$\d", pg.locator("#atencion").inner_text()), "montos visibles en Atención con montos ocultos"
         pg.click("[data-unlock]"); pg.wait_for_timeout(300)
+        # ganancia del mes: por caja (opción A, 10-12-2026); la de la app anterior sigue en misMesObras
+        assert round(pg.evaluate("() => window.__ctx().motor.misMesObras('2026-12').gan")) == round(exp["k-ganancia"])
+        exp["k-ganancia"] = pg.evaluate("() => window.__ctx().motor.misMes('2026-12').gan")
         for k, v in exp.items():
             got = pg.locator("#" + k).inner_text().strip()
             assert got == money(v), (k, got, money(v))
