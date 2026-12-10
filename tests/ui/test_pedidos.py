@@ -9,6 +9,7 @@ from helpers import serve, data, open_app, with_all
 MATS = [
     {"id": "t-mat-memb", "nombre": "Membrana Prueba", "unidad": "tineta", "precio": 100000, "rendimiento": 15, "rendUnidad": "m²", "sistema": "Sistema Prueba UI", "proveedor": "Proveedor Uno (Ana, +56 9 1234 5678)", "stock": 1},
     {"id": "t-mat-prim", "nombre": "Imprimante Prueba", "unidad": "unidad", "precio": 50000, "rendimiento": 50, "rendUnidad": "m²", "sistema": "Sistema Prueba UI", "proveedor": "Proveedor Dos", "stock": 0},
+    {"id": "t-mat-solid", "nombre": "MC Solid Prueba", "marca": "Marca Prueba", "unidad": "unidad", "precio": 57000, "rendimiento": 10, "rendUnidad": "ml", "sistema": "General", "proveedor": "Proveedor Dos", "stock": 0},
     {"id": "t-mat-sello", "nombre": "Sellador Prueba", "unidad": "cartucho", "precio": 6000, "rendimiento": 10, "rendUnidad": "ml", "sistema": "General", "proveedor": "Proveedor Uno (Ana, +56 9 1234 5678)", "stock": 2},
 ]
 
@@ -29,16 +30,27 @@ def main():
         # con montos ocultos, el pedido pide el PIN privado
         pg.click("[data-unlock]"); pg.fill("[name=pinpriv]", PIN); pg.click("[data-pinok]"); pg.wait_for_timeout(300)
 
-        # armar: sistema, m², ml y merma → un borrador por proveedor
-        pg.click("[data-armarpedido]"); pg.wait_for_selector("form [name=sistema]")
-        assert pg.input_value("[name=m2]") == "68" and pg.input_value("[name=merma]") == "10"
-        pg.select_option("[name=sistema]", "Sistema Prueba UI"); pg.fill("[name=ml]", "40"); pg.click("[data-guardar]"); pg.wait_for_timeout(500)
+        # armar con el buscador: marcar los de un sistema, buscar uno suelto, superficie y metros lineales
+        pg.click("[data-armarpedido]"); pg.wait_for_selector("[data-buscar]")
+        pg.click(".pickopc summary"); assert pg.input_value("[data-m2]") == "68" and pg.input_value("[data-mer]") == "10"
+        pg.select_option("[data-sis]", "Sistema Prueba UI"); pg.fill("[data-ml]", "40")
+        assert pg.locator(".pickitem input[value='t-mat-memb']").is_checked() and pg.locator(".pickitem input[value='t-mat-prim']").is_checked()
+        pg.fill("[data-buscar]", "sellador prueba"); assert pg.locator(".pickitem").count() == 1
+        pg.check(".pickitem input[value='t-mat-sello']")
+        pg.fill("[data-buscar]", "sólid PRUEBA"); assert pg.locator(".pickitem").count() == 1 and "Proveedor Dos" in pg.locator(".pickprov h4").inner_text()
+        pg.fill("[data-buscar]", ""); assert pg.locator(".pickitem input[value='t-mat-memb']").is_checked()   # lo marcado se mantiene al buscar
+        assert pg.locator("[data-pickok]").inner_text().strip() == "Armar pedido con 3 productos"
+        pg.click("[data-pickok]"); pg.wait_for_timeout(600)
         P = peds()   # además de los de prueba, entran los selladores «General» por ml del catálogo de referencia
         uno = next(x for x in P if x["proveedor"].startswith("Proveedor Uno")); dos = next(x for x in P if x["proveedor"] == "Proveedor Dos")
         q = {l["materialId"]: l["cantidad"] for x in (uno, dos) for l in x["lineas"]}
         assert q == {"t-mat-memb": 4, "t-mat-prim": 2, "t-mat-sello": 3}, q   # 68×1,1/15=5−1 · 68×1,1/50=2 · 40×1,1/10=5−2
-        assert all(x["estado"] == "Borrador" and x["sistema"] == "Sistema Prueba UI" for x in P) and uno["total"] == 418000, uno
-        assert all(any(l["cantidad"] > 0 or l["necesaria"] is None for l in x["lineas"]) for x in P), P   # nada cubierto del todo por la bodega
+        assert len(P) == 2 and all(x["estado"] == "Borrador" for x in P) and uno["total"] == 418000, P
+        # armar otra vez con un producto de un proveedor que ya tiene borrador: se suma a ese pedido
+        pg.click("[data-armarpedido]"); pg.wait_for_selector("[data-buscar]"); pg.fill("[data-buscar]", "solid prueba"); pg.check(".pickitem input[value='t-mat-solid']")
+        pg.click("[data-pickok]"); pg.wait_for_timeout(600); pg.evaluate("() => { const d = document.querySelector('#layer [data-close]'); if (d) d.click(); }")
+        assert len(peds()) == 2
+        dos = st(f"() => window.__dn.byId('pedidos','{dos['id']}')"); assert [l["materialId"] for l in dos["lineas"]] == ["t-mat-prim", "t-mat-solid"] and dos["total"] == 157000, dos
         assert pg.locator("[data-pedido]").count() == len(P)
         assert pg.locator("[data-pedctl]").count() == 1
 
@@ -102,14 +114,13 @@ def main():
         assert st(f"() => window.__dn.byId('pedidos','{uno['id']}')") is None
         assert st(f"() => window.__dn.byId('gastos','{g['id']}')") is not None
 
-        # pedido vacío sin lista sugerida + producto del catálogo
-        pg.click("[data-armarpedido]"); pg.wait_for_selector("form [name=sistema]"); pg.click("[data-guardar]"); pg.wait_for_selector("[data-pedhoja] [data-addmat]")
-        pg.select_option("[data-addmat]", "t-mat-prim"); pg.wait_for_selector("[data-q='0']")
-        assert pg.input_value("[data-prov]") == "Proveedor Dos"
-        pg.click("[data-pedguardar]"); pg.wait_for_timeout(300)
-        v = [x for x in peds() if x["proveedor"] == "Proveedor Dos" and x["id"] != dos["id"]]
-        assert len(v) == 1 and v[0]["total"] == 50000, v
-
+        # dentro de un pedido: + Agregar productos con el buscador
+        pg.click(f"[data-pedido='{dos['id']}']"); pg.wait_for_selector("[data-addprod]"); pg.click("[data-addprod]"); pg.wait_for_selector("[data-buscar]")
+        pg.fill("[data-buscar]", "membrana prueba"); pg.check(".pickitem input[value='t-mat-memb']")
+        assert pg.locator("[data-pickok]").inner_text().strip() == "Agregar 1 producto"
+        pg.click("[data-pickok]"); pg.wait_for_selector("[data-pedhoja] [data-q]")
+        v = st(f"() => window.__dn.byId('pedidos','{dos['id']}')")
+        assert [l["materialId"] for l in v["lineas"]] == ["t-mat-prim", "t-mat-solid", "t-mat-memb"] and v["total"] == 157000 + 3 * 100000, v   # 5 necesarias − 2 en bodega (el sobrante que se recibió antes)
         assert not errs, errs
         b.close()
     srv.shutdown()

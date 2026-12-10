@@ -4,7 +4,7 @@ import { esc, fdate, money } from "../util.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin } from "./pin.js";
 import { openForm, parseMoney } from "./forms.js";
-import { sistemasPedido, sugerirPedidos, numLinea, totalPedido, nombreProveedor, telProveedor, textoProveedor, controlPedidos, compraDePedido, sobranteOps } from "../calc/pedidos.js";
+import { sistemasPedido, catalogoPorProveedor, pedidosDesdeSeleccion, agregarABorradores, numLinea, totalPedido, nombreProveedor, telProveedor, textoProveedor, controlPedidos, compraDePedido, sobranteOps } from "../calc/pedidos.js";
 
 const PILL = { Borrador: "warn", Pagado: "ok", Recibido: "" };
 const pct = x => Math.round(x * 100) + " %";
@@ -34,25 +34,55 @@ export function enlazarPedidos(root, ctx, o) {
   });
 }
 
+/** Armar pedidos: buscador del catálogo por proveedor y marca; lo elegido queda en un borrador por proveedor. */
 function armarPedido(ctx, o) {
-  const S = ctx.S, sis = sistemasPedido(S);
-  openForm(ctx, { titulo: "Armar pedido de materiales", guardar: "Armar pedido",
-    values: { m2: o.m2 || "", merma: 10 },
-    fields: [
-      { k: "sistema", l: "Sistema", t: "select", o: sis, blank: "Sin lista sugerida (pedido vacío)", full: 1, hint: "La lista usa el rendimiento de los materiales de ese sistema en el catálogo" },
-      { k: "m2", l: "Superficie (m²)", t: "number" },
-      { k: "ml", l: "Metros lineales de sellos (opcional)", t: "number", hint: "Para selladores y refuerzos que rinden por metro lineal" },
-      { k: "merma", l: "Merma (%)", t: "number" },
-    ],
-    onSave: async out => {
-      const L = out.sistema ? sugerirPedidos(S, { obraId: o.id, sistema: out.sistema, m2: out.m2, ml: out.ml, merma: out.merma ?? 10 })
-        : [{ obraId: o.id, proveedor: "", estado: "Borrador", sistema: null, lineas: [], total: 0 }];
-      if (!L.length) return "El catálogo no tiene materiales para ese sistema";
-      const ids = [];
-      for (const p of L) ids.push(await ctx.store.add("pedidos", p));
-      ctx.toast(L.length === 1 ? "Pedido armado. Revisa cantidades y precios." : `Se armaron ${L.length} pedidos, uno por proveedor. Revisa cantidades y precios.`);
-      if (L.length === 1) { const p = ctx.store.byId("pedidos", ids[0]); if (p) setTimeout(() => hojaPedido(ctx, p, o), 0); }
+  if (ctx.privado) { ctx.toast("Los pedidos llevan montos: ingresa tu PIN privado"); return abrirPin(ctx); }
+  elegirProductos(ctx, { titulo: "Armar pedido de materiales", o, conSuperficie: true, boton: n => `Armar pedido con ${n} ${n === 1 ? "producto" : "productos"}`,
+    alElegir: async (ids, op) => {
+      const { actualizar, crear } = agregarABorradores(ctx.S, o.id, pedidosDesdeSeleccion(ctx.S, { obraId: o.id, ids, ...op }));
+      for (const u of actualizar) await ctx.store.set("pedidos", u.id, u.data);
+      const nuevos = []; for (const p of crear) nuevos.push(await ctx.store.add("pedidos", p));
+      const n = actualizar.length + crear.length;
+      ctx.toast(n === 1 ? "Pedido listo. Revisa cantidades y precios." : `${n} pedidos listos, uno por proveedor. Revisa cantidades y precios.`);
+      const unico = n === 1 && ctx.store.byId("pedidos", (actualizar[0] && actualizar[0].id) || nuevos[0]);
+      if (unico) setTimeout(() => hojaPedido(ctx, unico, o), 0);
     } });
+}
+
+/** Hoja con buscador: proveedores, marcas y productos con casilla. Lo marcado se mantiene al buscar. */
+function elegirProductos(ctx, { titulo, o, conSuperficie, boton, alElegir }) {
+  const S = ctx.S, sel = new Set(), sis = sistemasPedido(S);
+  const precio = n => (+n > 0 ? money(+n) + " c/IVA" : "sin precio");
+  ctx.openSheet(`<h3>${esc(titulo)}</h3>
+    <input type="search" class="search pickq" data-buscar placeholder="Buscar producto, marca o proveedor" aria-label="Buscar producto, marca o proveedor" autocomplete="off">
+    ${conSuperficie ? `<details class="pickopc"><summary>Cantidades sugeridas y productos de un sistema</summary><div class="form">
+      <div class="field full"><label for="pk_sis">Marcar los productos de un sistema</label><select id="pk_sis" data-sis><option value="">Elegir sistema</option>${sis.map(x => `<option>${esc(x)}</option>`).join("")}</select></div>
+      <div class="field"><label for="pk_m2">Superficie (m²)</label><input id="pk_m2" data-m2 inputmode="decimal" value="${esc(o.m2 || "")}"></div>
+      <div class="field"><label for="pk_ml">Metros lineales de sellos</label><input id="pk_ml" data-ml inputmode="decimal"></div>
+      <div class="field"><label for="pk_mer">Merma (%)</label><input id="pk_mer" data-mer inputmode="decimal" value="10"></div>
+      <small class="full meta">Con la superficie, cada producto trae la cantidad según su rendimiento, descontando la bodega. Sin superficie, va 1 de cada uno.</small></div></details>` : ""}
+    <div class="picklist" data-picklista></div>
+    <div class="pickfoot"><p class="err" data-err></p><button class="btn btn-pri btn-big" data-pickok disabled>Elige productos</button></div>`, (sh, close) => {
+    const lista = sh.querySelector("[data-picklista]"), ok = sh.querySelector("[data-pickok]"), q = sh.querySelector("[data-buscar]");
+    const pintarBoton = () => { ok.disabled = !sel.size; ok.textContent = sel.size ? boton(sel.size) : "Elige productos"; };
+    const pintar = () => {
+      const C = catalogoPorProveedor(S, q.value);
+      lista.innerHTML = C.length ? C.map(g => `<section class="pickprov"><h4>${esc(g.proveedor)} <span class="mini">${g.marcas.reduce((s, m) => s + m.items.length, 0)}</span></h4>${g.marcas.map(mk => `<div class="pickmarca">${esc(mk.marca)}</div>${mk.items.map(m => `<label class="pickitem"><input type="checkbox" value="${esc(m.id)}"${sel.has(m.id) ? " checked" : ""}><span class="body"><span class="t">${esc(m.nombre)}</span><span class="d">${esc([m.unidad, precio(m.precio), +m.stock > 0 ? "en bodega " + deci(m.stock) : ""].filter(Boolean).join(" · "))}</span></span></label>`).join("")}`).join("")}</section>`).join("")
+        : `<p class="meta">No hay productos con «${esc(q.value)}». Agrégalos en Más → Materiales.</p>`;
+      lista.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => { cb.checked ? sel.add(cb.value) : sel.delete(cb.value); pintarBoton(); });
+    };
+    q.oninput = pintar;
+    const ss = sh.querySelector("[data-sis]"); if (ss) ss.onchange = () => { (S.materiales || []).filter(m => m.sistema === ss.value).forEach(m => sel.add(m.id)); ss.value = ""; pintar(); pintarBoton(); };
+    let ocupado = false;
+    ok.onclick = async () => {
+      if (ocupado || !sel.size) return; ocupado = true; ok.disabled = true;
+      const v = k => { const i = sh.querySelector(`[data-${k}]`); return i ? i.value : ""; };
+      try { await alElegir([...sel], { m2: v("m2"), ml: v("ml"), merma: v("mer") || 10 }, close); }
+      catch { sh.querySelector("[data-err]").textContent = "No se pudo guardar. Revisa tu conexión."; ocupado = false; ok.disabled = false; return; }
+      if (sh.isConnected) close();
+    };
+    pintar(); pintarBoton();
+  });
 }
 
 /** Hoja del pedido: líneas editables con total al momento y acciones según el estado. */
@@ -60,7 +90,6 @@ export function hojaPedido(ctx, p0, o) {
   if (ctx.privado) { ctx.toast("Los pedidos llevan montos: ingresa tu PIN privado"); return abrirPin(ctx); }
   const S = ctx.S, ro = ctx.ro;
   const st = { proveedor: p0.proveedor || "", notas: p0.notas || "", lineas: (p0.lineas || []).map(l => ({ ...l })) };
-  const mats = (S.materiales || []).slice().sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
 
   const lineaHTML = (l, i) => {
     const n = numLinea(l), info = [l.necesaria != null ? "Necesario " + deci(l.necesaria) : "", l.bodega ? "en bodega " + deci(l.bodega) : ""].filter(Boolean).join(", ");
@@ -77,7 +106,7 @@ export function hojaPedido(ctx, p0, o) {
       <h3 style="margin:8px 0 2px">Pedido ${esc(nombreProveedor(st.proveedor))}</h3><p class="meta">${esc(o.nombre || "")}${p.gastoId ? ", compra registrada" : ""}</p>
       <div class="form" style="margin-top:10px"><div class="field full"><label for="ped_prov">Proveedor</label><input id="ped_prov" data-prov value="${esc(st.proveedor)}" placeholder="Nombre y teléfono del proveedor"${ro ? " disabled" : ""}></div></div>
       <div class="pedls">${st.lineas.length ? st.lineas.map(lineaHTML).join("") : `<p class="meta">Sin productos todavía.</p>`}</div>
-      ${ro ? "" : `<div class="pedadd"><select data-addmat aria-label="Agregar producto del catálogo"><option value="">+ Producto del catálogo</option>${mats.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join("")}</select><button class="btn" type="button" data-addlibre>+ Línea libre</button></div>`}
+      ${ro ? "" : `<div class="pedadd"><button class="btn" type="button" data-addprod>+ Agregar productos</button><button class="btn" type="button" data-addlibre>+ Línea libre</button></div>`}
       <div class="ledger" style="margin:12px 0"><div class="row main"><span>Total con IVA</span><b class="num" data-pedtotal>${money(totalPedido(st))}</b></div></div>
       <div class="form"><div class="field full"><label for="ped_notas">Notas</label><textarea id="ped_notas" data-notas rows="2"${ro ? " disabled" : ""}>${esc(st.notas)}</textarea></div></div>
       <p class="err" data-err></p>
@@ -93,6 +122,7 @@ export function hojaPedido(ctx, p0, o) {
 
   const bind = sh => {
     const q = s => sh.querySelector(s), qa = s => sh.querySelectorAll(s);
+    const on = (s, fn) => { const b = q(s); if (b) b.onclick = fn; };
     const pv = q("[data-prov]"); if (pv) pv.oninput = () => { st.proveedor = pv.value; };
     const nt = q("[data-notas]"); if (nt) nt.oninput = () => { st.notas = nt.value; };
     qa("[data-ln]").forEach(i => i.oninput = () => { st.lineas[+i.dataset.ln].nombre = i.value; });
@@ -102,14 +132,20 @@ export function hojaPedido(ctx, p0, o) {
       i.onblur = () => { const n = parseMoney(i.value); i.value = n ? money(n) : ""; };
     });
     qa("[data-quitar]").forEach(b => b.onclick = () => { st.lineas.splice(+b.dataset.quitar, 1); render(sh); });
-    const am = q("[data-addmat]"); if (am) am.onchange = () => {
-      const m = mats.find(x => x.id === am.value); if (!m) return;
-      st.lineas.push({ materialId: m.id, nombre: m.nombre || "", unidad: m.unidad || "", necesaria: null, bodega: +m.stock || 0, cantidad: 1, precio: Math.round(+m.precio || 0) });
-      if (!st.proveedor && m.proveedor) st.proveedor = m.proveedor;
-      render(sh);
-    };
+    on("[data-addprod]", async () => {
+      const r = await guardar(sh); if (!r) return;
+      elegirProductos(ctx, { titulo: "Agregar productos al pedido", o, conSuperficie: false, boton: n => `Agregar ${n} ${n === 1 ? "producto" : "productos"}`,
+        alElegir: async ids => {
+          const p = ctx.store.byId("pedidos", p0.id) || p0, ya = new Set((p.lineas || []).map(l => l.materialId).filter(Boolean));
+          const N = pedidosDesdeSeleccion(ctx.S, { obraId: o.id, ids, m2: o.m2 }), nuevas = N.flatMap(x => x.lineas).filter(l => !ya.has(l.materialId));
+          const data = { lineas: [...(p.lineas || []), ...nuevas] };
+          if (!String(p.proveedor || "").trim() && N.length === 1) data.proveedor = N[0].proveedor;
+          data.total = totalPedido(data);
+          await ctx.store.set("pedidos", p0.id, data);
+          setTimeout(() => hojaPedido(ctx, ctx.store.byId("pedidos", p0.id), o), 0);
+        } });
+    });
     const al = q("[data-addlibre]"); if (al) al.onclick = () => { st.lineas.push({ materialId: null, nombre: "", unidad: "", necesaria: null, bodega: 0, cantidad: 1, precio: 0 }); render(sh); const ins = sh.querySelectorAll("[data-ln]"); if (ins.length) ins[ins.length - 1].focus(); };
-    const on = (s, fn) => { const b = q(s); if (b) b.onclick = fn; };
     on("[data-pedguardar]", async () => { const r = await guardar(sh); if (r === "preg") hojaPedido(ctx, ctx.store.byId("pedidos", p0.id) || p0, o); else if (r) { ctx.toast("Pedido guardado"); render(sh); } });
     on("[data-pedtexto]", async () => { if (await guardar(sh)) textoHoja(ctx, ctx.store.byId("pedidos", p0.id), o); });
     on("[data-pedpagar]", async () => { if (await guardar(sh)) pagarPedido(ctx, ctx.store.byId("pedidos", p0.id), o); });

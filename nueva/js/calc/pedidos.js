@@ -109,3 +109,62 @@ export function pedidosSinPagar(S) {
   }
   return out;
 }
+
+/* ---------- elegir productos del catálogo (buscador por proveedor y marca) ---------- */
+const fold = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const porNombre = (a, b) => (a === SIN_PROV) - (b === SIN_PROV) || a.localeCompare(b, "es");
+
+/** Catálogo agrupado por proveedor y marca. q filtra por nombre, marca, proveedor, categoría o sistema (sin tildes; todas las palabras). */
+export function catalogoPorProveedor(S, q) {
+  const pal = fold(q).split(/\s+/).filter(Boolean), G = new Map();
+  for (const m of S.materiales || []) {
+    const hay = fold([m.nombre, m.marca, m.proveedor, m.categoria, m.sistema].join(" "));
+    if (pal.some(w => !hay.includes(w))) continue;
+    const k = nombreProveedor(m.proveedor);
+    if (!G.has(k)) G.set(k, { proveedor: k, contacto: "", marcas: new Map() });
+    const g = G.get(k), c = String(m.proveedor || "").trim();
+    if (c.length > g.contacto.length) g.contacto = c;
+    const mk = String(m.marca || "").trim() || "Sin marca";
+    if (!g.marcas.has(mk)) g.marcas.set(mk, []);
+    g.marcas.get(mk).push(m);
+  }
+  return [...G.values()].sort((a, b) => porNombre(a.proveedor, b.proveedor)).map(g => ({
+    proveedor: g.proveedor, contacto: g.contacto,
+    marcas: [...g.marcas.entries()].sort(([a], [b]) => (a === "Sin marca") - (b === "Sin marca") || a.localeCompare(b, "es"))
+      .map(([marca, items]) => ({ marca, items: items.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es")) })),
+  }));
+}
+
+/** Borradores con los productos elegidos, uno por proveedor. Cantidad: la sugerida por superficie si se puede (mínimo 1), si no 1. */
+export function pedidosDesdeSeleccion(S, { obraId, ids, m2, ml, merma }) {
+  const M2 = Math.max(0, num(m2)), ML = Math.max(0, num(ml)), f = 1 + Math.max(0, num(merma ?? 10)) / 100;
+  const G = new Map();
+  for (const id of ids || []) {
+    const m = (S.materiales || []).find(x => x.id === id); if (!m) continue;
+    const rend = num(m.rendimiento), base = esMl(m) ? ML : M2, bodega = Math.max(0, num(m.stock));
+    const necesaria = rend > 0 && base > 0 ? Math.ceil(Math.round(base * f / rend * 1e6) / 1e6) : null;
+    const linea = { materialId: m.id, nombre: m.nombre || "", unidad: m.unidad || "", necesaria, bodega, cantidad: necesaria == null ? 1 : Math.max(1, necesaria - bodega), precio: Math.round(num(m.precio)) };
+    const k = nombreProveedor(m.proveedor), c = String(m.proveedor || "").trim();
+    if (!G.has(k)) G.set(k, { contacto: "", lineas: [] });
+    const g = G.get(k); if (c.length > g.contacto.length) g.contacto = c; g.lineas.push(linea);
+  }
+  return [...G.entries()].sort(([a], [b]) => porNombre(a, b)).map(([, g]) => {
+    const p = { obraId, proveedor: g.contacto, estado: "Borrador", sistema: null, lineas: g.lineas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")) };
+    p.total = totalPedido(p);
+    return p;
+  });
+}
+
+/** Suma los productos al borrador del mismo proveedor en la obra (sin repetir) y deja los que faltan para crear. */
+export function agregarABorradores(S, obraId, nuevos) {
+  const actualizar = [], crear = [];
+  for (const n of nuevos) {
+    const b = (S.pedidos || []).find(p => p.obraId === obraId && p.estado === "Borrador" && nombreProveedor(p.proveedor) === nombreProveedor(n.proveedor));
+    if (!b) { crear.push(n); continue; }
+    const ya = new Set((b.lineas || []).map(l => l.materialId).filter(Boolean));
+    const data = { proveedor: String(n.proveedor || "").length > String(b.proveedor || "").length ? n.proveedor : b.proveedor || "", lineas: [...(b.lineas || []), ...n.lineas.filter(l => !ya.has(l.materialId))] };
+    data.total = totalPedido(data);
+    actualizar.push({ id: b.id, data });
+  }
+  return { actualizar, crear };
+}

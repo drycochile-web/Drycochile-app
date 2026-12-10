@@ -98,3 +98,48 @@ test("pedidosSinPagar: obras activas con pedidos en borrador", () => {
     pedidos: [{ id: "a", obraId: "o1", estado: "Borrador" }, { id: "b", obraId: "o1", estado: "Borrador" }, { id: "c", obraId: "o2", estado: "Borrador" }, { id: "d", obraId: "o3", estado: "Pagado" }] });
   assert.deepEqual(pedidosSinPagar(S).map(x => [x.obra.id, x.n]), [["o1", 2]]);
 });
+
+import { catalogoPorProveedor, pedidosDesdeSeleccion, agregarABorradores } from "../../nueva/js/calc/pedidos.js";
+const CAT = [
+  ...MAT,
+  { id: "m-solid", nombre: "MC Solid Prueba (adhesivo epóxico)", marca: "MC-Bauchemie", unidad: "unidad", precio: 57882, rendimiento: 10, rendUnidad: "ml", sistema: "General", proveedor: "Proveedor Uno", stock: 0 },
+].map((m, i) => ({ marca: i % 2 ? "Marca B" : "Marca A", ...m }));
+
+test("catalogoPorProveedor: proveedores (sin proveedor al final), marcas y productos; el buscador ignora tildes y mayúsculas", () => {
+  const C = catalogoPorProveedor({ materiales: CAT }, "");
+  assert.deepEqual(C.map(g => g.proveedor), ["Proveedor Dos", "Proveedor Uno", "Sin proveedor"]);
+  const uno = C.find(g => g.proveedor === "Proveedor Uno");
+  assert.equal(uno.contacto, "Proveedor Uno (Ana, +56 9 1234 5678)");   // el texto más completo, para WhatsApp
+  assert.deepEqual(uno.marcas.map(m => m.marca), ["Marca A", "Marca B", "MC-Bauchemie"]);
+  assert.equal(C.reduce((s, g) => s + g.marcas.reduce((t, m) => t + m.items.length, 0), 0), CAT.length);
+  const S1 = catalogoPorProveedor({ materiales: CAT }, "mc sólid");
+  assert.deepEqual(S1.flatMap(g => g.marcas.flatMap(m => m.items.map(x => x.id))), ["m-solid"]);
+  assert.deepEqual(catalogoPorProveedor({ materiales: CAT }, "proveedor dos").map(g => g.proveedor), ["Proveedor Dos"]);
+  assert.deepEqual(catalogoPorProveedor({ materiales: CAT }, "zzz"), []);
+});
+
+test("pedidosDesdeSeleccion: un borrador por proveedor con lo elegido; cantidad sugerida si hay superficie, si no 1", () => {
+  const S = S0({ materiales: CAT });
+  const P = pedidosDesdeSeleccion(S, { obraId: "o1", ids: ["m-solid", "m-base", "m-gen", "m-sin"], m2: 68, ml: 0, merma: 10 });
+  assert.deepEqual(P.map(p => p.proveedor), ["Proveedor Dos", "Proveedor Uno (Ana, +56 9 1234 5678)", ""]);
+  const L = Object.fromEntries(P.flatMap(p => p.lineas).map(l => [l.materialId, l.cantidad]));
+  assert.deepEqual(L, { "m-gen": 8, "m-base": 4, "m-solid": 1, "m-sin": 1 });   // 68×1,1/10=7,48→8 · 5−1 · sin ml → 1 · sin rendimiento → 1
+  assert.ok(P.every(p => p.estado === "Borrador" && p.total === totalPedido(p)));
+  const cubierto = pedidosDesdeSeleccion(S0({ materiales: CAT.map(m => m.id === "m-prim" ? { ...m, stock: 9 } : m) }), { obraId: "o1", ids: ["m-prim"], m2: 68 });
+  assert.equal(cubierto[0].lineas[0].cantidad, 1);   // elegido a mano aunque la bodega alcance: al menos 1
+});
+
+test("agregarABorradores: suma al borrador del mismo proveedor en la obra y crea los que faltan", () => {
+  const S = S0({ materiales: CAT, pedidos: [
+    { id: "pb", obraId: "o1", estado: "Borrador", proveedor: "Proveedor Uno", lineas: [{ materialId: "m-base", nombre: "Membrana Prueba", cantidad: 2, precio: 100000 }] },
+    { id: "pp", obraId: "o1", estado: "Pagado", proveedor: "Proveedor Dos", lineas: [] },
+    { id: "px", obraId: "otra", estado: "Borrador", proveedor: "Proveedor Dos", lineas: [] },
+  ] });
+  const nuevos = pedidosDesdeSeleccion(S, { obraId: "o1", ids: ["m-base", "m-solid", "m-gen"] });
+  const { actualizar, crear } = agregarABorradores(S, "o1", nuevos);
+  assert.equal(actualizar.length, 1); assert.equal(actualizar[0].id, "pb");
+  assert.deepEqual(actualizar[0].data.lineas.map(l => [l.materialId, l.cantidad]), [["m-base", 2], ["m-solid", 1]]);   // lo que ya estaba no se duplica
+  assert.equal(actualizar[0].data.proveedor, "Proveedor Uno (Ana, +56 9 1234 5678)");
+  assert.equal(actualizar[0].data.total, 257882);
+  assert.deepEqual(crear.map(p => p.proveedor), ["Proveedor Dos"]);   // el de Proveedor Dos ya está pagado: va uno nuevo
+});
