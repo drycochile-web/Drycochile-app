@@ -14,8 +14,31 @@ export const tomarPreset = () => { const p = simPreset; simPreset = null; return
 const NUM = { m2: 1, valorM2: 1, dcto: 1, validez: 1, garantia: 1, anticipo: 1, cant: 1, precio: 1 };
 const VACIO = () => ({ nombre: "", empresa: "", rut: "", direccion: "", comuna: "", telefono: "", email: "" });
 
+/* La hoja «Por mes» del Excel sale de docs.js (regla de la app anterior: venta al terminar la obra).
+   Aquí se reescriben sus columnas de resultado con Mis números por caja (opción A de Nicolás, 10-12-2026),
+   para que el Excel cuadre con la pantalla. Las columnas de IVA y F29 quedan como están. */
+const COL_CAJA = { "Ventas con documento": "conDoc", "Ventas sin documento": "sinDoc", "Ventas netas": "ventas", "Costos directos": "cd", "Margen": "mb", "Gastos generales": "cg", "Ganancia": "gan" };
+function xlsxCaja(ctx) {
+  if (!ctx.motor || !ctx.motor.misMes) return XLSX;
+  const utils = { ...XLSX.utils, book_append_sheet(wb, ws, name, ...rest) {
+    if (name === "Por mes" && ws && ws["!ref"]) {
+      const rg = XLSX.utils.decode_range(ws["!ref"]), cell = (r, c) => ws[XLSX.utils.encode_cell({ r, c })];
+      const cols = {}; for (let c = rg.s.c; c <= rg.e.c; c++) { const h = cell(rg.s.r, c); if (h && COL_CAJA[h.v]) cols[c] = COL_CAJA[h.v]; }
+      const porEtiqueta = {}; let [y, mo] = ctx.today.slice(0, 7).split("-").map(Number);
+      for (let i = 0; i < 72; i++) { const m = `${y}-${String(mo).padStart(2, "0")}`; porEtiqueta[ctx.motor.mesLabel(m, true)] = m; if (!--mo) { mo = 12; y--; } }
+      for (let r = rg.s.r + 1; r <= rg.e.r; r++) {
+        const a = cell(r, rg.s.c), m = a && porEtiqueta[a.v]; if (!m) continue;
+        const R = ctx.motor.misMes(m);
+        for (const [c, k] of Object.entries(cols)) { const x = cell(r, +c); if (x) { x.v = Math.round(+R[k] || 0); x.t = "n"; delete x.w; } }
+      }
+    }
+    return XLSX.utils.book_append_sheet(wb, ws, name, ...rest);
+  } };
+  return { ...XLSX, utils };
+}
+
 export function docs(ctx) {
-  const D = makeDocs({ today: ctx.today, S: ctx.S, downloads: descargas, toast: ctx.toast, XLSX });
+  const D = makeDocs({ today: ctx.today, S: ctx.S, downloads: descargas, toast: ctx.toast, XLSX: xlsxCaja(ctx) });
   D.qp = QP; D.cz = CZ; D.ip = IP; return D;
 }
 const guardarEstado = D => { QP = D.qp; CZ = D.cz; IP = D.ip; };

@@ -21,6 +21,13 @@ def main():
         with pg.expect_download() as dl: pg.click("[data-xlsx]")
         f = "/tmp/exp_todo.xlsx"; dl.value.save_as(f); wb = openpyxl.load_workbook(f)
         assert wb.sheetnames == ["Por mes", "Obras", "Gastos", "Cobros", "Cotizaciones", "Clientes", "Materiales", "Ventas Acrimper"], wb.sheetnames
+        # «Por mes» con la misma regla por caja de Mis números (pagos y gastos del mes, 10-12-2026)
+        ws = wb["Por mes"]; head = [c.value for c in ws[1]]
+        R = pg.evaluate("() => window.__ctx().motor.misMes('2026-12')")
+        lab = pg.evaluate("() => window.__ctx().motor.mesLabel('2026-12', true)")
+        fila = next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[0] == lab)
+        for col, k in (("Ventas netas", "ventas"), ("Costos directos", "cd"), ("Margen", "mb"), ("Gastos generales", "cg"), ("Ganancia", "gan"), ("Ventas con documento", "conDoc"), ("Ventas sin documento", "sinDoc")):
+            assert round(fila[head.index(col)]) == round(R[k]), (col, fila[head.index(col)], R[k])
         assert wb["Cotizaciones"].max_row == len(D["cotizaciones"]) + 1 and wb["Obras"].max_row == len(D["obras"]) + 1
         assert wb["Obras"]["F2"].number_format == '"$"#,##0'
         pg.goto(base + "/nueva/#obras/t-obra"); pg.wait_for_selector("[data-xlsxobra]")

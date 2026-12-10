@@ -1,7 +1,7 @@
 /* DrycoChile app nueva. Generado por tools/build_sw.py: no editar a mano.
    Abre al instante desde la copia guardada en el teléfono, con o sin señal.
    Cada versión nueva se descarga completa en segundo plano y solo reemplaza a la anterior si llegó entera. */
-const V = "93288aad30", C = "dn-" + V;
+const V = "91a1a40ca4", C = "dn-" + V;
 const CORE = ["./",
   "css/app.css",
   "css/tokens.css",
