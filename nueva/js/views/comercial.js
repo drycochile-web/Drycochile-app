@@ -7,6 +7,7 @@ import { abrirPin, avisoOcultos } from "./pin.js";
 import { editar, eliminar, hojaCobro } from "./registros.js";
 import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js";
 import { descartarSolicitud } from "./descartar.js";
+import { formMesPrevisto, mesTxt } from "./previstos.js";
 import { formActividad, formCliente, formGasto, formCobro, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
 const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
@@ -115,7 +116,8 @@ function cotFicha(root, ctx, c) {
   </div>
   ${c.motivoRechazo ? `<div class="warnbox" style="margin:12px 16px"><span>Motivo de rechazo: ${esc(c.motivoRechazo)}</span></div>` : ""}
   ${o ? `<div class="okbox" style="margin:12px 16px"><span>Obra creada: <a class="link" href="#obras/${esc(o.id)}">${esc(o.nombre)}</a></span></div>` : ""}
-  <div class="actgrid">${c.pdf ? `<button class="btn" data-cotpdf>PDF</button>` : ""}${ctx.ro ? "" : `<a class="btn" href="#comercial/cotizar/c=${esc(c.id)}">Editar cotización</a><button class="btn" data-datoscot>Datos y estado</button>`}</div>
+  ${!o && c.mesPrevisto && c.estado !== "Rechazada" ? `<p class="meta" data-cotprevisto style="margin:8px var(--sp-4)">Previsto para ${esc(mesTxt(c.mesPrevisto))}, sin fecha exacta.</p>` : ""}
+  <div class="actgrid">${c.pdf ? `<button class="btn" data-cotpdf>PDF</button>` : ""}${ctx.ro ? "" : `<a class="btn" href="#comercial/cotizar/c=${esc(c.id)}">Editar cotización</a><button class="btn" data-datoscot>Datos y estado</button>${!o && c.estado !== "Rechazada" ? `<button class="btn" data-mesprev>Mes previsto</button>` : ""}`}</div>
   ${c.paquete && (S.cotizaciones || []).filter(x => x.paquete === c.paquete && x.estado !== "Rechazada").length > 1 ? `<div class="sec">Propuestas que van juntas: ${esc(c.paquete)}</div><div class="actgrid"><button class="btn" data-paqpdf>Resumen de propuestas (PDF)</button><button class="btn" data-paqcopy>Copiar resumen</button></div>` : ""}
   ${vis ? `<div data-visita><div class="sec">Visita técnica <span class="mini">no es obra</span></div>
     <div class="ledger"><div class="row"><span>Cobrado (neto)</span><b class="num">${$m(V.cob)}</b></div><div class="row"><span>Gastos de la visita (neto)</span><b class="num">${$m(V.gas)}</b></div>
@@ -128,6 +130,7 @@ function cotFicha(root, ctx, c) {
   ${!ctx.ro && vis && seg && c.estado === "Enviada" ? `<div class="actgrid"><a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a><button class="btn" data-rechazar>No aceptada</button></div>` : ""}
   ${c.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(c.notas)}</p></details>` : ""}`;
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
+  const mp = root.querySelector("[data-mesprev]"); if (mp) mp.onclick = () => formMesPrevisto(ctx, "cotizaciones", c);
   const r = root.querySelector("[data-rechazar]"); if (r) r.onclick = () => openForm(ctx, { titulo: "Cotización no aceptada", values: {}, guardar: "Guardar", fields: [{ k: "motivoRechazo", l: "Motivo", t: "text", full: 1, hint: "Ej: precio, plazo, eligió otra empresa" }], onSave: async out => { await ctx.store.set("cotizaciones", c.id, { estado: "Rechazada", motivoRechazo: out.motivoRechazo || null }); } });
   const a = root.querySelector("[data-aceptar]"); if (a) a.onclick = () => aceptar(ctx, c);
   const on = (sel, fn) => { const b = root.querySelector(sel); if (b) b.onclick = fn; };

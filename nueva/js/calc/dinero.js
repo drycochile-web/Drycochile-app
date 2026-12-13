@@ -1,5 +1,6 @@
 /* Dinero: impuesto a la renta (Pro Pyme General), comisión de Flow y pago de gastos fijos, con las reglas de la app actual. */
 import { money } from "../util.js";
+import { obraPrevista, diaPrevisto } from "./previstos.js";
 
 /** Igual que rentaCard de la app actual: mes y acumulado del año. */
 export function renta(M, m) {
@@ -99,14 +100,26 @@ function cajaItems(M) {
 }
 const masDias = (f, n) => { const d = new Date(f + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 export function cajaHoy(M, origProy, hoy = hoyLocal()) {
-  const P = origProy(), I = cajaItems(M);
+  const P = origProy(), I = cajaItems(M), S = M.S;
   const movs = I.filter(x => x.f <= hoy).sort((a, b) => b.f.localeCompare(a.f));
   const caja = movs.reduce((s, x) => s + (x.tipo === "ent" ? x.m : -x.m), 0);
   const fut = I.filter(x => x.f > hoy).map(x => ({ ...x, q: (x.c === "gastos" ? "Gasto agendado · " : "") + x.q, o: [x.c, x.id] }));
+  /* obras sin fecha con mes previsto (12-12-2026): sus cobros, costos previstos y gastos sin fecha caen en ese mes, no hoy */
+  const obra = id => (S.obras || []).find(o => o.id === id), cob = id => (S.cobros || []).find(c => c.id === id);
+  const prevDe = x => { if (!x.o) return null; if (x.o[0] === "obras") return obraPrevista(obra(x.o[1])) ? obra(x.o[1]) : null; if (x.o[0] === "cobros") { const c = cob(x.o[1]); return c && !c.vence && obraPrevista(obra(c.obraId)) ? obra(c.obraId) : null; } return null; };
+  const E = (P.B || []).flatMap(b => b.L).map(x => { const o = prevDe(x); if (!o) return x;
+    const fin = x.o[0] === "obras" ? /^Mano de obra/.test(x.q) : !/Anticipo/.test(cob(x.o[1]).tipo || ""); return { ...x, f: diaPrevisto(o, fin, hoy) }; });
+  const ya = new Set(E.filter(x => x.o).map(x => x.o.join("/")));
+  for (const c of S.cobros || []) { const o = obra(c.obraId);
+    if (!M.pagado(c) && !c.vence && obraPrevista(o) && !ya.has("cobros/" + c.id) && +c.monto > 0) E.push({ f: diaPrevisto(o, !/Anticipo/.test(c.tipo || ""), hoy), tipo: "ent", q: (c.tipo || "Cobro") + " · " + (o.nombre || "Obra"), m: Math.round(+c.monto), o: ["cobros", c.id] }); }
+  for (const g of S.gastos || []) { const o = obra(g.obraId);
+    if (g.fecha || !o || o.estado === "Terminada" || g.documento === "Saldo de otra obra" || g.documento === "Salida de bodega") continue;
+    const f = obraPrevista(o) ? diaPrevisto(o, g.categoria === "Mano de obra", hoy) : o.inicio && o.inicio > hoy ? o.inicio : hoy;
+    E.push({ f, tipo: "sal", q: "Gasto sin fecha · " + (g.proveedor || g.categoria || "Gasto") + ", " + (o.nombre || "Obra"), m: Math.round(M.gastoNum(g).total || 0), o: ["gastos", g.id], id: g.id }); }
   let acc = caja;
   const B = (P.B || []).map((b, i) => {
     const a = i ? masDias(hoy, b.r[0]) : hoy, z = masDias(hoy, b.r[1]);
-    const L = [...b.L, ...fut.filter(x => (i ? x.f >= a : x.f > hoy) && x.f <= z)].sort((x, y) => x.f.localeCompare(y.f));
+    const L = [...E.filter(x => x.m > 0 && x.f >= a && x.f <= z), ...fut.filter(x => (i ? x.f >= a : x.f > hoy) && x.f <= z)].sort((x, y) => x.f.localeCompare(y.f));
     const ent = L.filter(x => x.tipo === "ent").reduce((s, x) => s + x.m, 0), sal = L.filter(x => x.tipo === "sal").reduce((s, x) => s + x.m, 0);
     acc += ent - sal; return { ...b, L, ent, sal, fin: acc };
   });

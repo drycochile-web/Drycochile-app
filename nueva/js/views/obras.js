@@ -7,6 +7,7 @@ import { docs } from "./cotizador.js";
 import { editar, hojaCobro, cambiar, aplicar } from "./registros.js";
 import { iniciarObra, terminarObra, agendarObra, plazoCot } from "../calc/edicion.js";
 import { openForm } from "./forms.js";
+import { formMesPrevisto, mesTxt } from "./previstos.js";
 import { seccionPedidos, enlazarPedidos } from "./pedidos.js";
 import { formGasto, formCobro, formActividad, formPrevisto, formManoObra, formAdicional, formBitacora, formFoto } from "./forms.js";
 
@@ -41,12 +42,13 @@ function lista(root, ctx, filtro) {
     const [nv, lab] = NIV[p.nivel];
     return `<a class="item linkrow" href="#obras/${esc(o.id)}" data-obra="${esc(o.id)}"><div class="mark ${p.nivel === "sin" ? "warn" : p.nivel === "ok" ? "" : p.nivel}" style="${p.nivel === "ok" ? "background:var(--ok)" : ""}"></div>
       <div class="body"><div class="t">${esc(o.nombre || "Obra sin nombre")}</div><div class="d">${esc([cl && cl.nombre, o.comuna].filter(Boolean).join(", "))}</div>
-      <div class="d" style="margin-top:4px"><span class="pill ${PILL[o.estado] || ""}">${esc(o.estado || "")}</span> <span class="pill ${nv}">${lab}${p.pct != null ? " " + pct(p.pct) : ""}</span>${o.avance != null && o.estado !== "Terminada" ? ` <span class="pill">Avance ${+o.avance || 0} %</span>` : ""}</div>${o.estado !== "Terminada" ? `<div class="d" style="margin-top:4px">${o.inicio ? `Inicio ${esc(fdate(o.inicio))}${o.termino ? `, entrega ${esc(fdate(o.termino))}` : ""}` : "Sin fecha de inicio"}</div>` : ""}</div>
-      <div class="act num" style="text-align:right">${r.porCobrar > 0 ? `<small class="d">Por cobrar</small><br><b>${P ? OCULTO : money(r.porCobrar)}</b>` : ""}</div></a>${o.estado !== "Terminada" && !ctx.ro ? `<div class="item" style="padding-top:0"><button class="btn" data-agendar="${esc(o.id)}">${o.inicio ? "Reagendar" : "Agendar inicio"}</button></div>` : ""}`;
+      <div class="d" style="margin-top:4px"><span class="pill ${PILL[o.estado] || ""}">${esc(o.estado || "")}</span> <span class="pill ${nv}">${lab}${p.pct != null ? " " + pct(p.pct) : ""}</span>${o.avance != null && o.estado !== "Terminada" ? ` <span class="pill">Avance ${+o.avance || 0} %</span>` : ""}</div>${o.estado !== "Terminada" ? `<div class="d" style="margin-top:4px">${o.inicio ? `Inicio ${esc(fdate(o.inicio))}${o.termino ? `, entrega ${esc(fdate(o.termino))}` : ""}` : o.mesPrevisto ? `Previsto para ${esc(mesTxt(o.mesPrevisto))}, sin fecha exacta` : "Sin fecha de inicio"}</div>` : ""}</div>
+      <div class="act num" style="text-align:right">${r.porCobrar > 0 ? `<small class="d">Por cobrar</small><br><b>${P ? OCULTO : money(r.porCobrar)}</b>` : ""}</div></a>${o.estado !== "Terminada" && !ctx.ro ? `<div class="item" style="padding-top:0"><button class="btn" data-agendar="${esc(o.id)}">${o.inicio ? "Reagendar" : "Agendar inicio"}</button>${o.inicio ? "" : `<button class="btn" data-mesprev="${esc(o.id)}">Mes previsto</button>`}</div>` : ""}`;
   }).join("") : `<div class="item"><div class="body"><div class="d">No hay obras ${filtro === "terminadas" ? "terminadas" : "activas"}.</div></div></div>`}</div>`;
   root.querySelectorAll("[data-f]").forEach(b => b.onclick = () => ctx.go("#obras/f/" + b.dataset.f));
   const no = root.querySelector("[data-nuevaobra]"); if (no) no.onclick = () => editar(ctx, "obras", null);
   root.querySelectorAll("[data-agendar]").forEach(b => b.onclick = () => { const o = (S.obras || []).find(y => y.id === b.dataset.agendar); if (o) agendar(ctx, o); });
+  root.querySelectorAll("[data-mesprev]").forEach(b => b.onclick = () => { const o = (S.obras || []).find(y => y.id === b.dataset.mesprev); if (o) formMesPrevisto(ctx, "obras", o); });
 }
 
 function barra(lbl, real, prev, P) {
@@ -70,8 +72,8 @@ function ficha(root, ctx, o) {
 
   root.innerHTML = `<div class="pagehead"><a class="back" href="#obras">‹ Obras</a><h1>${esc(o.nombre || "Obra")}</h1>
     <p>${esc([cl.nombre, [o.direccion, o.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ").replace(/ · /g, "\n")).replace(/\n/g, "<br>")}</p>
-    <p><span class="pill ${PILL[o.estado] || ""}">${esc(o.estado || "")}</span>${o.inicio ? ` Inicio ${esc(fdate(o.inicio))}` : ""}${o.termino ? `, término ${esc(fdate(o.termino))}` : ""}${o.garantia ? `, garantía ${esc(o.garantia)} meses` : ""}</p></div>
-  ${ro ? "" : `<div class="actgrid" style="margin-top:0">${o.estado === "Programada" ? `<button class="btn btn-pri" data-iniciar>Iniciar obra</button>` : ""}${o.estado !== "Terminada" ? `<button class="btn${o.estado === "Programada" ? "" : " btn-pri"}" data-terminar>Terminar obra</button>` : ""}<button class="btn" data-editarobra>Editar obra</button>${o.estado !== "Terminada" ? `<button class="btn" data-agendar="${esc(o.id)}">${o.inicio ? "Reagendar" : "Agendar inicio"}</button>` : ""}</div>
+    <p><span class="pill ${PILL[o.estado] || ""}">${esc(o.estado || "")}</span>${o.inicio ? ` Inicio ${esc(fdate(o.inicio))}` : o.mesPrevisto && o.estado !== "Terminada" ? ` Previsto para ${esc(mesTxt(o.mesPrevisto))}, sin fecha exacta` : ""}${o.termino ? `, término ${esc(fdate(o.termino))}` : ""}${o.garantia ? `, garantía ${esc(o.garantia)} meses` : ""}</p></div>
+  ${ro ? "" : `<div class="actgrid" style="margin-top:0">${o.estado === "Programada" ? `<button class="btn btn-pri" data-iniciar>Iniciar obra</button>` : ""}${o.estado !== "Terminada" ? `<button class="btn${o.estado === "Programada" ? "" : " btn-pri"}" data-terminar>Terminar obra</button>` : ""}<button class="btn" data-editarobra>Editar obra</button>${o.estado !== "Terminada" ? `<button class="btn" data-agendar="${esc(o.id)}">${o.inicio ? "Reagendar" : "Agendar inicio"}</button>` : ""}${o.estado !== "Terminada" && !o.inicio ? `<button class="btn" data-mesprev="${esc(o.id)}">Mes previsto</button>` : ""}</div>
   ${o.estado !== "Terminada" ? `<div class="card pad" style="margin:0 var(--sp-4) var(--sp-3)"><label for="avance" style="display:flex;justify-content:space-between;font-weight:650"><span>Avance</span><span data-avancetxt>${+o.avance || 0} %</span></label><input id="avance" type="range" min="0" max="100" step="5" value="${+o.avance || 0}" data-avance></div>` : ""}`}
   <div class="ledger">
     ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Mostrar</b></button>` : ""}
@@ -110,6 +112,7 @@ function ficha(root, ctx, o) {
   const on = (sel, fn) => { const b = root.querySelector(sel); if (b) b.onclick = fn; };
   on("[data-editarobra]", () => editar(ctx, "obras", o, { despuesEliminar: () => ctx.go("#obras") }));
   on("[data-agendar]", () => agendar(ctx, o));
+  on("[data-mesprev]", () => formMesPrevisto(ctx, "obras", o));
   on("[data-iniciar]", () => { const pt = iniciarObra(o, ctx.today); if (pt) cambiar(ctx, "obras", o.id, pt, "Obra en curso desde el " + fdate(pt.inicio || o.inicio)).catch(nog); });
   on("[data-terminar]", () => {
     const t = terminarObra(M, o, ctx.today); if (!t) return;

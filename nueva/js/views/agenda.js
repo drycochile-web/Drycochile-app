@@ -5,6 +5,7 @@ import { formActividad } from "./forms.js";
 import { eliminar } from "./registros.js";
 import { atrasadas } from "../calc/edicion.js";
 import { visitaDeActividad } from "../calc/comercial.js";
+import { bloqueMes, bloqueTodos } from "./previstos.js";
 import { descartarActividad } from "./descartar.js";
 
 const H0 = 7, H1 = 20;
@@ -208,7 +209,7 @@ export function vAgenda(root, ctx, sub) {
   root.innerHTML = `<div class="ag-head"><h2>${esc(titulo)}</h2>
     <div class="seg" role="tablist">${VISTAS.map(([k, n]) => `<button role="tab" aria-selected="${k === vista}" class="${k === vista ? "on" : ""}" data-v="${k}">${n}</button>`).join("")}</div>
     <div class="agnav">${vista !== "lista" ? `<button class="btn" data-mv="-1" aria-label="Anterior">‹</button><button class="btn" data-hoy>Hoy</button><button class="btn" data-mv="1" aria-label="Siguiente">›</button>` : ""}${ctx.ro ? "" : `<button class="btn btn-pri" data-nueva>Nueva actividad</button>`}</div></div>
-    <div data-vista="${vista}">${vista === "dia" ? vDia(S, dia, conf) : vista === "semana" ? vSemana(S, dia, ctx.today, new Set(expandir(S.agenda, lunes(dia), addDays(lunes(dia), 6)).flatMap(o => conflictos(S.agenda, o.dia).flat()))) : vista === "mes" ? vMes(S, dia, ctx.today) : vLista(S, ctx.today, ctx.ro)}</div>`;
+    <div data-vista="${vista}">${vista === "dia" ? vDia(S, dia, conf) : vista === "semana" ? vSemana(S, dia, ctx.today, new Set(expandir(S.agenda, lunes(dia), addDays(lunes(dia), 6)).flatMap(o => conflictos(S.agenda, o.dia).flat()))) : vista === "mes" ? vMes(S, dia, ctx.today) + bloqueMes(S, dia.slice(0, 7)) : vLista(S, ctx.today, ctx.ro) + bloqueTodos(S)}</div>`;
   root.querySelectorAll("[data-v]").forEach(b => b.onclick = () => ctx.go(`#agenda/${b.dataset.v}/${dia}`));
   root.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => ctx.go(`#agenda/${vista}/${mover(+b.dataset.mv)}`));
   const hb = root.querySelector("[data-hoy]"); if (hb) hb.onclick = () => ctx.go(`#agenda/${vista}/${ctx.today}`);
