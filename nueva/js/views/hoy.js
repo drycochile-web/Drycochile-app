@@ -86,10 +86,10 @@ export function vHoy(root, ctx) {
   </header>
   <div class="ledger" aria-label="Tus números">
     ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Mostrar</b></button>` : ""}
-    <div class="row main"><span>Caja disponible</span><b class="num" id="k-caja">${$m(k.caja)}</b></div>
-    <div class="row"><span>Te deben</span><div><b class="num" id="k-porcobrar">${$m(k.porCobrar)}</b>${viejo && !P ? `<small>${money(viejo)} con más de 30 días</small>` : ""}</div></div>
-    <div class="row"><span>Debes, próximos 30 días</span><b class="num" id="k-porpagar">${$m(k.porPagar)}</b></div>
-    <div class="row"><span>Ganancia de ${esc(mes)}</span><b class="num" id="k-ganancia" style="color:var(${P ? "--muted" : k.gananciaMes >= 0 ? "--ok" : "--bad"})">${$m(k.gananciaMes)}</b></div>
+    <div class="row main tocable" role="button" tabindex="0" data-irk="#dinero/caja"><span>Caja disponible <i class="ver">›</i></span><b class="num" id="k-caja">${$m(k.caja)}</b></div>
+    <div class="row tocable" role="button" tabindex="0" data-irk="#dinero/cobros"><span>Te deben <i class="ver">›</i></span><div><b class="num" id="k-porcobrar">${$m(k.porCobrar)}</b>${viejo && !P ? `<small>${money(viejo)} con más de 30 días</small>` : ""}</div></div>
+    <div class="row tocable" role="button" tabindex="0" data-irk="#dinero/caja"><span>Debes, próximos 30 días <i class="ver">›</i></span><b class="num" id="k-porpagar">${$m(k.porPagar)}</b></div>
+    <div class="row tocable" role="button" tabindex="0" data-irk="#dinero/resumen"><span>Ganancia de ${esc(mes)} <i class="ver">›</i></span><b class="num" id="k-ganancia" style="color:var(${P ? "--muted" : k.gananciaMes >= 0 ? "--ok" : "--bad"})">${$m(k.gananciaMes)}</b></div>
   </div>
   ${A.length ? `<div class="sec">Atención</div>
   <div class="chips tabs" role="tablist" aria-label="Qué avisos ver">${FILTROS.filter(([k]) => k === "urgente" || k === "todo" || cuenta[k]).map(([k, n]) => `<button class="chip${k === filtro ? " on" : ""}" role="tab" aria-selected="${k === filtro}" data-fa="${k}">${n} <span class="mini">${cuenta[k] || 0}</span></button>`).join("")}</div>
@@ -99,6 +99,7 @@ export function vHoy(root, ctx) {
     : `<div class="item"><div class="body"><div class="d">Nada agendado para los próximos 7 días.</div></div><button class="btn act" data-nueva>Agendar</button></div>`}</div>`;
 
   const ub = root.querySelector("[data-unlock]"); if (ub) ub.onclick = () => abrirPin(ctx);
+  root.querySelectorAll("[data-irk]").forEach(r => { r.onclick = () => ctx.go(r.dataset.irk); r.onkeydown = e => { if (e.key === "Enter") ctx.go(r.dataset.irk); }; });
   root.querySelectorAll("[data-fa]").forEach(b => b.onclick = () => { FILTRO = b.dataset.fa; const y = scrollY; vHoy(root, ctx); scrollTo(0, y); });
   root.querySelectorAll("[data-mas]").forEach(b => b.onclick = () => { root.querySelectorAll(`[data-g="${b.dataset.mas}"]`).forEach(x => x.hidden = false); b.remove(); });
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");

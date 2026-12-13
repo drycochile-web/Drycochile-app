@@ -81,3 +81,34 @@ export function misAnioCaja(M, y, hasta, orig, hoy) {
   for (let i = 1; i <= 12; i++) { const m = y + "-" + String(i).padStart(2, "0"); if (m > hasta) break; const r = misMesCaja(M, m, orig, hoy); acc += r.gan; r.acc = acc; out.push(r); }
   return out;
 }
+
+/* ---------- Caja disponible hoy (12-12-2026) ----------
+   La caja de hoy suma solo lo que ya pasó: cobros pagados, ventas pagadas, gastos y movimientos de caja con fecha hasta hoy.
+   Un gasto con fecha futura está agendado: no baja la caja de hoy y sale en la proyección el día que se paga.
+   movs = cada movimiento que suma la caja de hoy, para mostrar de dónde sale el monto. origProy = proyCaja del motor. */
+const MOV_ENT = { "Aporte del dueño": 1, "Ajuste de caja (suma)": 1 };
+const MOV_SAL = { "Retiro de utilidades": 1, "Pago de impuestos (F29)": 1, "Ajuste de caja (resta)": 1 };
+function cajaItems(M) {
+  const S = M.S, nom = (col, id) => ((S[col] || []).find(x => x.id === id) || {}).nombre || "";
+  const I = [];
+  for (const x of S.cobros || []) if (M.pagado(x) && x.fecha) I.push({ c: "cobros", id: x.id, f: x.fecha, tipo: "ent", m: Math.round(+x.monto || 0), q: nom("obras", x.obraId) || nom("clientes", x.clienteId) || "Cobro", d: x.tipo || "Cobro" });
+  for (const v of S.ventas || []) if (v.estado !== "Pendiente de pago" && v.fecha) I.push({ c: "ventas", id: v.id, f: v.fecha, tipo: "ent", m: Math.round((+v.cantidad || 0) * (+v.precioUnit || 0) + (+v.despacho || 0)), q: v.producto || nom("clientes", v.clienteId) || "Venta", d: "Venta" });
+  for (const g of S.gastos || []) if (g.fecha && g.documento !== "Saldo de otra obra" && g.documento !== "Salida de bodega") I.push({ c: "gastos", id: g.id, f: g.fecha, tipo: "sal", m: Math.round(M.gastoNum(g).total || 0), q: g.proveedor || g.categoria || "Gasto", d: [g.categoria, nom("obras", g.obraId)].filter(Boolean).join(", ") });
+  for (const x of S.movcaja || []) if (x.fecha && (MOV_ENT[x.tipo] || MOV_SAL[x.tipo])) I.push({ c: "movcaja", id: x.id, f: x.fecha, tipo: MOV_ENT[x.tipo] ? "ent" : "sal", m: Math.round(+x.monto || 0), q: x.tipo, d: x.nota || "" });
+  return I.filter(x => x.m > 0);
+}
+const masDias = (f, n) => { const d = new Date(f + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+export function cajaHoy(M, origProy, hoy = hoyLocal()) {
+  const P = origProy(), I = cajaItems(M);
+  const movs = I.filter(x => x.f <= hoy).sort((a, b) => b.f.localeCompare(a.f));
+  const caja = movs.reduce((s, x) => s + (x.tipo === "ent" ? x.m : -x.m), 0);
+  const fut = I.filter(x => x.f > hoy).map(x => ({ ...x, q: (x.c === "gastos" ? "Gasto agendado · " : "") + x.q, o: [x.c, x.id] }));
+  let acc = caja;
+  const B = (P.B || []).map((b, i) => {
+    const a = i ? masDias(hoy, b.r[0]) : hoy, z = masDias(hoy, b.r[1]);
+    const L = [...b.L, ...fut.filter(x => (i ? x.f >= a : x.f > hoy) && x.f <= z)].sort((x, y) => x.f.localeCompare(y.f));
+    const ent = L.filter(x => x.tipo === "ent").reduce((s, x) => s + x.m, 0), sal = L.filter(x => x.tipo === "sal").reduce((s, x) => s + x.m, 0);
+    acc += ent - sal; return { ...b, L, ent, sal, fin: acc };
+  });
+  return { ...P, caja, B, movs };
+}

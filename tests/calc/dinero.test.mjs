@@ -83,3 +83,27 @@ test("misMesCaja: cada obra trae su ganancia (venta − costo) y un gasto con fe
   assert.equal(fin.cd, 285504 + 600000 + 300000); assert.equal(fin.agendados.length, 0);
   assert.equal(fin.OB.find(o => o.id === "oB").gan, -300000);
 });
+
+import { cajaHoy } from "../../nueva/js/calc/dinero.js";
+test("cajaHoy: un gasto con fecha futura no baja la caja de hoy; sale en la proyección el día que se paga (12-12-2026)", () => {
+  const S = { obras: [{ id: "oA", nombre: "Obra A", estado: "Programada", neto: 3000000, conIva: "No" }],
+    cobros: [{ id: "c1", obraId: "oA", tipo: "Anticipo", estado: "Pagado", monto: 1800000, fecha: "2026-12-09" },
+             { id: "c0", estado: "Pagado", monto: 500000, fecha: "2026-11-20" }],
+    gastos: [{ id: "g1", obraId: "oA", proveedor: "Lusso", categoria: "Materiales", documento: "Sin documento", total: 285504, fecha: "2026-12-10" },
+             { id: "g2", obraId: "oA", categoria: "Mano de obra", documento: "Sin documento", total: 600000, fecha: "2026-12-18" },
+             { id: "gb", obraId: "oA", categoria: "Materiales", documento: "Salida de bodega", total: 99999, fecha: "2026-12-10" }],
+    movcaja: [{ id: "m1", tipo: "Retiro de utilidades", monto: 100000, fecha: "2026-12-05" }],
+    ventas: [], clientes: [], cotizaciones: [], agenda: [], config: [], fijos: [] };
+  const M = makeMotor(S, { today: "2026-12-12" });
+  assert.equal(M.proyCaja().caja, 500000 + 1800000 - 285504 - 100000 - 600000);   // el motor original resta el gasto del 18
+  const P = cajaHoy(M, M.proyCaja, "2026-12-12");
+  assert.equal(P.caja, 500000 + 1800000 - 285504 - 100000);
+  assert.equal(P.movs.reduce((s, x) => s + (x.tipo === "ent" ? x.m : -x.m), 0), P.caja);   // los movimientos suman la caja
+  assert.deepEqual(P.movs.map(x => x.id).sort(), ["c0", "c1", "g1", "m1"]);
+  const ag = P.B[0].L.find(x => x.id === "g2");
+  assert.ok(ag && ag.tipo === "sal" && ag.m === 600000 && ag.f === "2026-12-18");
+  assert.equal(P.B[0].sal, P.B[0].L.filter(x => x.tipo === "sal").reduce((s, x) => s + x.m, 0));
+  assert.equal(P.B[2].fin, P.caja + P.B.reduce((s, b) => s + b.ent - b.sal, 0));
+  const sin = cajaHoy(M, M.proyCaja, "2026-12-31");   // sin gastos futuros, igual al motor
+  assert.equal(sin.caja, makeMotor(S, { today: "2026-12-31" }).proyCaja().caja);
+});

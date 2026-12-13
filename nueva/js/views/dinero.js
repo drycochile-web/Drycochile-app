@@ -23,22 +23,67 @@ const fila = (lbl, k, v, m, extra = "", cls = "") => `<div class="row${cls}"><sp
 /* fila que se toca para ver de qué se compone el monto */
 const filaD = (lbl, k, v, m, cls = "") => `<div class="row tocable${cls}" role="button" tabindex="0" data-desglose="${k}" aria-label="${esc(lbl)}: ver detalle"><span>${esc(lbl)} <i class="ver">›</i></span><b class="num" data-k="${k}">${m(v)}</b></div>`;
 
-/** Detalle de ventas, costos directos o gastos generales del mes (las mismas partidas que suma el motor). */
+/* filas de una hoja de detalle: x.sub abre otro detalle, x.reg abre el registro, x.ir va a una pantalla; x.neg resta */
+const filasHoja = L => L.map(x => `<div class="row"${x.sub || x.reg || x.ir ? ` role="button" tabindex="0"${x.sub ? ` data-dsub="${esc(x.sub)}"` : ""}${x.reg ? ` data-dreg="${esc(x.reg[0] + "/" + x.reg[1])}"` : ""}${x.ir ? ` data-dir="${esc(x.ir)}"` : ""}` : ""}><span>${esc(x.t || "")}${x.sub || x.reg || x.ir ? ' <i class="ver">›</i>' : ""}<small style="text-align:left">${esc(x.d || "")}</small></span><b class="num" data-dmonto${x.neg ? ' data-neg' : ""}${x.col ? ` style="color:var(${x.col})"` : ""}>${x.neg ? "−" : ""}${money(x.n)}</b></div>`).join("");
+/* abre un registro desde una hoja de detalle: cobros y gastos se pueden corregir ahí mismo */
+function abrirReg(ctx, c, id) {
+  const r = ctx.store.byId(c, id); if (!r) return;
+  if (c === "cobros") return hojaCobro(ctx, r);
+  if (c === "gastos" && !ctx.ro) return editar(ctx, "gastos", r);
+  if (c === "obras") return ctx.go("#obras/" + id);
+  if (c === "gastos") return ctx.go("#dinero/gastos/" + String(r.fecha || "").slice(0, 7));
+  ctx.go("#dinero/caja");
+}
+function hoja(ctx, titulo, nota, cuerpo, total, reabrir) {
+  ctx.openSheet(`<div data-desglosehoja><h3>${esc(titulo)}</h3><p class="meta">${esc(nota)}</p>${cuerpo}
+    <div class="ledger" style="margin:12px 0"><div class="row main"><span>Total</span><b class="num" data-dtotal>${total < 0 ? "−" : ""}${money(Math.abs(total))}</b></div></div></div>`, (sh, close) => {
+    const tap = (sel, fn) => sh.querySelectorAll(sel).forEach(rw => { rw.onclick = () => fn(rw); rw.onkeydown = e => { if (e.key === "Enter") fn(rw); }; });
+    tap("[data-dir]", rw => { close(); ctx.go(rw.dataset.dir); });
+    tap("[data-dsub]", rw => { close(); reabrir(rw.dataset.dsub); });
+    tap("[data-dreg]", rw => { const [c, id] = rw.dataset.dreg.split("/"); close(); abrirReg(ctx, c, id); });
+  });
+}
+const lista = L => `<div class="ledger" style="margin:12px 0">${L.length ? filasHoja(L) : `<div class="row"><span>No hay movimientos.</span></div>`}</div>`;
+
+/** Detalle de cada monto de Mis números (las mismas partidas que suma el motor). */
 function desglose(ctx, m, k) {
   if (ctx.privado) return avisoOcultos(ctx);
-  const r = ctx.motor.misMes(m), mes = ctx.motor.mesLabel(m, true);
+  const r = ctx.motor.misMes(m), mes = ctx.motor.mesLabel(m, true), re = kk => desglose(ctx, m, kk);
   const T = { ventas: ["Ventas del mes (neto)", r.ventas, "Pagos recibidos en el mes, sin IVA: anticipos y saldos de obras (terminadas o no, con o sin factura), visitas y otros cobros."],
     cd: ["Costos directos de obras", r.cd, "Gastos de obras pagados en el mes, sin IVA."],
-    cg: ["Gastos generales", r.cg, "Gastos que no son de una obra (visitas, administración, fijos), sin IVA."] }[k];
+    cg: ["Gastos generales", r.cg, "Gastos que no son de una obra (visitas, administración, fijos), sin IVA."],
+    mb: ["Margen bruto", r.mb, "Ventas del mes menos los costos directos de obras. Toca cada línea para ver sus movimientos."],
+    gan: ["Ganancia del mes", r.gan, "Ventas del mes menos costos directos y gastos generales. Toca cada línea para ver sus movimientos."],
+    ag: ["Gastos agendados aún no pagados", r.cdAgendado || 0, "Gastos de obras con fecha posterior a hoy, sin IVA. Cuentan el día que se pagan."] }[k];
   let L = [];
-  if (k === "ventas") L = (r.V || []).map(x => ({ t: x.quien, d: [x.det, x.doc, fdate(x.fecha)].filter(Boolean).join(", "), n: x.neto, ir: x.c === "obras" ? "#obras/" + x.id : "" }));
+  if (k === "ventas") L = (r.V || []).map(x => ({ t: x.quien, d: [x.det, x.doc, fdate(x.fecha)].filter(Boolean).join(", "), n: x.neto, reg: x.c === "cobros" ? ["cobros", x.id] : null, ir: x.c === "obras" ? "#obras/" + x.id : "" }));
   if (k === "cd") L = (r.OB || []).filter(o => o.costo).map(o => ({ t: o.nombre, d: `${(o.G || []).length} ${(o.G || []).length === 1 ? "gasto" : "gastos"}`, n: o.costo, ir: "#obras/" + o.id }));
-  if (k === "cg") L = [...(r.gen || []).map(g => ({ t: g.quien, d: [g.det, fdate(g.fecha)].filter(Boolean).join(", "), n: g.neto })), ...(r.fe || []).map(f => ({ t: f.quien || f.nombre || f.desc || "Gasto fijo", d: "Gasto fijo estimado del mes", n: f.neto }))];
-  ctx.openSheet(`<div data-desglosehoja><h3>${esc(T[0])}</h3><p class="meta">${esc(mes)}. ${esc(T[2])}</p>
-    <div class="ledger" style="margin:12px 0">${L.length ? L.map(x => `<div class="row"${x.ir ? ` role="button" tabindex="0" data-dir="${esc(x.ir)}"` : ""}><span>${esc(x.t || "")}<small style="text-align:left">${esc(x.d || "")}</small></span><b class="num" data-dmonto>${money(x.n)}</b></div>`).join("") : `<div class="row"><span>No hay partidas este mes.</span></div>`}
-      <div class="row main"><span>Total</span><b class="num" data-dtotal>${money(T[1])}</b></div></div></div>`, (sh, close) => {
-    sh.querySelectorAll("[data-dir]").forEach(rw => rw.onclick = () => { close(); ctx.go(rw.dataset.dir); });
-  });
+  if (k === "cg") L = [...(r.gen || []).map(g => ({ t: g.quien, d: [g.det, fdate(g.fecha)].filter(Boolean).join(", "), n: g.neto, reg: g.id ? ["gastos", g.id] : null })), ...(r.fe || []).map(f => ({ t: f.quien || f.nombre || f.desc || "Gasto fijo", d: "Gasto fijo estimado del mes", n: f.neto, ir: "#dinero/fijos" }))];
+  if (k === "mb" || k === "gan") L = [{ t: "Ventas del mes (neto)", n: r.ventas, sub: "ventas" }, { t: "Costos directos de obras", n: r.cd, neg: 1, sub: "cd" }, ...(k === "gan" ? [{ t: "Gastos generales", n: r.cg, neg: 1, sub: "cg" }] : [])];
+  if (k === "ag") L = (r.agendados || []).map(g => ({ t: g.proveedor || g.categoria || "Gasto", d: [g.categoria, ((ctx.S.obras || []).find(o => o.id === g.obraId) || {}).nombre, fdate(g.fecha)].filter(Boolean).join(", "), n: ctx.motor.gastoNum(g).neto, reg: ["gastos", g.id] }));
+  hoja(ctx, T[0], `${mes}. ${T[2]}`, lista(L), T[1], re);
+}
+
+/** Detalle de la caja: de qué movimientos sale la caja de hoy y cada tramo de la proyección. */
+function desgloseCaja(ctx, k) {
+  if (ctx.privado) return avisoOcultos(ctx);
+  const M = ctx.motor, P = M.proyCaja(), re = kk => desgloseCaja(ctx, kk), dias = [30, 60, 90];
+  const fila1 = x => ({ t: String(x.q || "").replace(" · ", ": "), d: [x.d, fdate(x.f)].filter(Boolean).join(", "), n: x.m, neg: x.tipo === "sal", col: x.tipo === "ent" ? "--ok" : "--bad", reg: x.o || (x.c ? [x.c, x.id] : null) });
+  if (k === "hoy") {
+    const G = new Map(); for (const x of P.movs || []) { const mm = x.f.slice(0, 7); if (!G.has(mm)) G.set(mm, []); G.get(mm).push(x); }
+    const cuerpo = [...G].map(([mm, L], i) => { const sal = L.reduce((s, x) => s + (x.tipo === "ent" ? x.m : -x.m), 0);
+      return `<details class="card pad detalle" data-cajames="${mm}"${i === 0 ? " open" : ""}><summary>${esc(M.mesLabel(mm, true))}: ${sal < 0 ? "−" : "+"}${money(Math.abs(sal))}, ${L.length} ${L.length === 1 ? "movimiento" : "movimientos"}</summary>${lista(L.map(fila1))}</details>`; }).join("");
+    return hoja(ctx, "Caja disponible hoy", "Todo lo que ya entró y salió de la caja hasta hoy: cobros y ventas pagados, gastos con fecha hasta hoy, retiros, aportes y pagos de F29. Los gastos con fecha futura no cuentan hasta su día.", cuerpo || lista([]), P.caja, re);
+  }
+  const [tipo, si] = k.split("-"), i = +si, b = (P.B || [])[i]; if (!b) return;
+  const lbl = `próximos ${dias[i] || (i + 1) * 30} días`;
+  if (tipo === "fin") {
+    const L = [{ t: "Caja disponible hoy", n: Math.abs(P.caja), neg: P.caja < 0, sub: "hoy" }];
+    P.B.slice(0, i + 1).forEach((x, j) => { L.push({ t: `Entradas esperadas, ${j ? "días " + x.r[0] + " a " + x.r[1] : "próximos 30 días"}`, n: x.ent, sub: "ent-" + j }); L.push({ t: `Salidas esperadas, ${j ? "días " + x.r[0] + " a " + x.r[1] : "próximos 30 días"}`, n: x.sal, neg: 1, sub: "sal-" + j }); });
+    return hoja(ctx, `Caja al final, ${lbl}`, "Caja de hoy más lo que se espera que entre y menos lo que se espera que salga. Toca cada línea para ver sus movimientos.", lista(L), b.fin, re);
+  }
+  const L = b.L.filter(x => x.tipo === tipo).map(fila1);
+  hoja(ctx, `${tipo === "ent" ? "Entradas" : "Salidas"} esperadas, ${b.r[0] ? "días " + b.r[0] + " a " + b.r[1] : "próximos 30 días"}`, tipo === "ent" ? "Cobros pendientes según su fecha esperada: anticipos al inicio de la obra, saldos al término." : "Gastos agendados, gastos fijos, F29 y lo que falta gastar del costo previsto de cada obra (materiales con IVA).", lista(L), tipo === "ent" ? b.ent : -b.sal, re);
 }
 
 function resumen(ctx, m, $m) {
@@ -47,10 +92,10 @@ function resumen(ctx, m, $m) {
     ${filaD("Ventas del mes (neto)", "ventas", r.ventas, $m, " main")}
     ${filaD("Costos directos de obras", "cd", r.cd, $m)}
     ${filaD("Gastos generales", "cg", r.cg, $m)}
-    ${fila("Margen bruto", "mb", r.mb, $m, ctx.privado ? "" : `, ${pct(r.mbp)}`)}
-    <div class="row"><span>Ganancia del mes${ctx.privado ? "" : `, ${pct(r.ganp)}`}</span><b class="num" data-k="gan" style="color:var(${ctx.privado ? "--muted" : r.gan >= 0 ? "--ok" : "--bad"})">${$m(r.gan)}</b></div>
+    ${filaD("Margen bruto" + (ctx.privado ? "" : `, ${pct(r.mbp)}`), "mb", r.mb, $m)}
+    <div class="row tocable" role="button" tabindex="0" data-desglose="gan" aria-label="Ganancia del mes: ver detalle"><span>Ganancia del mes${ctx.privado ? "" : `, ${pct(r.ganp)}`} <i class="ver">›</i></span><b class="num" data-k="gan" style="color:var(${ctx.privado ? "--muted" : r.gan >= 0 ? "--ok" : "--bad"})">${$m(r.gan)}</b></div>
   </div>
-  ${r.cdAgendado ? `<p class="meta" data-agendados style="margin:8px var(--sp-4) 0">Gastos de obras agendados este mes y aún no pagados: ${$m(r.cdAgendado)}. Cuentan el día que se pagan.</p>` : ""}
+  ${r.cdAgendado ? `<div class="ledger" data-agendados style="margin-top:8px">${filaD("Gastos agendados aún no pagados", "ag", r.cdAgendado, $m)}</div><p class="hint" style="margin-top:4px">Cuentan el día que se pagan.</p>` : ""}
   <div class="sec">Resultado por obra</div><div class="list">${(r.OB || []).length ? r.OB.map(o => `<a class="item linkrow" data-obrames="${esc(o.id)}" href="#obras/${esc(o.id)}"><div class="body"><div class="t">${esc(o.nombre)}</div><div class="d">Venta ${$m(o.venta)}, costo ${$m(o.costo)}</div></div><b class="act num" style="color:var(${ctx.privado ? "--muted" : o.gan >= 0 ? "--ok" : "--bad"})">${$m(o.gan)}</b></a>`).join("") : `<div class="item"><div class="body"><div class="d">Sin obras con movimientos este mes.</div></div></div>`}</div>
   <div class="sec">Impuesto a la renta, Pro Pyme General</div>
   <div class="ledger">
@@ -126,10 +171,10 @@ function caja(ctx, m, $m) {
     ${q ? `<p class="meta" data-cuadre>Banco ${$m(+q.saldo)}, caja de la app ${$m(acc)}: <b style="color:var(${Math.abs(diff) < 1000 ? "--ok" : "--warn"})">${Math.abs(diff) < 1000 ? "cuadra" : "diferencia " + (diff > 0 ? "+" : "−") + $m(Math.abs(diff))}</b>${Math.abs(diff) >= 1000 ? (diff > 0 ? ". El banco tiene más: puede faltar registrar un cobro o un aporte, o el saldo con que partió la cuenta." : ". El banco tiene menos: puede faltar registrar un gasto, un retiro o un pago de F29.") : ""}</p>` : `<p class="meta">Anota el saldo de la cuenta de la empresa al cierre del mes: la app lo compara con su caja y te muestra si falta registrar algo.</p>`}</div>
   <div class="sec">Retiros y movimientos de caja</div>${ctx.ro ? "" : `<div class="actgrid" style="grid-template-columns:1fr"><button class="btn" data-nuevomov>+ Retiro, aporte o pago de F29</button></div>`}
   <div class="list">${mov.length ? mov.map(x => `<div class="item"><div class="mark" style="background:var(${/Aporte|suma/.test(x.tipo) ? "--ok" : "--bad"})"></div><div class="body"><div class="t">${esc(x.tipo)}</div><div class="d">${esc([fdate(x.fecha), x.medio, x.periodo ? "F29 de " + M.mesLabel(x.periodo, true) : "", x.nota].filter(Boolean).join(", ").slice(0, 140))}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin retiros, aportes ni pagos de F29 este mes.</div></div></div>`}</div>`;
-  return `<div class="ledger"><div class="row main"><span>Caja disponible hoy</span><b class="num" data-k="caja">${$m(P.caja)}</b></div></div>
-  ${(P.B || []).map((b, i) => `<div class="sec">Próximos ${dias[i] || (i + 1) * 30} días</div><div class="ledger" data-tramocaja="${i}">${fila("Entradas esperadas", "ent", b.ent, $m)}${fila("Salidas esperadas", "sal", b.sal, $m)}<div class="row main"><span>Caja al final</span><b class="num" data-k="fin" style="color:var(${ctx.privado ? "--muted" : b.fin >= 0 ? "--ok" : "--bad"})">${$m(b.fin)}</b></div></div>
-    ${(b.L || []).length ? `<details class="card pad detalle"><summary>Ver ${b.L.length} movimientos</summary><div class="list flat">${b.L.map(x => `<div class="item"><div class="mark" style="background:var(${x.tipo === "ent" ? "--ok" : "--bad"})"></div><div class="body"><div class="t">${esc(String(x.q).split(" · ")[0])}</div><div class="d">${esc(fdate(x.f))}</div></div><b class="act num">${x.tipo === "ent" ? "" : "−"}${$m(x.m)}</b></div>`).join("")}</div></details>` : ""}`).join("")}
-  <p class="hint">Considera cobros pendientes, facturas por pagar, gastos fijos e impuestos del F29. Las fechas son las registradas en cada documento.</p>` + cuadre;
+  const tc = (lbl, k, v, extra = "", cls = "") => `<div class="row tocable${cls}" role="button" tabindex="0" data-cajad="${k}" aria-label="${esc(lbl)}: ver movimientos"><span>${esc(lbl)} <i class="ver">›</i></span><b class="num" data-k="${k.split("-")[0]}"${extra}>${$m(v)}</b></div>`;
+  return `<div class="ledger">${tc("Caja disponible hoy", "hoy", P.caja, "", " main").replace('data-k="hoy"', 'data-k="caja"')}</div>
+  ${(P.B || []).map((b, i) => `<div class="sec">Próximos ${dias[i] || (i + 1) * 30} días</div><div class="ledger" data-tramocaja="${i}">${tc("Entradas esperadas", "ent-" + i, b.ent)}${tc("Salidas esperadas", "sal-" + i, b.sal)}${tc("Caja al final", "fin-" + i, b.fin, ` style="color:var(${ctx.privado ? "--muted" : b.fin >= 0 ? "--ok" : "--bad"})"`, " main")}</div>`).join("")}
+  <p class="hint">Toca un monto para ver los movimientos que lo forman. Considera cobros pendientes, gastos agendados, gastos fijos e impuestos del F29, según la fecha registrada en cada documento.</p>` + cuadre;
 }
 
 function conta(ctx, m, $m) {
@@ -252,6 +297,7 @@ export function vDinero(root, ctx, sub) {
   abrir("[data-cobrorow]", r => { const c = ctx.store.byId("cobros", r.dataset.cobrorow); if (c) hojaCobro(ctx, c); });
   abrir("[data-irobra]", r => ctx.go("#obras/" + r.dataset.irobra));
   abrir("[data-desglose]", r => desglose(ctx, m, r.dataset.desglose));
+  abrir("[data-cajad]", r => desgloseCaja(ctx, r.dataset.cajad));
   abrir("[data-gastorow],[data-gastopend]", r => { const g = ctx.store.byId("gastos", r.dataset.gastorow || r.dataset.gastopend); if (g && !ctx.ro) editar(ctx, "gastos", g); });
   const tc = root.querySelector("[data-todoscobros]"); if (tc) tc.onclick = () => { verTodosCobros = true; ctx.redraw(); };
   const xb = root.querySelector("[data-xlsx]"); if (xb) xb.onclick = () => { if (ctx.privado) return avisoOcultos(ctx); docs(ctx).exportXlsx(null); };
