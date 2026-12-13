@@ -50,6 +50,7 @@ function resumen(ctx, m, $m) {
     ${fila("Margen bruto", "mb", r.mb, $m, ctx.privado ? "" : `, ${pct(r.mbp)}`)}
     <div class="row"><span>Ganancia del mes${ctx.privado ? "" : `, ${pct(r.ganp)}`}</span><b class="num" data-k="gan" style="color:var(${ctx.privado ? "--muted" : r.gan >= 0 ? "--ok" : "--bad"})">${$m(r.gan)}</b></div>
   </div>
+  ${r.cdAgendado ? `<p class="meta" data-agendados style="margin:8px var(--sp-4) 0">Gastos de obras agendados este mes y aún no pagados: ${$m(r.cdAgendado)}. Cuentan el día que se pagan.</p>` : ""}
   <div class="sec">Resultado por obra</div><div class="list">${(r.OB || []).length ? r.OB.map(o => `<a class="item linkrow" data-obrames="${esc(o.id)}" href="#obras/${esc(o.id)}"><div class="body"><div class="t">${esc(o.nombre)}</div><div class="d">Venta ${$m(o.venta)}, costo ${$m(o.costo)}</div></div><b class="act num" style="color:var(${ctx.privado ? "--muted" : o.gan >= 0 ? "--ok" : "--bad"})">${$m(o.gan)}</b></a>`).join("") : `<div class="item"><div class="body"><div class="d">Sin obras con movimientos este mes.</div></div></div>`}</div>
   <div class="sec">Impuesto a la renta, Pro Pyme General</div>
   <div class="ledger">

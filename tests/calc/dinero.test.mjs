@@ -63,3 +63,23 @@ test("misMesCaja: cada pago cuenta como venta el mes en que entra y los gastos e
   const A = misAnioCaja(M, "2026", "2026-12", orig);
   assert.equal(A.length, 12); assert.equal(A[11].acc, A.reduce((s, x) => s + x.gan, 0)); assert.equal(A[10].gan, n.gan);
 });
+
+test("misMesCaja: cada obra trae su ganancia (venta − costo) y un gasto con fecha futura aún no está pagado (12-12-2026)", () => {
+  const S = { obras: [
+      { id: "oA", nombre: "Obra con anticipo", estado: "Programada", neto: 3000000, conIva: "No" },
+      { id: "oB", nombre: "Obra sin pagos aún", estado: "Programada", neto: 1575000, conIva: "Sí" }],
+    cobros: [{ id: "c1", obraId: "oA", estado: "Pagado", monto: 1800000, fecha: "2026-12-09" }],
+    gastos: [
+      { id: "g1", obraId: "oA", categoria: "Materiales", documento: "Sin documento", total: 285504, fecha: "2026-12-10" },
+      { id: "g2", obraId: "oA", categoria: "Mano de obra", documento: "Sin documento", total: 600000, fecha: "2026-12-18" },   // agendado: no pagado al 12-12
+      { id: "g3", obraId: "oB", categoria: "Mano de obra", documento: "Sin documento", total: 300000, fecha: "2026-12-22" }],  // agendado: no pagado al 12-12
+    clientes: [], cotizaciones: [], agenda: [], config: [], fijos: [], ventas: [] };
+  const M = makeMotor(S, { today: "2026-12-12" }), orig = M.misMes;
+  const d = misMesCaja(M, "2026-12", orig, "2026-12-12");
+  assert.equal(d.cd, 285504);
+  assert.deepEqual(d.OB.map(o => [o.id, o.venta, o.costo, o.gan]), [["oA", 1800000, 285504, 1514496]]);
+  assert.deepEqual(d.agendados.map(g => g.id), ["g2", "g3"]); assert.equal(d.cdAgendado, 900000);
+  const fin = misMesCaja(M, "2026-12", orig, "2026-12-31");
+  assert.equal(fin.cd, 285504 + 600000 + 300000); assert.equal(fin.agendados.length, 0);
+  assert.equal(fin.OB.find(o => o.id === "oB").gan, -300000);
+});

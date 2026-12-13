@@ -47,7 +47,9 @@ function cobroNeto(S, x) {
   if (x.ivaAparte === "Sí" || doc === "Sin documento") return { neto: t, iva: 0, total: t, doc };
   const n = Math.round(t / (1 + IVA_V)); return { neto: n, iva: t - n, total: t, doc };
 }
-export function misMesCaja(M, m, orig) {
+const hoyLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/* Un gasto con fecha posterior a hoy está agendado, no pagado: no cuenta todavía y se informa aparte (12-12-2026). */
+export function misMesCaja(M, m, orig, hoy = hoyLocal()) {
   const S = M.S, r0 = orig(m), obra = id => (S.obras || []).find(o => o.id === id);
   const cli = id => ((S.clientes || []).find(c => c.id === id) || {}).nombre || "";
   const V = [];
@@ -58,21 +60,24 @@ export function misMesCaja(M, m, orig) {
   }
   (r0.OV || []).filter(v => v.c === "ventas").forEach(v => V.push(v));
   V.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
-  const dir = (S.gastos || []).filter(g => String(g.fecha || "").slice(0, 7) === m && g.obraId && obra(g.obraId) && g.documento !== "Salida de bodega" && g.documento !== "Saldo de otra obra")
+  const deObra = (S.gastos || []).filter(g => String(g.fecha || "").slice(0, 7) === m && g.obraId && obra(g.obraId) && g.documento !== "Salida de bodega" && g.documento !== "Saldo de otra obra");
+  const agendados = deObra.filter(g => String(g.fecha) > hoy);
+  const dir = deObra.filter(g => String(g.fecha) <= hoy)
     .map(g => { const k = M.gastoNum(g), o = obra(g.obraId); return { c: "gastos", id: g.id, fecha: g.fecha, doc: k.doc, quien: g.proveedor || g.descripcion || g.categoria || "Gasto", det: [o.nombre, g.categoria].filter(Boolean).join(" · "), cat: g.categoria || "Otros", obra: o.id, neto: k.neto, iva: k.iva, total: k.total }; })
     .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
   const OBm = new Map();
   const ob = id => { if (!OBm.has(id)) { const o = obra(id); OBm.set(id, { id, nombre: o.nombre || "Obra", venta: 0, costo: 0, G: [] }); } return OBm.get(id); };
   V.filter(v => v.obraId).forEach(v => { ob(v.obraId).venta += v.neto; });
   dir.forEach(g => { const x = ob(g.obra); x.costo += g.neto; x.G.push(g); });
-  const OB = [...OBm.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const OB = [...OBm.values()].map(o => ({ ...o, gan: o.venta - o.costo })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const sum = (L, f) => L.reduce((s, x) => s + (+f(x) || 0), 0);
   const ventas = sum(V, v => v.neto), cd = sum(dir, g => g.neto), cg = r0.cg, mb = ventas - cd, gan = mb - cg;
   const conDoc = sum(V.filter(v => v.doc !== "Sin documento"), v => v.neto);
-  return { ...r0, m, V, OV: V.filter(v => !v.obraId), OB, dir, ventas, cd, cg, mb, gan, mbp: ventas ? mb / ventas : 0, ganp: ventas ? gan / ventas : 0, conDoc, sinDoc: ventas - conDoc, porCaja: true };
+  return { ...r0, m, V, OV: V.filter(v => !v.obraId), OB, dir, ventas, cd, cg, mb, gan, mbp: ventas ? mb / ventas : 0, ganp: ventas ? gan / ventas : 0, conDoc, sinDoc: ventas - conDoc, porCaja: true,
+    agendados, cdAgendado: sum(agendados, g => M.gastoNum(g).neto) };
 }
-export function misAnioCaja(M, y, hasta, orig) {
+export function misAnioCaja(M, y, hasta, orig, hoy) {
   const out = []; let acc = 0;
-  for (let i = 1; i <= 12; i++) { const m = y + "-" + String(i).padStart(2, "0"); if (m > hasta) break; const r = misMesCaja(M, m, orig); acc += r.gan; r.acc = acc; out.push(r); }
+  for (let i = 1; i <= 12; i++) { const m = y + "-" + String(i).padStart(2, "0"); if (m > hasta) break; const r = misMesCaja(M, m, orig, hoy); acc += r.gan; r.acc = acc; out.push(r); }
   return out;
 }
