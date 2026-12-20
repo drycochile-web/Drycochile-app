@@ -134,7 +134,7 @@ test("alta y cambio quedan en el registro de cambios", async () => {
   await st.set("agenda", "a1", { fecha: "2026-12-12" });
   const logs = f.calls.filter(c => c.fn === "put" && c.args[1] === "cambios").map(c => JSON.parse(c.args[3]));
   assert.equal(logs.length, 1);
-  assert.equal(logs[0].op, "cambio"); assert.equal(logs[0].c, "agenda"); assert.equal(logs[0].ref, "a1"); assert.equal(logs[0].u, "N");
+  assert.equal(logs[0].op, "edicion"); assert.equal(logs[0].c, "agenda"); assert.equal(logs[0].ref, "a1"); assert.equal(logs[0].u, "N");
   assert.equal(logs[0].nombre, "Visita"); assert.match(logs[0].det, /fecha: 2026-12-09 → 2026-12-12/);
   await st.add("clientes", { nombre: "Ana" });
   const l2 = f.calls.filter(c => c.fn === "put" && c.args[1] === "cambios").map(c => JSON.parse(c.args[3]));

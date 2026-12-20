@@ -7,6 +7,8 @@ import { abrirPin, avisoOcultos } from "./pin.js";
 import { docs } from "./cotizador.js";
 import { editar, hojaCobro } from "./registros.js";
 import { formGasto, formCobro, openForm, parseMoney } from "./forms.js";
+import { esAnulado, esPrevisto } from "../calc/estados.js";
+import { filasPrevistos, filasAnulados, formConfirmar } from "./estados.js";
 
 const TABS = [["resumen", "Mis números"], ["cobros", "Cobros"], ["gastos", "Gastos"], ["fijos", "Fijos"], ["caja", "Caja"], ["conta", "Contabilidad"]];
 const pct = x => Math.round((+x || 0) * 100) + " %";
@@ -135,18 +137,28 @@ function registrados(ctx, $m) {
   const L = P.concat(verTodosCobros ? G : G.slice(0, 10));
   return `<div class="sec">Cobros registrados <span class="mini">${P.length + G.length}</span></div><p class="mini" style="margin:0 var(--sp-4) var(--sp-2)">Toca un cobro para marcarlo pagado, corregirlo o eliminarlo.</p>
   <div class="list" data-cobroslist>${L.length ? L.map(c => { const pag = c.estado === "Pagado"; return `<div class="item" role="button" tabindex="0" data-cobrorow="${esc(c.id)}"><div class="mark" style="background:var(${pag ? "--ok" : "--warn"})"></div><div class="body"><div class="t">${esc(nom(c))}</div><div class="d">${esc([c.tipo, pag ? "pagado " + fdate(c.fecha) : "pendiente" + (c.vence ? ", se espera " + fdate(c.vence) : ""), c.documento].filter(Boolean).join(", "))}</div></div><b class="act num">${$m(c.monto)}</b></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Sin cobros registrados.</div></div></div>`}
-  ${!verTodosCobros && G.length > 10 ? `<button class="item linkrow masrow" data-todoscobros><div class="body"><div class="d">Ver los ${G.length - 10} cobros pagados anteriores</div></div></button>` : ""}</div>`;
+  ${!verTodosCobros && G.length > 10 ? `<button class="item linkrow masrow" data-todoscobros><div class="body"><div class="d">Ver los ${G.length - 10} cobros pagados anteriores</div></div></button>` : ""}</div>
+  ${anuladosHTML(ctx, "cobros", ((ctx.raw || S).cobros || []).filter(esAnulado), $m, nom)}`;
+}
+/* anulados: guardados con su monto, fuera de caja, por cobrar, contabilidad y F29 (mejora B) */
+function anuladosHTML(ctx, c, L, $m, quien) {
+  if (!L.length) return "";
+  L = L.slice().sort((a, b) => String(b.actualizado || 0).localeCompare(String(a.actualizado || 0), undefined, { numeric: true }));
+  return `<details class="card" data-anulados="${c}" style="margin:var(--sp-3) var(--sp-4)"><summary class="pad">Anulados <span class="mini">${L.length}</span></summary><div class="list">${filasAnulados(c, L, $m, quien)}</div></details>`;
 }
 
 function gastos(ctx, m, $m) {
   const S = ctx.S, M = ctx.motor, L = (S.gastos || []).filter(g => String(g.fecha || "").startsWith(m)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   const pr = (S.gastos || []).filter(g => g.porRecibir === "Sí");
+  const R = ctx.raw || S, prev = (R.gastos || []).filter(esPrevisto).sort((a, b) => String(a.fechaPrevista || "9").localeCompare(String(b.fechaPrevista || "9")));
+  const anu = (R.gastos || []).filter(g => esAnulado(g) && String(g.fecha || "").startsWith(m));
   const tot = L.reduce((s, g) => s + (M.gastoNum(g).total || 0), 0);
   const ob = id => ((S.obras || []).find(o => o.id === id) || {}).nombre;
   return `<div data-vista="gastos">${ctx.ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-nuevo="gasto">+ Gasto</button></div>`}
   <div class="ledger"><div class="row main"><span>Total del mes, ${L.length} ${L.length === 1 ? "documento" : "documentos"}</span><b class="num" data-k="totgastos">${$m(tot)}</b></div></div>
   ${pr.length ? `<div class="sec">Facturas por recibir <span class="mini">${pr.length}</span></div><div class="list">${pr.map(g => `<div class="item" role="button" tabindex="0" data-gastopend="${esc(g.id)}"><div class="mark warn"></div><div class="body"><div class="t">${esc(g.proveedor || g.categoria)}</div><div class="d">${esc([fdate(g.fecha), g.descripcion].filter(Boolean).join(", ").slice(0, 120))}</div></div><b class="act num">${$m(M.gastoNum(g).total)}</b></div>`).join("")}</div>` : ""}
-  <div class="sec">Documentos del mes</div><div class="list">${L.length ? L.map(g => `<div class="item" role="button" tabindex="0" data-gastorow="${esc(g.id)}"><div class="body"><div class="t">${esc(g.proveedor || g.categoria || "Gasto")}</div><div class="d">${esc([fdate(g.fecha), g.categoria, g.documento, ob(g.obraId)].filter(Boolean).join(", "))}${g.foto ? ` <a class="link" href="#" data-verfoto="${esc(g.foto)}">Ver boleta</a>` : ""}</div></div><b class="act num">${$m(M.gastoNum(g).total)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos en este mes.</div></div></div>`}</div></div>`;
+  ${prev.length ? `<div class="sec">Gastos previstos <span class="mini">${prev.length}</span></div><p class="mini" style="margin:0 var(--sp-4) var(--sp-2)">No cuentan en caja, contabilidad ni F29 hasta que los confirmes con fecha, monto y documento.</p><div class="list" data-previstos>${filasPrevistos(prev, $m, id => ob(id))}</div>` : ""}
+  <div class="sec">Documentos del mes</div><div class="list">${L.length ? L.map(g => `<div class="item" role="button" tabindex="0" data-gastorow="${esc(g.id)}"><div class="body"><div class="t">${esc(g.proveedor || g.categoria || "Gasto")}</div><div class="d">${esc([fdate(g.fecha), g.categoria, g.documento, ob(g.obraId)].filter(Boolean).join(", "))}${g.foto ? ` <a class="link" href="#" data-verfoto="${esc(g.foto)}">Ver boleta</a>` : ""}</div></div><b class="act num">${$m(M.gastoNum(g).total)}</b></div>`).join("") : `<div class="item"><div class="body"><div class="d">Sin gastos en este mes.</div></div></div>`}</div>${anuladosHTML(ctx, "gastos", anu, $m, g => g.proveedor || g.categoria || "Gasto")}</div>`;
 }
 
 function fijos(ctx, $m) {
@@ -299,6 +311,8 @@ export function vDinero(root, ctx, sub) {
   abrir("[data-desglose]", r => desglose(ctx, m, r.dataset.desglose));
   abrir("[data-cajad]", r => desgloseCaja(ctx, r.dataset.cajad));
   abrir("[data-gastorow],[data-gastopend]", r => { const g = ctx.store.byId("gastos", r.dataset.gastorow || r.dataset.gastopend); if (g && !ctx.ro) editar(ctx, "gastos", g); });
+  abrir("[data-gastoprev]", r => { const g = ctx.store.byId("gastos", r.dataset.gastoprev); if (g && !ctx.ro) formConfirmar(ctx, g); });
+  abrir("[data-anulado]", r => { const [c, id] = r.dataset.anulado.split("/"), x = ctx.store.byId(c, id); if (!x) return; if (c === "cobros") hojaCobro(ctx, x); else if (!ctx.ro) editar(ctx, c, x); });
   const tc = root.querySelector("[data-todoscobros]"); if (tc) tc.onclick = () => { verTodosCobros = true; ctx.redraw(); };
   const xb = root.querySelector("[data-xlsx]"); if (xb) xb.onclick = () => { if (ctx.privado) return avisoOcultos(ctx); docs(ctx).exportXlsx(null); };
   root.querySelectorAll("[data-nuevo]").forEach(b => b.onclick = () => ({ cobro: () => formCobro(ctx), gasto: () => formGasto(ctx), fijo: () => formFijo(ctx) })[b.dataset.nuevo]());

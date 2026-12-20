@@ -43,7 +43,10 @@ def main():
         pg.goto(base + "/nueva/#agenda/lista/2026-12-08"); pg.wait_for_selector("[data-descartaract='t-atr1']")
         pg.click("[data-descartaract='t-atr1']"); pg.wait_for_timeout(300)
         a = act("t-atr1"); assert a["descartada"] is True and a["hecho"] is True, a
-        assert pg.locator("[data-descartaract='t-atr1']").count() == 0 and "Tarea vieja prueba" not in pg.text_content("[data-vista]")
+        assert pg.locator("[data-descartaract='t-atr1']").count() == 0
+        # mejora B (20-12-2026): sale del calendario y de pendientes; queda en «Descartadas» al final de la lista
+        assert "Tarea vieja prueba" not in pg.evaluate("() => [...document.querySelectorAll('[data-vista] > :not([data-descartadas])')].map(e => e.textContent).join(' ')")
+        assert "Tarea vieja prueba" in pg.text_content("[data-descartadas]")
         pg.click(".toast [data-deshacer]"); pg.wait_for_timeout(300)
         a = act("t-atr1"); assert not a.get("descartada") and a["hecho"] is False, a
         assert pg.locator("[data-descartaract='t-atr1']").count() == 1

@@ -1,5 +1,6 @@
 /* Colecciones simples con los mismos campos de la app actual (sch.js): materiales, Acrimper, ventas, plantillas, servicios y equipo. */
 import { esc, money, fold, fdate } from "../util.js";
+import { leerCambio } from "../calc/estados.js";
 import { SCH } from "../sch.js";
 import { openForm } from "./forms.js";
 import { OCULTO } from "../priv.js";
@@ -75,10 +76,11 @@ function ficha(ctx, c, x) {
 export function vColeccion(root, ctx, c, q) { if (!SCH[c]) { root.innerHTML = `<div class="pagehead"><h1>Sección no encontrada</h1></div>`; return; } lista(root, ctx, c, q); }
 
 export function vCambios(root, ctx) {
-  const L = (ctx.S.cambios || []).slice().sort((a, b) => (+b.t || 0) - (+a.t || 0)).slice(0, 300);
+  /* un solo formato (mejora H): los registros antiguos se leen con la misma forma sin reescribirlos */
+  const L = (ctx.S.cambios || []).map(leerCambio).filter(x => x && x.t).sort((a, b) => b.t - a.t).slice(0, 300);
   const dia = t => new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", weekday: "long", day: "numeric", month: "long" }).format(new Date(+t));
   const hora = t => new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(+t));
-  const OP = { alta: "Agregó", cambio: "Cambió", baja: "Eliminó" };
+  const OP = { alta: "Agregó", edicion: "Cambió", baja: "Eliminó" };
   let cur = "", h = "";
   for (const x of L) { const d = dia(x.t); if (d !== cur) { h += (cur ? "</div>" : "") + `<div class="sec">${esc(d[0].toUpperCase() + d.slice(1))}</div><div class="list">`; cur = d; }
     h += `<div class="item" data-cambio><div class="body"><div class="t">${esc(OP[x.op] || x.op)} ${esc(x.nombre || x.ref || "")}</div><div class="d">${esc([hora(x.t), x.u, x.c].filter(Boolean).join(", "))}${x.det ? "<br>" + esc(x.det).replace(/ \| /g, "<br>") : ""}</div></div></div>`; }

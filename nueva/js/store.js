@@ -110,7 +110,7 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     } finally { enviando = false; emit(); }
   };
 
-  /* registro de cambios con quién, cuándo y qué cambió (formato de la app actual) */
+  /* registro de cambios con quién, cuándo y qué cambió: {t, u, op: alta | edicion | baja, c, ref, nombre, det} (formato único, mejora H) */
   function registro(c, id, op, nuevo, viejo, merge) {
     if (sandbox || SIN_REGISTRO[c]) return null;
     const det = [];
@@ -146,7 +146,7 @@ export function createStore({ api, storage = globalThis.localStorage, sandbox = 
     if (i >= 0) L[i] = doc; else L.push(doc);
     toco(); cache(); emit();
     const body = merge ? { ...data, actualizado: now } : (({ id: _i, ...b }) => b)(doc);
-    try { await conRegistro("put", [st.tok, c, id, JSON.stringify(body), merge], registro(c, id, viejo ? "cambio" : "alta", merge ? data : body, viejo, merge)); }
+    try { await conRegistro("put", [st.tok, c, id, JSON.stringify(body), merge], registro(c, id, viejo ? "edicion" : "alta", merge ? data : body, viejo, merge)); }
     catch (e) { const L2 = col(c), j = L2.findIndex(x => x.id === id); if (viejo) { if (j >= 0) L2[j] = viejo; else L2.push(viejo); } else if (j >= 0) L2.splice(j, 1); cache(); emit(); throw e; }
     cache();
   };

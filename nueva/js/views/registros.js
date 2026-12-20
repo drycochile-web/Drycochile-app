@@ -5,9 +5,14 @@ import { SCH } from "../sch.js";
 import { openForm, mensaje } from "./forms.js";
 import { abrirPin, avisoOcultos } from "./pin.js";
 import { reglas, efectosObra, alEliminar, pagarCobro, reemplazadas, efectosCobro } from "../calc/edicion.js";
+import { botonesEstado, enlazarEstado } from "./estados.js";
+import { esAnulado, esPrevisto } from "../calc/estados.js";
+import { reservarCot } from "../calc/correlativo.js";
+import { puedeEnviar } from "../calc/costos.js";
 
 const TIPO = { num: "number", tel: "tel", email: "email", date: "date", month: "month", time: "time", text: "text", area: "area", money: "money", select: "select", list: "list" };
 const CON_MONTOS = { cobros: 1, gastos: 1, obras: 1, cotizaciones: 1 };
+const CON_ESTADO = { cobros: 1, gastos: 1 };   /* anular / reactivar / confirmar (mejoras B y C) */
 const nombre = x => x ? (x.nombre || x.titulo || (x.numero ? "COT " + x.numero : "") || x.proveedor || x.tipo || "") : "";
 const NOM = { gastos: ["gasto", "o"], cobros: ["cobro", "o"], obras: ["obra", "a"], agenda: ["actividad", "a"], solicitudes: ["solicitud", "a"], cotizaciones: ["cotización", "a"], clientes: ["cliente", "o"] };
 const uno = c => (NOM[c] || [SCH[c].one, "o"]);
@@ -73,19 +78,32 @@ export function editar(ctx, c, x, { valores = {}, titulo, despuesEliminar } = {}
   openForm(ctx, {
     titulo: titulo || (x ? "Editar " + un : (g === "a" ? "Nueva " : "Nuevo ") + un),
     values: x ? { ...x } : { ...valores }, fields: campos(ctx, c, x),
-    extra: x ? `<button type="button" class="btn btn-big danger" data-borrar>Eliminar</button>` : "",
-    onMount: sh => { if (x) { botonArriba(sh); sh.querySelectorAll("[data-borrar],[data-borrar-arriba]").forEach(b => b.onclick = () => eliminar(ctx, c, x, { despues: despuesEliminar })); } },
+    extra: x ? (CON_ESTADO[c] ? botonesEstado(c, x, ctx.ro) : "") + `<button type="button" class="btn btn-big danger" data-borrar>Eliminar</button>` : "",
+    onMount: (sh, close) => { if (x) { botonArriba(sh); sh.querySelectorAll("[data-borrar],[data-borrar-arriba]").forEach(b => b.onclick = () => eliminar(ctx, c, x, { despues: despuesEliminar })); if (CON_ESTADO[c]) enlazarEstado(sh, ctx, c, x, close); } },
     onSave: async (form, inicial) => {
       const r = reglas(c, form, { today: ctx.today, gastoNum: ctx.motor.gastoNum });
       if (r.error) return r.error;
-      let out = r.out, id = x && x.id;
+      let out = r.out, id = x && x.id, aviso = "";
+      if (c === "cotizaciones") {   /* pasar a «Enviada» exige costo previsto (mejora F); una que ya estaba enviada se puede seguir corrigiendo */
+        const nueva = { ...(x || {}), ...out };
+        if (nueva.estado === "Enviada" && (!x || x.estado !== "Enviada")) { const e = puedeEnviar(nueva); if (e) return e; }
+      }
+      const terminada = c === "obras" && out.estado === "Terminada" && (!x || x.estado !== "Terminada");
+      if (terminada && !(out.termino || (x && x.termino))) return "Escribe la fecha de término (la entrega): desde ahí corre la garantía";
+      if (c === "cotizaciones" && !x) {   /* número desde «correlativo», reservado antes de guardar (mejora A) */
+        if (!ctx.sandbox) try { await ctx.store.load(); } catch (e) {}
+        const rv = reservarCot(ctx.store.state, out.numero);
+        out = { ...out, numero: rv.numero, id: rv.id }; aviso = rv.aviso;
+        await ctx.store.set("config", "correlativo", rv.config);
+      }
       if (x) {
         /* al corregir se guarda solo lo que cambió: un campo que no tocaste queda exactamente como estaba en la planilla */
         const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
         out = Object.fromEntries(Object.entries(out).filter(([k, v]) => !igual(v, x[k]) && !(k in inicial && igual(v, inicial[k]))));
         if (Object.keys(out).length) await ctx.store.set(c, x.id, out);
       } else id = await ctx.store.add(c, { ...valores, ...out });
-      if (c === "obras" && (!x || Object.keys(out).length)) await aplicar(ctx, efectosObra(ctx.S, id, { ...(x || {}), ...out }, ctx.today));
+      if (c === "obras" && (!x || Object.keys(out).length)) await aplicar(ctx, efectosObra(ctx.S, id, { ...(x || {}), ...out }, ctx.today, { terminada }));
+      if (aviso) setTimeout(() => ctx.toast(aviso), 60);
       if (c === "cotizaciones") await aplicar(ctx, reemplazadas(ctx.S, id, { ...(x || {}), ...out }, ctx.today));
       if (c === "cobros") await aplicar(ctx, efectosCobro(ctx.S, { ...(x || {}), ...out, id }));
       if (c === "gastos" && !x && out.productoId && +out.cantidadProd > 0) { const p = ctx.store.byId("productos", out.productoId); if (p) await ctx.store.set("productos", p.id, { stock: (+p.stock || 0) + (+out.cantidadProd || 0) }); }
@@ -113,8 +131,8 @@ function editarManoObra(ctx, x, { despuesEliminar } = {}) {
       { k: "fecha", l: "Fecha de pago", t: "date", req: 1 },
       { k: "descripcion", l: "Detalle", t: "text", full: 1 },
     ],
-    extra: `<button type="button" class="btn btn-big danger" data-borrar>Eliminar</button>`,
-    onMount: sh => { botonArriba(sh); sh.querySelectorAll("[data-borrar],[data-borrar-arriba]").forEach(b => b.onclick = () => eliminar(ctx, "gastos", x, { despues: despuesEliminar })); },
+    extra: botonesEstado("gastos", x, ctx.ro) + `<button type="button" class="btn btn-big danger" data-borrar>Eliminar</button>`,
+    onMount: (sh, close) => { botonArriba(sh); sh.querySelectorAll("[data-borrar],[data-borrar-arriba]").forEach(b => b.onclick = () => eliminar(ctx, "gastos", x, { despues: despuesEliminar })); enlazarEstado(sh, ctx, "gastos", x, close); },
     onSave: async out => {
       const total = Math.round((+out.dias || 0) * (+out.valorDia || 0));
       if (!(total > 0)) return "Escribe los días y el valor por día";
@@ -136,12 +154,14 @@ export async function cambiar(ctx, c, id, patch, aviso) {
 export function hojaCobro(ctx, x) {
   if (ctx.privado) return avisoOcultos(ctx);
   const S = ctx.S, o = (S.obras || []).find(y => y.id === x.obraId), cl = (S.clientes || []).find(y => y.id === (x.clienteId || (o && o.clienteId))), pag = x.estado === "Pagado";
+  const anul = esAnulado(x);
   const fila = (l, v) => v ? `<div class="row"><span>${esc(l)}</span><b>${esc(v)}</b></div>` : "";
-  ctx.openSheet(`<div data-cobrohoja><span class="pill ${pag ? "ok" : "warn"}">${pag ? "Pagado" : "Pendiente"}</span>
+  ctx.openSheet(`<div data-cobrohoja><span class="pill ${anul ? "" : pag ? "ok" : "warn"}">${anul ? "Anulado" : pag ? "Pagado" : "Pendiente"}</span>
     <h3 style="margin:8px 0 2px">${esc(x.tipo || "Cobro")}, ${esc(money(x.monto))}</h3><p class="meta">${esc([o && o.nombre, cl && cl.nombre].filter(Boolean).join(" · ") || "Sin obra ni cliente")}</p>
     <div class="ledger" style="margin:12px 0">${fila(pag ? "Pagado el" : "Se espera el", fdate(pag ? x.fecha : x.vence))}${fila("Medio", x.medio)}${fila("Documento", [x.doc, x.documento].filter(Boolean).join(", "))}${x.porEmitir === "Sí" ? fila("Factura", "Por emitir") : ""}</div>
     ${x.notas ? `<details class="notas"><summary>Notas</summary><p>${esc(x.notas)}</p></details>` : ""}
-    ${ctx.ro ? "" : `<div class="row2">${pag ? "" : `<button class="btn btn-pri btn-big" data-pagarcobro>Marcar pagado</button>`}<button class="btn btn-big" data-editarcobro>Editar</button></div>`}</div>`, sh => {
+    ${ctx.ro ? "" : `<div class="row2">${pag || anul ? "" : `<button class="btn btn-pri btn-big" data-pagarcobro>Marcar pagado</button>`}<button class="btn btn-big" data-editarcobro>Editar</button></div>`}${botonesEstado("cobros", x, ctx.ro)}</div>`, (sh, close) => {
+    enlazarEstado(sh, ctx, "cobros", x, close);
     const e = sh.querySelector("[data-editarcobro]"); if (e) e.onclick = () => editar(ctx, "cobros", x);
     const p = sh.querySelector("[data-pagarcobro]"); if (p) p.onclick = () => {
       const medios = (SCH.cobros.fields.find(f => f.k === "medio") || {}).o || ["Transferencia"];

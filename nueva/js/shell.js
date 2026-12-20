@@ -4,7 +4,9 @@ import { createApi } from "./api.js";
 import { createStore } from "./store.js";
 import { registerView, render, current, ROLES_LIMITADOS } from "./router.js";
 import { today, esc, fold } from "./util.js";
+import "./sch-ajustes.js";
 import { makeMotor } from "./calc/motor.js";
+import { vista } from "./calc/estados.js";
 import { previstosPorSincronizar } from "./calc/obras.js";
 import { misMesCaja, misAnioCaja, cajaHoy } from "./calc/dinero.js";
 import { bloqueado, desbloquear, ocultos, setOcultos } from "./priv.js";
@@ -105,7 +107,9 @@ function motorCaja(M, t) {
 function ctx() {
   const t = today();
   const rol = store.user && store.user.rol, ro = rol === "Solo lectura", limitado = ROLES_LIMITADOS.includes(rol);
-  return { limitado, sandbox: SANDBOX, run: (fn, ...a) => api.run(fn, store.tok, ...a), store, S: store.state, today: t, motor: motorCaja(makeMotor(store.state, { today: t }), t), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
+  /* S: los datos sin anulados, gastos previstos ni actividades descartadas (mejoras B y C); raw: todo lo guardado */
+  const V = vista(store.state);
+  return { limitado, sandbox: SANDBOX, run: (fn, ...a) => api.run(fn, store.tok, ...a), store, S: V, raw: store.state, today: t, motor: motorCaja(makeMotor(V, { today: t }), t), go: h => (location.hash = h), openSheet, closeLayer, toast, theme, setTheme, logout,
     ro, privado: bloqueado(store.state), desbloquear: pin => desbloquear(store.state, pin), redraw: draw };
 }
 let diaDibujado = "";

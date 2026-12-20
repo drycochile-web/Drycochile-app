@@ -56,7 +56,7 @@ export function vUsuarios(root, ctx) {
   };
   $("[data-bkdl]").onclick = async () => {   /* igual que backupJSON de la app anterior */
     const o = { app: "DrycoChile app", creado: new Date().toISOString(), datos: {} };
-    Object.keys(ctx.S).forEach(c => { if (Array.isArray(ctx.S[c])) o.datos[c] = ctx.S[c]; });
+    const R = ctx.raw || ctx.S; Object.keys(R).forEach(c => { if (Array.isArray(R[c])) o.datos[c] = R[c]; });   /* el respaldo lleva todo, también anulados y previstos */
     const n = Object.keys(o.datos).reduce((a, c) => a + o.datos[c].length, 0);
     await guardarPdf(new TextEncoder().encode(JSON.stringify(o)), "Respaldo_DrycoChile_" + ctx.today + ".json", { tipo: "application/json" });
     if (!ctx.sandbox) ctx.store.set("config", "respaldo", { ultimo: ctx.today, registros: n }).catch(() => {});

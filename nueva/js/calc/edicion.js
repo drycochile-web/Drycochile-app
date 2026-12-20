@@ -53,7 +53,7 @@ export function terminarObra(M, o, today) {
 }
 
 /** Al guardar una obra: su inicio y su entrega quedan en la agenda; terminada, sus cobros toman fecha y lo pendiente se cierra. */
-export function efectosObra(S, oid, o, today) {
+export function efectosObra(S, oid, o, today, { terminada = false } = {}) {
   const ops = [], ag = (S.agenda || []).filter(a => a.obraId === oid);
   [["inicio", "Inicio de obra", "Inicio · "], ["termino", "Entrega", "Entrega · "]].forEach(([k, tipo, pre]) => {
     const f = o[k]; if (!f) return;
@@ -62,11 +62,19 @@ export function efectosObra(S, oid, o, today) {
     else ops.push({ op: "add", c: "agenda", data: { titulo: pre + (o.nombre || ""), tipo, fecha: f, hora: null, clienteId: o.clienteId || null, obraId: oid, direccion: [o.direccion, o.comuna].filter(Boolean).join(", ") || null, notas: k === "termino" ? "Recorrido de entrega, acta y cobro del saldo." : null, hecho: o.estado === "Terminada" || (k === "inicio" && o.estado === "En curso") } });
   });
   if (o.estado === "Terminada") (S.cobros || []).filter(x => x.obraId === oid && x.estado !== "Pagado" && !x.vence).forEach(x => ops.push({ op: "set", c: "cobros", id: x.id, data: { vence: o.termino || today } }));
-  if (o.estado === "Terminada" || o.estado === "En curso") ag.filter(a => !a.hecho && (o.estado === "Terminada" || a.tipo === "Inicio de obra" || /^Coordinar inicio/.test(a.titulo || ""))).forEach(a => ops.push({ op: "set", c: "agenda", id: a.id, data: { hecho: true } }));
+  /* la revisión preventiva anual es futura: terminar la obra no la marca hecha (mejora D, 20-12-2026) */
+  const futura = a => a.revisionAnual === true || String(a.titulo || "").startsWith(REVISION) || (a.tipo === "Revisión de obra" && a.fecha > (o.termino || today));
+  if (o.estado === "Terminada" || o.estado === "En curso") ag.filter(a => !a.hecho && !futura(a) && (o.estado === "Terminada" || a.tipo === "Inicio de obra" || /^Coordinar inicio/.test(a.titulo || ""))).forEach(a => ops.push({ op: "set", c: "agenda", id: a.id, data: { hecho: true } }));
+  /* al pasar a Terminada: garantía desde la entrega (24 meses; 48 Impelast) y revisión preventiva a 12 meses, pendiente */
+  if (terminada && o.estado === "Terminada" && o.termino) {
+    if (!o.garantiaDesde) ops.push({ op: "set", c: "obras", id: oid, data: garantia(o, o.termino, S) });
+    if (!revisionDe(S, oid)) ops.push({ op: "add", c: "agenda", data: revisionAnual({ ...o, id: oid }, o.termino) });
+  }
   return ops;
 }
 
 import { addDays, weekday } from "../util.js";
+import { REVISION, garantia, revisionDe, revisionAnual } from "./cierre.js";
 const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 /** Qué más cambia al eliminar un registro (lista de operaciones), o { error } si no se debe eliminar. */
 export function alEliminar(M, c, x) {

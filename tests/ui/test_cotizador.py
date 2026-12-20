@@ -19,9 +19,10 @@ def main():
         assert "$1.844.500" in pg.locator("[data-qsum]").inner_text()
         pg.click("[data-qgo=save]"); pg.wait_for_selector("[data-cotficha]")
         c = ev(f"() => window.__dn.state.cotizaciones.find(x => x.numero === '{num}')")
-        assert c and c["neto"] == 1550000 and c["estado"] == "Enviada" and c["pdf"]["cliente"]["nombre"] == "Cliente Nuevo Prueba", c
+        # mejoras A y F (20-12-2026): id «cot-N» con el número reservado del correlativo, y borrador hasta tener costo previsto
+        assert c and c["id"] == "cot-" + num and c["neto"] == 1550000 and c["estado"] == "Borrador" and c["pdf"]["cliente"]["nombre"] == "Cliente Nuevo Prueba", c
         cli = ev(f"() => window.__dn.byId('clientes', '{c['clienteId']}')"); assert cli and cli["nombre"] == "Cliente Nuevo Prueba" and cli["comuna"] == "Ñuñoa", cli
-        sig = ev("() => (window.__dn.byId('config','numeracion')||{}).siguiente"); assert sig == int(num) + 1, (sig, num)
+        sig = ev("() => (window.__dn.byId('config','correlativo')||{}).siguiente"); assert sig == int(num) + 1, (sig, num)
         # PDF desde la ficha
         with pg.expect_download() as dl:
             pg.click("[data-cotpdf]")

@@ -42,6 +42,31 @@ export function conflictos(acts, fecha) {
   return out;
 }
 
+/* Mejora E (20-12-2026): al crear o mover una actividad con hora, avisa si ese día hay otra a menos de 90 minutos
+   o una obra que inicia o se entrega. Solo avisa: se guarda igual y nunca propone otra fecha. */
+const AVISO_MIN = 90;
+export function choquesCerca(S, act, idPropio) {
+  if (!act || !act.fecha || !act.hora) return [];
+  const out = [], [a1, a2] = rango(act), vistos = new Set();
+  const L = expandir(((S && S.agenda) || []).filter(a => a && a.id !== idPropio && !a.descartada && a.estado !== "Cancelada"), act.fecha, act.fecha).map(o => o.act);
+  for (const a of L) {
+    if (!a.hora) continue;
+    const [b1, b2] = rango(a);
+    if (Math.max(b1 - a2, a1 - b2) < AVISO_MIN) { out.push(`«${a.titulo || a.tipo || "Actividad"}» a las ${a.hora}`); if (a.obraId) vistos.add(a.obraId + "/" + a.tipo); }
+  }
+  for (const o of (S && S.obras) || []) {
+    if (o.id === act.obraId) continue;
+    if (o.inicio === act.fecha && !vistos.has(o.id + "/Inicio de obra")) out.push(`inicio de la obra «${o.nombre || "Obra"}»`);
+    if (o.termino === act.fecha && !vistos.has(o.id + "/Entrega")) out.push(`entrega de la obra «${o.nombre || "Obra"}»`);
+  }
+  return out;
+}
+/** Texto del aviso, o "" si no hay choque. */
+export function avisoChoque(S, act, idPropio) {
+  const L = choquesCerca(S, act, idPropio);
+  return L.length ? `Ojo: ese día también tienes ${L.slice(0, 3).join(", ")}${L.length > 3 ? ` y ${L.length - 3} más` : ""}. Se guardó igual.` : "";
+}
+
 function fono(t) {
   let d = String(t || "").replace(/\D/g, "");
   if (!d) return "";

@@ -1,6 +1,8 @@
 /* Cotizadores: cotización con PDF, costos y margen, e Impelast. Los cálculos y el PDF salen de docs.js
    (copiados de la app anterior), así que montos y documentos son idénticos; aquí solo va la pantalla. */
 import { esc, addDays } from "../util.js";
+import { siguienteCot, reservarCot } from "../calc/correlativo.js";
+import { costoCot, MSG_SIN_COSTO } from "../calc/costos.js";
 import { makeDocs } from "../calc/docs.js";
 import { guardarPdf, descargas } from "../pdf.js";
 import { XLSX } from "../xlsx-mini.js";
@@ -92,7 +94,7 @@ export function vCotizar(root, ctx, arg = "") {
   if (arg.startsWith("s=") && cargado !== arg) { cargado = arg; return desdeSolicitud(root, ctx, arg.slice(2)); }
   D.qpInit();
   const q = D.qp;
-  if (!q.cotId && !q._numEdited) { const nx = D.nextCot(); if (nx) q.numero = nx; }
+  if (!q.cotId && !q._numEdited) q.numero = String(siguienteCot(ctx.S));   /* el número sale de config «correlativo» (mejora A) */
   if (!q.plantillaId && (S.plantillas || []).length && !q.items.length && !q._seen) { q._seen = 1; D.qpApplyTpl(D.qpTplFor(q.servicio)); }
   guardarEstado(D);
   const ex = q.cotId ? ctx.store.byId("cotizaciones", q.cotId) : (S.cotizaciones || []).find(c => String(c.numero) === String(q.numero));
@@ -161,7 +163,16 @@ async function generar(ctx, D, conPdf, btn) {
   if (!T.neto) { ctx.toast("Ingresa la superficie y el valor por m²"); return foco("q_m2"); }
   if (!String(q.numero || "").trim()) { ctx.toast("Falta el N° de cotización"); return foco("q_numero"); }
   if (!String(q.cliente.direccion || "").trim() || !String(q.cliente.comuna || "").trim()) { ctx.toast("Completa la dirección y la comuna de la obra"); return foco(q.cliente.direccion ? "q_cliente_comuna" : "q_cliente_direccion"); }
-  const numero = String(q.numero).trim(); q._numEdited = true;   /* mientras se guarda, la vista se redibuja: el número no debe moverse */
+  let numero = String(q.numero).trim(); q._numEdited = true;   /* mientras se guarda, la vista se redibuja: el número no debe moverse */
+  /* mejora A: antes de guardar una cotización nueva se relee la planilla, se reserva el número y se valida que «cot-N» no exista */
+  let reserva = null;
+  if (!q.cotId) {
+    btn.disabled = true;
+    if (!ctx.sandbox) try { await ctx.store.load(); } catch (e) {}   /* en modo prueba no hay planilla que releer */
+    reserva = reservarCot(ctx.store.state, numero);
+    if (reserva.numero !== numero) { numero = q.numero = reserva.numero; }
+    btn.disabled = false;
+  }
   const snap = JSON.parse(JSON.stringify(q)); ["cotId", "_seen", "_tplProyecto", "_numEdited", "solId"].forEach(k => delete snap[k]);
   if (conPdf) await guardarPdf(D.buildCotPDF(snap), D.cotFileName(snap), { compartir: true });
   btn.disabled = true;
@@ -175,24 +186,23 @@ async function generar(ctx, D, conPdf, btn) {
       q.clienteId = cid;
       if (sol) await ctx.store.set("solicitudes", sol.id, { clienteId: cid });
     }
-    const S = ctx.S, ex = q.cotId ? ctx.store.byId("cotizaciones", q.cotId) : (S.cotizaciones || []).find(c => String(c.numero) === numero);
+    const S = ctx.S, ex = q.cotId ? ctx.store.byId("cotizaciones", q.cotId) : null;
     const tp = ctx.store.byId("plantillas", q.plantillaId);
-    const data = { numero, fecha: q.fecha, clienteId: cid, servicio: q.servicio, m2: +q.m2 || null, neto: T.neto, estado: ex ? ex.estado : "Enviada",
+    const data = { numero, fecha: q.fecha, clienteId: cid, servicio: q.servicio, m2: +q.m2 || null, neto: T.neto, estado: ex ? ex.estado : "Borrador",   /* pasa a «Enviada» cuando tenga costo previsto (mejora F) */
       seguimiento: ex && ex.seguimiento ? ex.seguimiento : addDays(q.fecha || ctx.today, 3),
       descripcion: (q.proyecto || q.servicio) + (tp && tp.id !== "general" ? ". Sistema: " + tp.nombre : "") + (q.m2 ? ". " + D.num(q.m2) + " m² × " + D.money(q.valorM2) : "") + ". Plazo " + (q.plazo || "—") + ".",
       notas: ex && ex.notas ? ex.notas : (q.iva === "No" ? "Valor sin IVA. " : "") + "Total " + D.money(T.total) + ".", pdf: Object.assign(snap, { clienteId: cid }) };
     let id;
     if (ex) { await ctx.store.set("cotizaciones", ex.id, { ...data, creado: ex.creado || Date.now() }); id = ex.id; }
-    else id = await ctx.store.add("cotizaciones", data);
+    else { if (!reserva) reserva = reservarCot(ctx.store.state, numero);   /* la cotización abierta ya no existe: se guarda como nueva */
+      await ctx.store.set("config", "correlativo", reserva.config); id = await ctx.store.add("cotizaciones", { ...data, id: reserva.id }); }
     q.cotId = id;
     for (const op of reemplazadas(ctx.S, id, data, ctx.today)) await ctx.store.set(op.c, op.id, op.data).catch(() => {});   /* las COT que esta reemplaza quedan como reemplazadas */
     if (q.solId) { await ctx.store.set("solicitudes", q.solId, { estado: "Cotizada", cotizacionId: id }); q.solId = null; }
-    if (!ex) {   /* la serie sigue desde este número, igual que la app anterior */
-      const n = parseInt(numero.replace(/\D/g, ""), 10), cfg = ctx.store.byId("config", "numeracion");
-      if (n && !(cfg && +cfg.siguiente > n) && !(cfg && +cfg.siguiente && n > +cfg.siguiente + 50)) await ctx.store.set("config", "numeracion", { siguiente: n + 1 }).catch(() => {});
-    }
     guardarEstado(D);
-    q.numero = numero; ctx.toast(`COT ${numero} guardada`);
+    q.numero = numero;
+    const sinCosto = !costoCot(ctx.store.byId("cotizaciones", id));
+    ctx.toast(reserva && reserva.aviso ? reserva.aviso : `COT ${numero} guardada${!ex && sinCosto ? " como borrador: falta el costo previsto para pasarla a «Enviada»" : ""}`);
     ctx.go("#comercial/cotizaciones/" + id);
   } catch (e) { ctx.toast("No se pudo guardar la cotización: " + mensaje(e)); btn.disabled = false; }
 }

@@ -2,7 +2,7 @@
    Campos y valores por defecto iguales a la app actual, para que los documentos tengan la misma forma. */
 import { previstoAnticipo } from "../calc/obras.js";
 import { esc, money } from "../util.js";
-import { PLANTILLAS } from "../calc/agenda.js";
+import { PLANTILLAS, avisoChoque } from "../calc/agenda.js";
 import { comprimir } from "../foto.js";
 
 const opt = (L, v) => L.map(o => Array.isArray(o) ? o : [o, o]).map(([k, n]) => `<option value="${esc(k)}"${String(v ?? "") === String(k) ? " selected" : ""}>${esc(n)}</option>`).join("");
@@ -71,6 +71,7 @@ export function formGasto(ctx, values = {}) {
   openForm(ctx, {
     titulo: values.cotizacionId ? "Gasto de la visita" : "Nuevo gasto", values, fields: [
       { k: "total", l: "Monto total del documento", t: "money", req: 1, hint: "Factura o boleta: el total pagado, con IVA. Honorarios: el monto bruto" },
+      ...(values.fijoId ? [] : [{ k: "pagado", l: "¿Ya se pagó?", t: "select", o: [["Sí", "Sí, ya se pagó"], ["No", "No, es un gasto previsto"]], d: "Sí", hint: "Un gasto previsto no cuenta en caja, contabilidad ni F29 hasta que lo confirmes" }]),
       { k: "documento", l: "Documento", t: "select", o: ["Factura", "Boleta", "Boleta de honorarios", "Sin documento"], d: "Factura" },
       ...(values.cotizacionId ? [] : [{ k: "obraId", l: "Obra", t: "select", o: obrasOpts(S), blank: "Sin obra" }]),   /* gasto de una visita técnica: va a su cotización, no a una obra */
       { k: "categoria", l: "Categoría", t: "select", o: ["Materiales", "Mano de obra", "Productos para venta", "Transporte y combustible", "Herramientas y equipos", "Publicidad", "Administración", "Otros"], d: "Materiales" },
@@ -89,6 +90,8 @@ export function formGasto(ctx, values = {}) {
       if (values.fijoId) out.fijoId = values.fijoId;
       if (values.cotizacionId) { out.cotizacionId = values.cotizacionId; out.obraId = null; }
       const gk = ctx.motor.gastoNum(out); out.monto = gk.neto; out.iva = gk.iva; out.ret = gk.ret;
+      const previsto = out.pagado === "No"; delete out.pagado;
+      if (previsto) { out.previsto = true; out.fechaPrevista = out.fecha || null; out.fecha = null; }   /* mejora C */
       await ctx.store.add("gastos", out);
     },
   });
@@ -143,13 +146,16 @@ export function formActividad(ctx, values = {}, { onSaved } = {}) {
     onSave: async out => {
       if (out.fechaFin && out.fechaFin <= out.fecha) out.fechaFin = null;
       if (out.horaFin && out.hora && out.horaFin <= out.hora) return "La hora de término debe ser después del inicio";
-      if (values.id) { await ctx.store.set("agenda", values.id, out); return; }
+      /* mejora E: si a menos de 90 minutos hay otra actividad, o una obra inicia o se entrega ese día, avisa; se guarda igual */
+      const av = avisoChoque(ctx.S, out, values.id), avisar = () => { if (av) setTimeout(() => ctx.toast(av), 60); };
+      if (values.id) { await ctx.store.set("agenda", values.id, out); avisar(); return; }
       const lista = PLANTILLAS[out.tipo];
       if (lista) out.checklist = lista.map(t => ({ t, ok: false }));
       if (out.tipo === "Visita técnica") out.cobroVisita = "Sin definir";
       out.hecho = false;
       await ctx.store.add("agenda", out);
       if (onSaved) await onSaved(out);
+      avisar();
     },
   });
 }

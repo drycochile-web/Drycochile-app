@@ -49,8 +49,14 @@ def main():
         assert doc("obras", "t-obra")["avance"] == 60
         pg.click("[data-cobrorow=t-cp]"); pg.wait_for_selector("[data-cobrohoja]"); pg.keyboard.press("Escape")   # los cobros de la obra también se abren
         pg.click("[data-gastorow=t-g1]"); pg.wait_for_selector("form [name=total]"); pg.keyboard.press("Escape")
-        pg.click("[data-terminar]"); pg.click("[data-confirmar]"); pg.wait_for_timeout(400)
+        # mejora D (20-12-2026): se pide la fecha de entrega (vacía, no se propone); garantía y revisión anual pendiente
+        pg.click("[data-terminar]"); pg.wait_for_selector("form [name=fecha]"); assert pg.input_value("form [name=fecha]") == ""
+        pg.click("[data-guardar]"); assert "Falta" in pg.text_content("[data-err]")
+        pg.fill("form [name=fecha]", TODAY); pg.click("[data-guardar]"); pg.wait_for_timeout(500)
         o = doc("obras", "t-obra"); assert o["estado"] == "Terminada" and o["avance"] == 100 and o["termino"] == TODAY, o
+        assert o["garantiaDesde"] == TODAY and o["garantiaVence"] == "2028-12-08" and o["garantia"] == 24, o
+        rev = [a for a in ev("() => window.__dn.state.agenda") if a.get("obraId") == "t-obra" and a.get("revisionAnual")]
+        assert len(rev) == 1 and rev[0]["hecho"] is False and rev[0]["fecha"] == "2027-12-08", rev
         saldo = [x for x in ev("() => window.__dn.state.cobros") if x.get("obraId") == "t-obra" and x.get("tipo") == "Saldo final"]
         assert len(saldo) == 1 and saldo[0]["monto"] == 1190000 - 600000 and saldo[0]["estado"] == "Pendiente", saldo
         pg.click("[data-editarobra]"); pg.wait_for_selector("form [name=nombre]"); pg.fill("[name=nombre]", "Obra Prueba Editada"); guardar()

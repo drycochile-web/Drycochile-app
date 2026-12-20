@@ -8,6 +8,7 @@ import { editar, eliminar, hojaCobro } from "./registros.js";
 import { vCotizar, vCostos, vImpelast, descargarCot, docs } from "./cotizador.js";
 import { descartarSolicitud } from "./descartar.js";
 import { formMesPrevisto, mesTxt } from "./previstos.js";
+import { costoCot } from "../calc/costos.js";
 import { formActividad, formCliente, formGasto, formCobro, openForm, parseMoney, clienteDeSolicitud } from "./forms.js";
 
 const TABS = [["solicitudes", "Solicitudes"], ["clientes", "Clientes"], ["cotizaciones", "Cotizaciones"]];
@@ -126,7 +127,7 @@ function cotFicha(root, ctx, c) {
     ${vd.cobros.length ? `<div class="list" style="margin-top:var(--sp-3)">${vd.cobros.map(x => `<div class="item" role="button" tabindex="0" data-viscobrorow="${esc(x.id)}"><div class="mark" style="background:var(${x.estado === "Pagado" ? "--ok" : "--warn"})"></div><div class="body"><div class="t">${esc(x.tipo || "Cobro")}</div><div class="d">${esc([x.estado === "Pagado" ? "Pagado " + fdate(x.fecha) : "Pendiente", x.documento].filter(Boolean).join(", "))}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("")}</div>` : ""}
     ${ctx.ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-visgasto>+ Gasto de la visita</button><button class="btn" data-viscobro>+ Cobro</button>${c.estado === "Aceptada" ? "" : `<button class="btn" data-visaceptar>Visita aceptada</button>`}</div>
     <p class="mini" style="margin:0 var(--sp-4)">Estos gastos no van a ninguna obra; en Mis números cuentan como gastos generales. <button class="linkbtn" data-novisita>No es solo una visita: es un proyecto con obra</button></p>`}</div>` : ""}
-  ${ctx.ro || vis ? "" : `<div class="actgrid">${seg && c.estado === "Enviada" ? `<a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn btn-pri" data-aceptar>${c.estado === "Aceptada" ? "Crear la obra" : "Aceptar proyecto"}</button>` : ""}${c.estado === "Enviada" || c.estado === "Borrador" || c.estado === "Vencida" ? `<button class="btn" data-rechazar>No aceptada</button>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn" data-esvisita>Es solo una visita técnica</button>` : ""}</div>`}
+  ${ctx.ro || vis ? "" : `<div class="actgrid">${seg && c.estado === "Enviada" ? `<a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn btn-pri" data-aceptar>${c.estado === "Aceptada" ? "Crear la obra" : "Aceptar proyecto"}</button>` : ""}${c.estado === "Enviada" || c.estado === "Borrador" || c.estado === "Vencida" ? `<button class="btn" data-rechazar>No aceptada</button>` : ""}${!o && c.estado !== "Rechazada" ? `<button class="btn" data-esvisita>Es solo una visita técnica</button>` : ""}${c.estado === "Borrador" ? `<button class="btn" data-costocot>${costoCot(c) ? "Costo previsto" : "Escribir costo previsto"}</button><button class="btn" data-enviada>Marcar enviada</button>` : ""}</div>`}
   ${!ctx.ro && vis && seg && c.estado === "Enviada" ? `<div class="actgrid"><a class="btn" data-seguir href="${esc(seg)}" target="_blank" rel="noopener">Seguimiento</a><button class="btn" data-rechazar>No aceptada</button></div>` : ""}
   ${c.notas ? `<details class="notas card pad"><summary>Notas</summary><p>${esc(c.notas)}</p></details>` : ""}`;
   const nog = () => ctx.toast("No se pudo guardar. Revisa tu conexión.");
@@ -136,6 +137,12 @@ function cotFicha(root, ctx, c) {
   const on = (sel, fn) => { const b = root.querySelector(sel); if (b) b.onclick = fn; };
   on("[data-datoscot]", () => editar(ctx, "cotizaciones", c, { despuesEliminar: () => ctx.go("#comercial/cotizaciones") }));
   on("[data-esvisita]", () => ctx.store.set("cotizaciones", c.id, { soloVisita: "Sí" }).catch(nog));
+  /* mejora F: una cotización pasa a «Enviada» solo con costo previsto */
+  const formCosto = (enviar) => openForm(ctx, { titulo: "Costo previsto de la cotización", guardar: enviar ? "Guardar y marcar enviada" : "Guardar",
+    values: { costoPrevisto: costoCot(c) || null }, fields: [{ k: "costoPrevisto", l: "Costo previsto neto (materiales, mano de obra y faena)", t: "money", req: 1, full: 1 }],
+    onSave: async out => { if (!(out.costoPrevisto > 0)) return "El costo previsto debe ser mayor que cero"; await ctx.store.set("cotizaciones", c.id, { costoPrevisto: out.costoPrevisto, ...(enviar ? { estado: "Enviada" } : {}) }); } });
+  on("[data-costocot]", () => formCosto(false));
+  on("[data-enviada]", () => costoCot(c) ? ctx.store.set("cotizaciones", c.id, { estado: "Enviada" }).then(() => ctx.toast("Cotización marcada como enviada"), nog) : formCosto(true));
   on("[data-novisita]", () => ctx.store.set("cotizaciones", c.id, { soloVisita: "No" }).catch(nog));
   on("[data-visaceptar]", () => ctx.store.set("cotizaciones", c.id, { estado: "Aceptada" }).catch(nog));
   /* corregir gastos y cobros de la visita desde su ficha */

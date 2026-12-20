@@ -1,6 +1,7 @@
 /* Agenda: vistas día, semana, mes y lista; arrastrar para mover; ficha con acciones y lista de terreno. */
 import { esc, fdate, addDays, weekday, dayName, monthName } from "../util.js";
-import { expandir, conflictos, enlaces, region, PLANTILLAS } from "../calc/agenda.js";
+import { expandir, conflictos, enlaces, region, PLANTILLAS, avisoChoque } from "../calc/agenda.js";
+import { descartada } from "../calc/estados.js";
 import { formActividad } from "./forms.js";
 import { eliminar } from "./registros.js";
 import { atrasadas } from "../calc/edicion.js";
@@ -190,18 +191,26 @@ function instalarArrastre() {
     }
     if (nd === a.fecha && !upd.hora) return;
     ctx.store.set("agenda", s.id, upd).catch(() => ctx.toast("No se pudo mover. Revisa tu conexión."));
-    ctx.toast("Actividad movida al " + fdate(nd, true) + (upd.hora || a.hora ? ", " + (upd.hora || a.hora) : ""));
+    const av = avisoChoque(DR.ctx.S, { ...a, ...upd }, a.id);   /* mejora E: solo avisa */
+    ctx.toast("Actividad movida al " + fdate(nd, true) + (upd.hora || a.hora ? ", " + (upd.hora || a.hora) : "") + (av ? ". " + av.replace(/ Se guardó igual\.$/, "") : ""));
   });
   document.addEventListener("pointercancel", finDrag);
   /* con el arrastre activo, el dedo no desplaza la página (si no, el navegador cancela el arrastre) */
   document.addEventListener("touchmove", e => { if (st && st.on) e.preventDefault(); }, { passive: false });
 }
 
+/* descartadas o canceladas (mejora B): fuera del calendario y de pendientes; aquí se ven las de los últimos 30 días en adelante */
+function descartadasHTML(ctx) {
+  const desde = addDays(ctx.today, -30), L = ((ctx.raw || ctx.S).agenda || []).filter(a => descartada(a) && (a.fecha || "") >= desde).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  if (!L.length) return "";
+  return `<details class="card" data-descartadas style="margin:var(--sp-3) var(--sp-4)"><summary class="pad">Descartadas <span class="mini">${L.length}</span></summary><div class="list">${L.map(a => `<a class="item linkrow" href="#agenda/a/${esc(a.id)}"><div class="body"><div class="t">${esc(a.titulo)}</div><div class="d">${esc([cap(fdate(a.fecha)), a.hora, a.tipo].filter(Boolean).join(", "))}</div></div><span class="pill">Descartada</span></a>`).join("")}</div></details>`;
+}
+
 export function vAgenda(root, ctx, sub) {
   const S = ctx.S, P = parse(sub, ctx.today);
   if (!S.agenda) S.agenda = [];
   let vista = P.vista, dia = P.dia, act = null;
-  if (vista === "ficha") { act = S.agenda.find(a => a.id === P.id); vista = "dia"; dia = act ? act.fecha : ctx.today; }
+  if (vista === "ficha") { act = S.agenda.find(a => a.id === P.id) || ctx.store.byId("agenda", P.id); vista = "dia"; dia = act ? act.fecha : ctx.today; }   /* una descartada no sale en el calendario, pero su ficha se abre */
   const conf = new Set(conflictos(S.agenda, dia).flat());
   const paso = { dia: 1, semana: 7, mes: 0, lista: 0 }[vista];
   const mover = n => vista === "mes" ? (() => { const [y, m] = dia.split("-").map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 10); })() : addDays(dia, n * paso);
@@ -209,7 +218,7 @@ export function vAgenda(root, ctx, sub) {
   root.innerHTML = `<div class="ag-head"><h2>${esc(titulo)}</h2>
     <div class="seg" role="tablist">${VISTAS.map(([k, n]) => `<button role="tab" aria-selected="${k === vista}" class="${k === vista ? "on" : ""}" data-v="${k}">${n}</button>`).join("")}</div>
     <div class="agnav">${vista !== "lista" ? `<button class="btn" data-mv="-1" aria-label="Anterior">‹</button><button class="btn" data-hoy>Hoy</button><button class="btn" data-mv="1" aria-label="Siguiente">›</button>` : ""}${ctx.ro ? "" : `<button class="btn btn-pri" data-nueva>Nueva actividad</button>`}</div></div>
-    <div data-vista="${vista}">${vista === "dia" ? vDia(S, dia, conf) : vista === "semana" ? vSemana(S, dia, ctx.today, new Set(expandir(S.agenda, lunes(dia), addDays(lunes(dia), 6)).flatMap(o => conflictos(S.agenda, o.dia).flat()))) : vista === "mes" ? vMes(S, dia, ctx.today) + bloqueMes(S, dia.slice(0, 7)) : vLista(S, ctx.today, ctx.ro) + bloqueTodos(S)}</div>`;
+    <div data-vista="${vista}">${vista === "dia" ? vDia(S, dia, conf) : vista === "semana" ? vSemana(S, dia, ctx.today, new Set(expandir(S.agenda, lunes(dia), addDays(lunes(dia), 6)).flatMap(o => conflictos(S.agenda, o.dia).flat()))) : vista === "mes" ? vMes(S, dia, ctx.today) + bloqueMes(S, dia.slice(0, 7)) : vLista(S, ctx.today, ctx.ro) + descartadasHTML(ctx) + bloqueTodos(S)}</div>`;
   root.querySelectorAll("[data-v]").forEach(b => b.onclick = () => ctx.go(`#agenda/${b.dataset.v}/${dia}`));
   root.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => ctx.go(`#agenda/${vista}/${mover(+b.dataset.mv)}`));
   const hb = root.querySelector("[data-hoy]"); if (hb) hb.onclick = () => ctx.go(`#agenda/${vista}/${ctx.today}`);

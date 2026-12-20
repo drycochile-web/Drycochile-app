@@ -1,12 +1,13 @@
 /* Pedidos de materiales dentro de la ficha de obra: armar con lista sugerida, editar cantidades y precios,
    texto para el proveedor, confirmar el pago (crea la compra de la obra), recibir con sobrante a bodega y eliminar. */
 import { esc, fdate, money } from "../util.js";
+import { formAnular, reactivarReg } from "./estados.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin, avisoOcultos } from "./pin.js";
 import { openForm, parseMoney } from "./forms.js";
 import { sistemasPedido, catalogoPorProveedor, proveedoresCatalogo, materialNuevo, pedidosDesdeSeleccion, agregarABorradores, numLinea, totalPedido, nombreProveedor, telProveedor, textoProveedor, controlPedidos, compraDePedido, sobranteOps } from "../calc/pedidos.js";
 
-const PILL = { Borrador: "warn", Pagado: "ok", Recibido: "" };
+const PILL = { Borrador: "warn", Pagado: "ok", Recibido: "", Anulado: "" };
 const pct = x => Math.round(x * 100) + " %";
 const deci = n => String(Math.round((+n || 0) * 100) / 100).replace(".", ",");
 const delObra = (S, o) => (S.pedidos || []).filter(p => p.obraId === o.id).sort((a, b) => (+a.creado || 0) - (+b.creado || 0));
@@ -14,7 +15,7 @@ const nog = ctx => ctx.toast("No se pudo guardar. Revisa tu conexión.");
 
 /** Sección de la ficha de obra (HTML). */
 export function seccionPedidos(ctx, o) {
-  const S = ctx.S, P = ctx.privado, m = n => P ? OCULTO : money(n), L = delObra(S, o);
+  const S = ctx.S, P = ctx.privado, m = n => P ? OCULTO : money(n), L = delObra(ctx.raw || S, o);   /* la lista muestra también los anulados; el control de costo no los cuenta */
   const c = controlPedidos(ctx.motor, o, S.pedidos || []);
   const col = c.pct == null ? "var(--muted)" : c.pct > 1 ? "var(--bad)" : c.pct >= 0.85 ? "var(--warn)" : "var(--ok)";
   const ctl = (L.length || c.prev) ? `<div class="card pad" data-pedctl="${c.nivel}"><div class="pbar"><div class="pl"><span>Materiales comprados y pedidos</span><span class="num">${m(c.total)}${c.prev ? ` de ${m(c.prev)}` : ""}${c.pct != null ? ` · ${pct(c.pct)}` : ""}</span></div><div class="track"><i style="width:${c.pct == null ? 0 : Math.min(100, Math.round(c.pct * 100))}%;background:${col}"></i></div></div>
@@ -113,7 +114,7 @@ export function hojaPedido(ctx, p0, o) {
       <div class="form"><div class="field full"><label for="ped_notas">Notas</label><textarea id="ped_notas" data-notas rows="2"${ro ? " disabled" : ""}>${esc(st.notas)}</textarea></div></div>
       <p class="err" data-err></p>
       ${ro ? "" : `<button class="btn btn-pri btn-big" type="button" data-pedguardar>Guardar cambios</button>
-      <div class="actgrid" style="grid-template-columns:1fr 1fr;margin:10px 0 0"><button class="btn" type="button" data-pedtexto>Texto para el proveedor</button>${p.estado === "Borrador" ? `<button class="btn" type="button" data-pedpagar>Confirmar pago</button>` : ""}${p.estado === "Pagado" ? `<button class="btn" type="button" data-pedrecibido>Marcar recibido</button>` : ""}<button class="btn" type="button" data-pedborrar>Eliminar pedido</button></div>`}`;
+      <div class="actgrid" style="grid-template-columns:1fr 1fr;margin:10px 0 0"><button class="btn" type="button" data-pedtexto>Texto para el proveedor</button>${p.estado === "Borrador" ? `<button class="btn" type="button" data-pedpagar>Confirmar pago</button>` : ""}${p.estado === "Pagado" ? `<button class="btn" type="button" data-pedrecibido>Marcar recibido</button>` : ""}<button class="btn" type="button" data-pedborrar>Eliminar pedido</button>${p.estado === "Anulado" ? `<button class="btn" type="button" data-pedreactivar>Reactivar pedido</button>` : `<button class="btn" type="button" data-pedanular>Anular pedido</button>`}</div>`}`;
     bind(sh);
   };
 
@@ -153,6 +154,9 @@ export function hojaPedido(ctx, p0, o) {
     on("[data-pedpagar]", async () => { if (await guardar(sh)) pagarPedido(ctx, ctx.store.byId("pedidos", p0.id), o); });
     on("[data-pedrecibido]", async () => { if (await guardar(sh)) recibirPedido(ctx, ctx.store.byId("pedidos", p0.id), o); });
     on("[data-pedborrar]", () => borrarPedido(ctx, ctx.store.byId("pedidos", p0.id) || p0));
+    /* mejora B: anulado conserva el pedido con su total, fuera del control de costos */
+    on("[data-pedanular]", () => { ctx.closeLayer(); formAnular(ctx, "pedidos", ctx.store.byId("pedidos", p0.id) || p0); });
+    on("[data-pedreactivar]", () => { ctx.closeLayer(); reactivarReg(ctx, "pedidos", ctx.store.byId("pedidos", p0.id) || p0); });
   };
 
   /* guarda las líneas (números limpios); si ya hay compra y cambió el total, pregunta si la actualiza */
