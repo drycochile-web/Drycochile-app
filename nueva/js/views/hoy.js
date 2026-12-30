@@ -4,6 +4,7 @@ import { alertas, kpisHoy, cotValidez, esUrgente, CATEGORIA } from "../calc/aler
 import { expandir } from "../calc/agenda.js";
 import { OCULTO, ocultarMontos } from "../priv.js";
 import { abrirPin } from "./pin.js";
+import { totalPorCobrar } from "../calc/dinero.js";
 import { descartarSolicitud } from "./descartar.js";
 
 const HI = 7, HF = 19;
@@ -64,6 +65,7 @@ export function vHoy(root, ctx) {
   const sub = hoy.length ? `${hoy.length} ${hoy.length === 1 ? "actividad" : "actividades"}${conHora.length ? ", la primera a las " + conHora[0].hora : ""}` : "Sin actividades para hoy";
   const k = kpisHoy(M, t);
   const tramos = M.cobTramos(), viejo = tramos.slice(1).flatMap(x => x[1]).reduce((s, x) => s + (+x.exig || 0), 0);
+  const prox30 = totalPorCobrar(M, t).d30;
   const mes = fdate(t, true).split(" de ")[1];
   const A = alertas(M, t), cuenta = { urgente: 0, todo: A.length };
   A.forEach(a => { if (esUrgente(a)) cuenta.urgente++; const c = CATEGORIA[a.tipo]; if (c) cuenta[c] = (cuenta[c] || 0) + 1; });
@@ -87,7 +89,7 @@ export function vHoy(root, ctx) {
   <div class="ledger" aria-label="Tus números">
     ${P ? `<button class="row unlock" data-unlock><span>Montos ocultos</span><b>Mostrar</b></button>` : ""}
     <div class="row main tocable" role="button" tabindex="0" data-irk="#dinero/caja"><span>Caja disponible <i class="ver">›</i></span><b class="num" id="k-caja">${$m(k.caja)}</b></div>
-    <div class="row tocable" role="button" tabindex="0" data-irk="#dinero/cobros"><span>Te deben <i class="ver">›</i></span><div><b class="num" id="k-porcobrar">${$m(k.porCobrar)}</b>${viejo && !P ? `<small>${money(viejo)} con más de 30 días</small>` : ""}</div></div>
+    <div class="row tocable" role="button" tabindex="0" data-irk="#dinero/cobros"><span>Te deben <i class="ver">›</i></span><div><b class="num" id="k-porcobrar">${$m(k.porCobrar)}</b>${viejo && !P ? `<small>${money(viejo)} con más de 30 días</small>` : ""}${prox30 && !P ? `<small id="k-prox30">y ${money(prox30)} con fecha en 30 días</small>` : ""}</div></div>
     <div class="row tocable" role="button" tabindex="0" data-irk="#dinero/caja"><span>Debes, próximos 30 días <i class="ver">›</i></span><b class="num" id="k-porpagar">${$m(k.porPagar)}</b></div>
     <div class="row tocable" role="button" tabindex="0" data-irk="#dinero/resumen"><span>Ganancia de ${esc(mes)} <i class="ver">›</i></span><b class="num" id="k-ganancia" style="color:var(${P ? "--muted" : k.gananciaMes >= 0 ? "--ok" : "--bad"})">${$m(k.gananciaMes)}</b></div>
   </div>

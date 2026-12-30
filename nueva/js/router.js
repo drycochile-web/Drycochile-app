@@ -18,4 +18,6 @@ export function render(ctx) {
   document.querySelectorAll(".tabbar a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + tab));
   root.innerHTML = "";
   (views[route] || (() => {}))(root, ctx, sub);
+  /* pestañas que no caben en el teléfono: la elegida queda a la vista (30-12-2026) */
+  root.querySelectorAll(".chips.tabs").forEach(t => { const on = t.querySelector(".on"); if (!on || t.scrollWidth <= t.clientWidth) return; const a = on.getBoundingClientRect(), b = t.getBoundingClientRect(); t.scrollLeft += a.left - b.left - (b.width - a.width) / 2; });
 }

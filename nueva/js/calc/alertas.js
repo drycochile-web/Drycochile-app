@@ -72,7 +72,7 @@ export function alertas(M, today) {
   for (const c of cots) {
     if (c.estado !== "Enviada" || !c.fecha || venceCot.has(c.id)) continue;
     const d = dias(c.fecha, today);
-    if (d >= 7 && d < 40) add("info", "cotFria", `Cotización ${c.numero || ""} lleva ${d} días sin respuesta`.replace("  ", " "), [c.cliente, c.neto ? money(c.neto) + " neto" : ""].filter(Boolean).join(", "), "#cotizaciones/" + c.id, c.id);
+    if (d >= 7 && d < 40) add("info", "cotFria", `Cotización ${c.numero || ""} lleva ${d} días sin respuesta`.replace("  ", " "), [c.cliente, c.neto ? money(c.neto) + " neto" : ""].filter(Boolean).join(", "), "#comercial/cotizaciones/" + c.id, c.id);
   }
 
   const desde = addDays(today, -21);

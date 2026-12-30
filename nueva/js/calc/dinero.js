@@ -125,3 +125,35 @@ export function cajaHoy(M, origProy, hoy = hoyLocal()) {
   });
   return { ...P, caja, B, movs };
 }
+
+/* ---------- Próximos pagos (30-12-2026) ----------
+   Cada pago pendiente que todavía no vence, uno por uno y con su fecha. Antes una obra con una parte por vencer mostraba solo
+   el total, sin fecha y al final de la pantalla; y si ya debía una parte, el resto no aparecía en ninguna lista.
+   cuando: «fecha» (la del cobro), «inicio» o «termino» (las de la obra, si el cobro no tiene fecha), «mes» (solo mes previsto) o vacío. */
+export function proximosCobros(M, hoy) {
+  const S = M.S, out = [], pend = x => x.estado === "Pendiente" && +x.monto > 0;
+  const nom = (c, id) => ((S[c] || []).find(y => y.id === id) || {}).nombre || "";
+  for (const x of M.porCobrarRes()) {
+    if (x.c === "cobros") {
+      if (x.exig > 0) continue;
+      const c = S.cobros.find(y => y.id === x.id) || {};
+      out.push({ c: "cobros", id: x.id, quien: x.quien, tipo: c.tipo || "Cobro", monto: x.monto, f: c.vence || "", cuando: c.vence ? "fecha" : "", mes: "" }); continue;
+    }
+    if (x.ter) continue;
+    const o = S.obras.find(y => y.id === x.id), P = S.cobros.filter(c => c.obraId === o.id && pend(c));
+    if (!P.length) { out.push({ c: "obras", id: o.id, quien: x.quien, tipo: "Sin pagos registrados", monto: x.monto, f: "", cuando: "", mes: "" }); continue; }
+    for (const c of P) {
+      if (c.vence && c.vence <= hoy) continue;
+      const ini = /Anticipo/.test(c.tipo || ""), fo = ini ? o.inicio : o.termino, mes = obraPrevista(o) ? o.mesPrevisto : "";
+      out.push({ c: "cobros", id: c.id, quien: o.nombre || nom("clientes", c.clienteId) || "Obra", tipo: c.tipo || "Cobro", monto: Math.round(+c.monto),
+        f: c.vence || fo || "", cuando: c.vence ? "fecha" : fo ? (ini ? "inicio" : "termino") : mes ? "mes" : "", mes: c.vence || fo ? "" : mes });
+    }
+  }
+  const k = x => x.f ? "0" + x.f : x.mes ? "1" + x.mes : "2";
+  return out.sort((a, b) => k(a).localeCompare(k(b)) || a.quien.localeCompare(b.quien, "es"));
+}
+/** Totales de la pantalla Cobros: lo que ya se debe, lo que se espera en 30 días y todo lo pendiente. */
+export function totalPorCobrar(M, hoy) {
+  const sum = (L, f) => L.reduce((s, x) => s + (+f(x) || 0), 0), R = M.porCobrarRes(), z = masDias(hoy, 30);
+  return { ahora: sum(R, x => x.exig), d30: sum(proximosCobros(M, hoy).filter(x => x.f && x.f <= z), x => x.monto), total: sum(R, x => x.monto) };
+}

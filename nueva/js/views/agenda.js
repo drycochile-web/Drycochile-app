@@ -16,7 +16,8 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const hh = h => +String(h).split(":")[0];
 const evHTML = (a, extra = "", txt) => `<div class="ev${extra}" data-id="${esc(a.id)}" data-tipo="${esc(TIPOS.includes(a.tipo) ? a.tipo : "Otro")}" title="${esc(a.titulo)}">${txt ?? esc((a.hora ? a.hora + " " : "") + (a.titulo || ""))}</div>`;
 const TIPOS = ["Visita técnica", "Inicio de obra", "Trabajo en obra", "Revisión de obra", "Entrega", "Seguimiento", "Compra de materiales"];
-const corto = t => String(t || "").split(" · ")[0];
+/* si el título parte con el tipo («Visita técnica · Cliente»), se muestra lo que sigue: el color ya dice el tipo */
+export const corto = t => { const p = String(t || "").split(" · "); return p[1] && /^(Visita técnica|Inicio de obra|Entrega|Seguimiento|Tentativo|Reunión|Tarea)$/i.test(p[0]) ? (/^Tentativo$/i.test(p[0]) ? p.slice(0, 2).join(" · ") : p[1]) : p[0]; };
 
 function parse(sub, today) {
   const [v, x] = String(sub || "").split("/");
@@ -38,7 +39,7 @@ function vDia(S, dia, conf) {
       const prev = conH[conH.indexOf(a) - 1];
       if (prev && region(prev.direccion) && region(a.direccion) && region(prev.direccion) !== region(a.direccion)) travel = `<div class="travel">Traslado ${region(a.direccion) === "V" ? "a la V Región" : "a Santiago"}, cerca de 1 h 30</div>`;
     });
-    html += `<div class="slot" data-dia="${dia}" data-hora="${h}"><div class="h">${h}:00</div><div class="c">${travel}${here.map(a => evHTML(a, (conf.has(a.id) ? " conflict" : "") + (a.hecho ? " done" : ""), `${esc(corto(a.titulo))}<small>${esc([a.hora + (a.horaFin ? " a " + a.horaFin : ""), a.direccion].filter(Boolean).join(", "))}</small>`)).join("")}</div></div>`;
+    html += `<div class="slot" data-dia="${dia}" data-hora="${h}"><div class="h">${h}:00</div><div class="c">${travel}${here.map(a => evHTML(a, (conf.has(a.id) ? " conflict" : "") + (a.hecho ? " done" : ""), `${esc(a.titulo || "")}<small>${esc([a.hora + (a.horaFin ? " a " + a.horaFin : ""), a.direccion].filter(Boolean).join(", "))}</small>`)).join("")}</div></div>`;
   }
   return html + `</div>`;
 }

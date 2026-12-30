@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-html,body{margin:0;transition:background-color .2s;background:var(--bg);color:var(--text);font-family:var(--font);font-size:var(--fs-md);line-height:1.45;-webkit-font-smoothing:antialiased}
+html,body{margin:0;transition:background-color .2s;background:var(--bg);color:var(--text);font-family:var(--font);font-size:var(--fs-md);line-height:1.45;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
@@ -16,12 +16,13 @@ button,input,select,textarea{font:inherit;color:inherit}
   background-size:100% 6px,100% 11px;background-repeat:no-repeat;background-position:0 0,0 0}
 .ruler .hrs{position:absolute;inset:auto 0 1px 0;display:flex;justify-content:space-between;padding:0 4px;font-size:10px;color:var(--navy);font-weight:700}
 .ruler .now{position:absolute;top:0;bottom:0;width:2px;background:var(--ruler-now)}
-.ruler .blk{position:absolute;top:8px;height:30px;border-radius:6px;padding:4px 6px;font-size:11px;font-weight:650;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ruler .blk{position:absolute;top:8px;height:30px;line-height:30px;border-radius:6px;padding:0 1px;font-size:10px;font-weight:650;color:#fff;text-align:center;white-space:nowrap;overflow:hidden}
 
 /* ---------- libro de cifras (no tarjetas sueltas) ---------- */
 .ledger{background:var(--surface);border-radius:var(--r-md);margin:var(--sp-4);border:1px solid var(--card-border);box-shadow:var(--card-shadow)}
 .ledger .row{display:flex;align-items:baseline;justify-content:space-between;padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--line)}
 .ledger .row:first-child{border-top:0}
+.ledger .row>div{text-align:right}
 .ledger .row span{color:var(--muted);font-size:var(--fs-sm)}
 .ledger .row b{font-size:var(--fs-lg);font-weight:700}
 .ledger .row.main b{font-size:var(--fs-xl)}

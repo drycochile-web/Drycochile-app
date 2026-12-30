@@ -107,3 +107,41 @@ test("cajaHoy: un gasto con fecha futura no baja la caja de hoy; sale en la proy
   const sin = cajaHoy(M, M.proyCaja, "2026-12-31");   // sin gastos futuros, igual al motor
   assert.equal(sin.caja, makeMotor(S, { today: "2026-12-31" }).proyCaja().caja);
 });
+
+/* Próximos pagos (30-12-2026): cada cobro pendiente que aún no vence se ve con su fecha, también si la obra ya debe otra parte. */
+test("proximosCobros lista cada pago que aún no vence, por fecha, y cuadra con el total por cobrar", async () => {
+  const { proximosCobros, totalPorCobrar } = await import("../../nueva/js/calc/dinero.js");
+  const { makeMotor } = await import("../../nueva/js/calc/motor.js");
+  const ob = (id, x) => ({ id, nombre: "Obra " + id, estado: "Programada", neto: 1000000, conIva: "Sí", ...x });
+  const S = {
+    obras: [ob("A", { inicio: "2027-01-18", termino: "2027-02-05" }), ob("B", { inicio: "2027-01-04", termino: "2027-01-12" }), ob("C", { mesPrevisto: "2027-01" }), ob("D", { estado: "Por agendar" }), ob("E", { estado: "Terminada", termino: "2026-12-22" }), ob("F", { inicio: "2027-02-10" })],
+    cobros: [
+      { id: "a0", obraId: "A", tipo: "Anticipo", estado: "Pagado", monto: 400000, fecha: "2026-12-24" },
+      { id: "a1", obraId: "A", tipo: "Anticipo", estado: "Pendiente", monto: 314000, vence: "2027-01-11" },
+      { id: "az", obraId: "A", tipo: "Anticipo", estado: "Pendiente", monto: 0 },
+      { id: "a2", obraId: "A", tipo: "Saldo final", estado: "Pendiente", monto: 476000 },
+      { id: "b1", obraId: "B", tipo: "Anticipo", estado: "Pendiente", monto: 714000, vence: "2026-12-29" },
+      { id: "b2", obraId: "B", tipo: "Saldo final", estado: "Pendiente", monto: 476000 },
+      { id: "c1", obraId: "C", tipo: "Anticipo", estado: "Pendiente", monto: 1190000 },
+      { id: "d1", obraId: "D", tipo: "Anticipo", estado: "Pendiente", monto: 1190000 },
+      { id: "e1", obraId: "E", tipo: "Saldo final", estado: "Pendiente", monto: 1190000 },
+      { id: "s1", clienteId: "k", tipo: "Visita técnica", estado: "Pendiente", monto: 29750, vence: "2027-01-05" },
+    ], gastos: [], clientes: [{ id: "k", nombre: "Cliente K" }],
+  };
+  const hoy = "2026-12-30", M = makeMotor(S, { today: hoy }), L = proximosCobros(M, hoy);
+  assert.deepEqual(L.map(x => [x.c, x.id, x.monto, x.f, x.cuando]), [
+    ["cobros", "s1", 29750, "2027-01-05", "fecha"],
+    ["cobros", "a1", 314000, "2027-01-11", "fecha"],
+    ["cobros", "b2", 476000, "2027-01-12", "termino"],
+    ["cobros", "a2", 476000, "2027-02-05", "termino"],
+    ["cobros", "c1", 1190000, "", "mes"],
+    ["cobros", "d1", 1190000, "", ""],
+    ["obras", "F", 1190000, "", ""],
+  ]);
+  assert.equal(L.find(x => x.id === "c1").mes, "2027-01");
+  const T = totalPorCobrar(M, hoy);
+  assert.equal(T.ahora, 714000 + 1190000);
+  assert.equal(T.d30, 29750 + 314000 + 476000);
+  assert.equal(T.total, T.ahora + L.reduce((s, x) => s + x.monto, 0));
+  assert.equal(T.total, M.porCobrarRes().reduce((s, x) => s + x.monto, 0));
+});

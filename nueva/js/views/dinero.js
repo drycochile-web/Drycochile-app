@@ -1,6 +1,6 @@
 /* Dinero: Mis números, cobros, gastos, fijos, caja y contabilidad. Todas las cifras salen del motor (reglas de la app actual). */
-import { esc, fdate, money } from "../util.js";
-import { renta, comisionFlow, pagoFijo, MESES_DINERO } from "../calc/dinero.js";
+import { addDays, esc, fdate, money } from "../util.js";
+import { renta, comisionFlow, pagoFijo, MESES_DINERO, proximosCobros, totalPorCobrar } from "../calc/dinero.js";
 import { parseRCV, cuadrar, gastoDesdeSII } from "../calc/sii.js";
 import { OCULTO } from "../priv.js";
 import { abrirPin, avisoOcultos } from "./pin.js";
@@ -120,11 +120,15 @@ function cobros(ctx, $m) {
     const txt = "Hola" + (who ? " " + who : "") + ", ¿cómo estás? Te escribe Nicolás Vergara de Drycochile. Te recuerdo el saldo pendiente de " + money(x.exig || x.monto) + " por " + String(x.quien || "").split(" · ")[0] + ". Te dejo los datos para la transferencia en la factura; si ya lo pagaste, avísame para registrarlo. ¡Gracias!";
     return "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
   };
-  const pend = M.porCobrarRes().filter(x => !(x.exig > 0));
+  const prox = proximosCobros(M, ctx.today), Q = totalPorCobrar(M, ctx.today), en30 = addDays(ctx.today, 30);
+  const cuando = x => x.cuando === "fecha" ? "se espera el " + fdate(x.f) : x.cuando === "inicio" ? "al inicio de la obra, " + fdate(x.f) : x.cuando === "termino" ? "al término de la obra, " + fdate(x.f) : x.cuando === "mes" ? "previsto para " + M.mesLabel(x.mes, true) : "sin fecha";
+  const viejos = T.slice(1).some(([, L]) => L.length);
   return `${ro ? "" : `<div class="actgrid"><button class="btn btn-pri" data-nuevo="cobro">+ Cobro</button></div>`}
+  <div class="ledger" data-porcobrar>${fila("Te deben ahora", "ahora", Q.ahora, $m, "", " main")}${fila("Con fecha en 30 días", "d30", Q.d30, $m)}${fila("Total por cobrar", "totalpc", Q.total, $m)}</div>
   ${F.length ? `<div class="sec">Comisiones de Flow por registrar</div><div class="list">${F.map(x => `<div class="item" data-flow="${esc(x.id)}"><div class="body"><div class="t">Cobro con Flow de ${$m(x.monto)}</div><div class="d">${esc(fdate(x.fecha))}, comisión estimada al ${String(M.flowRate()).replace(".", ",")} % + IVA</div></div>${ro ? "" : `<span class="act acts2"><button class="btn btn-pri" data-flowcom="${esc(x.id)}">Registrar</button><button class="btn" data-flowno="${esc(x.id)}">No aplica</button></span>`}</div>`).join("")}</div>` : ""}
-  ${T.map(([lbl, L], i) => `<div class="sec" data-tramo="${i}">${esc(lbl)} <span class="mini">${L.length}</span></div><div class="list">${L.length ? L.map(x => { const u = !ro && i ? wa(x) : ""; return `<div class="item" role="button" tabindex="0" ${x.c === "cobros" ? `data-cobrorow="${esc(x.id)}"` : `data-irobra="${esc(x.id)}"`}><div class="mark" style="background:var(${i === 0 ? "--ok" : i === 1 ? "--warn" : "--bad"})"></div><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.det || "")}${x.dias ? `, ${x.dias} ${x.dias === 1 ? "día" : "días"}` : ""}</div></div><div class="act" style="text-align:right"><b class="num">${$m(x.exig)}</b>${u ? `<br><a class="link" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""}</div></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Nada en este tramo.</div></div></div>`}</div>`).join("")}
-  ${pend.length ? `<div class="sec">Por cobrar más adelante</div><div class="list">${pend.map(x => `<div class="item"><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.det || "")}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("")}</div>` : ""}
+  ${T.map(([lbl, L], i) => i && !L.length ? "" : `<div class="sec" data-tramo="${i}">${i ? esc(lbl) : "Te deben ahora"} <span class="mini">${L.length}</span></div><div class="list">${L.length ? L.map(x => { const u = !ro && i ? wa(x) : ""; return `<div class="item" role="button" tabindex="0" ${x.c === "cobros" ? `data-cobrorow="${esc(x.id)}"` : `data-irobra="${esc(x.id)}"`}><div class="mark" style="background:var(${i === 0 ? "--ok" : i === 1 ? "--warn" : "--bad"})"></div><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.det || "")}${x.dias ? `, ${x.dias} ${x.dias === 1 ? "día" : "días"}` : ""}</div></div><div class="act" style="text-align:right"><b class="num">${$m(x.exig)}</b>${u ? `<br><a class="link" href="${esc(u)}" target="_blank" rel="noopener">Recordar</a>` : ""}</div></div>`; }).join("") : `<div class="item"><div class="body"><div class="d">Nada vencido.</div></div></div>`}</div>`).join("")}
+  ${viejos ? "" : `<p class="hint">Nada con más de 30 días de atraso.</p>`}
+  ${prox.length ? `<div class="sec">Próximos pagos <span class="mini">${prox.length}</span></div><div class="list" data-proximos>${prox.map(x => `<div class="item" role="button" tabindex="0" ${x.c === "cobros" ? `data-cobrorow="${esc(x.id)}"` : `data-irobra="${esc(x.id)}"`}><div class="mark" style="background:var(${x.f && x.f <= en30 ? "--warn" : "--muted"})"></div><div class="body"><div class="t">${esc(x.quien)}</div><div class="d">${esc(x.tipo + ", " + cuando(x))}</div></div><b class="act num">${$m(x.monto)}</b></div>`).join("")}</div>` : ""}
   ${registrados(ctx, $m)}`;
 }
 
@@ -132,7 +136,7 @@ function cobros(ctx, $m) {
 let verTodosCobros = false;
 function registrados(ctx, $m) {
   const S = ctx.S, nom = c => ((S.obras || []).find(o => o.id === c.obraId) || {}).nombre || ((S.clientes || []).find(k => k.id === c.clienteId) || {}).nombre || "Sin obra ni cliente";
-  const P = (S.cobros || []).filter(c => c.estado !== "Pagado").sort((a, b) => String(a.vence || "9").localeCompare(String(b.vence || "9")));
+  const P = (S.cobros || []).filter(c => c.estado !== "Pagado" && +c.monto > 0).sort((a, b) => String(a.vence || "9").localeCompare(String(b.vence || "9")));
   const G = (S.cobros || []).filter(c => c.estado === "Pagado").sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
   const L = P.concat(verTodosCobros ? G : G.slice(0, 10));
   return `<div class="sec">Cobros registrados <span class="mini">${P.length + G.length}</span></div><p class="mini" style="margin:0 var(--sp-4) var(--sp-2)">Toca un cobro para marcarlo pagado, corregirlo o eliminarlo.</p>

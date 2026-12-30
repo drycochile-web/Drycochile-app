@@ -12,6 +12,7 @@ def main():
     srv, base = serve(); D = data(); calls = []
     next(x for x in D["config"] if x["id"] == "privado")["hash"] = hashlib.sha256(("drycochile:" + PIN).encode()).hexdigest()
     D["cobros"].append({"id": "t-flow", "estado": "Pagado", "monto": 100000, "medio": "Flow (tarjeta)", "fecha": "2026-12-02", "doc": "Sin documento", "tipo": "Otro"})
+    D["cobros"].append({"id": "t-prox", "estado": "Pendiente", "monto": 1234567, "vence": "2026-12-20", "doc": "Factura", "tipo": "Saldo final"})
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx, pg, errs = open_app(b, base, D, calls, width=390, previstos=False)
@@ -37,7 +38,15 @@ def main():
         assert pg.locator("[data-k=impM]").count() == 0 and pg.locator("[data-k=despues]").count() == 0
         # cobros: por antigüedad y Flow pendiente
         pg.goto(base + "/nueva/#dinero/cobros"); pg.wait_for_selector("[data-tramo]")
-        assert pg.locator("[data-tramo]").count() == 3
+        # «Te deben ahora» siempre se ve; los tramos de más de 30 días, solo si tienen algo (30-12-2026)
+        Tm = pg.evaluate("() => window.__ctx().motor.cobTramos().map(x => x[1].length)")
+        assert pg.locator("[data-tramo]").count() == 1 + sum(1 for n in Tm[1:] if n), Tm
+        # próximos pagos: un pago con fecha futura se ve con su monto y fecha, y los tres totales cuadran con el motor
+        assert "$1.234.567" in pg.locator("[data-proximos] [data-cobrorow=t-prox]").inner_text() and "se espera el 20 dic" in pg.locator("[data-proximos] [data-cobrorow=t-prox]").inner_text()
+        R = pg.evaluate("() => window.__ctx().motor.porCobrarRes().map(x => [x.monto, x.exig])")
+        assert pg.locator("[data-k=totalpc]").inner_text().strip() == money(sum(x[0] for x in R))
+        assert pg.locator("[data-k=ahora]").inner_text().strip() == money(sum(x[1] for x in R))
+        pg.click("[data-proximos] [data-cobrorow=t-prox]"); pg.wait_for_selector(".sheet, [role=dialog]"); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         assert pg.locator("[data-flow=t-flow]").count() == 1
         pg.click("[data-flow=t-flow] [data-flowcom]"); pg.wait_for_timeout(300)
         gf = pg.evaluate("() => window.__dn.state.gastos.find(g => g.comisionDe === 't-flow')")
@@ -54,6 +63,9 @@ def main():
             fid = pg.locator("[data-pagar]").first.get_attribute("data-pagar")
             pg.locator("[data-pagar]").first.click(); pg.wait_for_selector("form [name=total]"); pg.click("[data-guardar]"); pg.wait_for_timeout(300)
             assert pg.evaluate(f"() => window.__dn.state.gastos.some(g => g.fijoId === {json.dumps(fid)})")
+        # la pestaña elegida queda a la vista aunque no quepa en el teléfono (30-12-2026)
+        pg.goto(base + "/nueva/#dinero/conta/2026-11"); pg.wait_for_selector("[data-k=f29]")
+        assert pg.evaluate("() => { const r = document.querySelector('[data-tab=conta]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }")
         # contabilidad del mes anterior (cifras de la app actual)
         Cn = G["conta"]["2026-11"]
         pg.goto(base + "/nueva/#dinero/conta/2026-11"); pg.wait_for_selector("[data-k=f29]")
